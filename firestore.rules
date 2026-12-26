@@ -1,0 +1,22 @@
+rules_version = '2';
+// Each person can read and change only the own entries.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /people/{person}/records/{record} {
+      function own() { return request.auth != null && request.auth.uid == person; }
+      function good() {
+        let r = request.resource.data;
+        return r.keys().hasOnly(['kind', 'day', 'data', 'updated', 'deleted', 'at']) && r.kind is string && r.kind.size() < 40 && r.day is string && r.day.size() < 20
+          && r.data is string && r.data.size() < 200000 && r.updated is number && r.deleted is bool && r.at == request.time;
+      }
+      allow read, delete: if own();
+      allow create, update: if own() && good();
+    }
+    // The small note for the messages of Chintu
+    match /bells/{person} {
+      function mine() { return request.auth != null && request.auth.uid == person; }
+      allow read, delete: if mine();
+      allow create, update: if mine() && request.resource.data.name.size() < 40 && request.resource.data.own.size() <= 30 && request.resource.data.get('devices', {}).size() <= 10;
+    }
+  }
+}

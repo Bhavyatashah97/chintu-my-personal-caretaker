@@ -1,0 +1,31 @@
+# Secret keys
+.env
+.env.*
+*adminsdk*.json
+*.pem
+*.key
+
+# Personal data
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Made by tools
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+.vercel/
+.firebase/
+*.log
+*.zip
+
+# Computer and editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

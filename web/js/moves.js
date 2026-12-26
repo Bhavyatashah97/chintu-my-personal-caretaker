@@ -1,0 +1,233 @@
+// More exercises, so every body part has a choice with every equipment.
+// One line each: id | name | equipment | body parts, main one first | pattern | picture | level | MET | repeats (s = seconds) | steps | not for
+// Not for: P pregnant, J joint pain, H heart problem.
+// MET: bodyweight exercise 2.8 to 3.8, weight training with many exercises 3.5, squats and deadlifts 5.
+const TABLE = `
+kneepushup | Knee push-up | none | chest,triceps | push | kneepush | 1 | 3 | 10 | Knees and hands on the floor. ; Lower your chest between your hands. ; Push up in one line. | P
+inclinepushup | Push-up on a table | none | chest,triceps | push | incline | 1 | 3 | 10 | Hands on a strong table or bed edge. ; Lower your chest to the edge. ; Push away. |
+widepushup | Wide push-up | none | chest,shoulders | push | pushup | 2 | 3.8 | 10 | Hands wider than your shoulders. ; Body in one line. ; Lower your chest, then push up. | P
+declinepushup | Feet-up push-up | none | chest,shoulders | push | decline | 3 | 3.8 | 8 | Feet on a low, strong step. ; Hands under your shoulders. ; Lower your chest, then push up. | PH
+snowangel | Floor arm sweep | none | back,shoulders | pull | superman | 1 | 2.8 | 10 | Lie on your stomach. ; Lift your chest and arms a little. ; Sweep your arms from your hips to your head and back. | P
+towelrow | Towel pull | none | back,forearms | pull | towelpull | 1 | 3 | 12 | Hold a towel tight in front of you. ; Pull it apart and draw it to your chest. ; Keep it tight and go back. |
+towelpulldown | Towel pull-down | none | back,shoulders | pull | towellat | 1 | 3 | 12 | Hold a towel tight over your head. ; Pull it down to your chest. ; Squeeze your back, then go up. | H
+bagrow | Bag row | none | back,biceps | pull | rowbag | 1 | 3.5 | 12 | Fill a bag with books. Lean forward, back straight. ; Pull the bag to your waist. ; Lower slowly. |
+armcircles | Arm circles | none | shoulders | push | armcircle | 1 | 2.8 | 30s | Arms out to the sides. ; Make small circles. ; Change direction halfway. |
+wallslide | Wall slide | none | shoulders,back | push | wallangel | 1 | 2.8 | 12 | Stand with your back on a wall. ; Arms on the wall, elbows bent. ; Slide them up and down. |
+shouldertap | Shoulder taps | none | shoulders,abs | push | taps | 2 | 3.8 | 30s | Start in a push-up position. ; Touch one shoulder with the other hand. ; Change hands, hips still. | PH
+pikepushup | Pike push-up | none | shoulders,triceps | push | pike | 2 | 3.8 | 8 | Hips high, body like an upside down V. ; Bend your elbows, head towards the floor. ; Push back up. | PH
+bagcurl | Bag curl | none | biceps | arms | curlbag | 1 | 3.5 | 12 | Fill a bag with books and hold the handle. ; Curl it up. ; Lower slowly. |
+bottlehammer | Bottle hammer curl | none | biceps,forearms | arms | curlbottle | 1 | 3 | 15 | Hold a full bottle in each hand, thumbs up. ; Curl up. ; Lower slowly. |
+towelcurl | Towel curl with your leg | none | biceps | arms | towelleg | 1 | 3 | 10 | Stand by a wall, towel under one foot. ; Pull the towel up while your leg pushes down. ; Change sides. |
+bagholdcurl | Bag half-way hold | none | biceps,forearms | arms | curlbag | 2 | 3 | 20s | Curl the bag half way. ; Hold it still. ; Breathe all the time. | H
+chairdip | Chair dip | none | triceps,chest | arms | chairdip | 2 | 3.8 | 10 | Hands on the edge of a strong chair. ; Bend your elbows and lower your hips. ; Push up. | JP
+diamondpushup | Diamond push-up | none | triceps,chest | arms | pushup | 3 | 3.8 | 8 | Hands together under your chest. ; Lower with elbows close. ; Push up. | P
+closekneepushup | Close knee push-up | none | triceps,chest | arms | kneepush | 1 | 3 | 10 | Knees on the floor, hands close together. ; Lower with elbows close to your body. ; Push up. | P
+bottletriceps | Bottle overhead triceps | none | triceps | arms | tricepsbottle | 1 | 3 | 15 | Hold a full bottle over your head. ; Bend your elbows, lower it behind you. ; Straighten your arms. |
+fists | Open and close fists | none | forearms | arms | fists | 1 | 2.8 | 40s | Arms out in front. ; Make a tight fist. ; Open your fingers wide, quickly. |
+towelwring | Towel twist | none | forearms | arms | towelwring | 1 | 2.8 | 30s | Hold a rolled towel. ; Twist it like you are drying it. ; Change direction. |
+bottlewrist | Bottle wrist curl | none | forearms | arms | wristbottle | 1 | 2.8 | 15 | Hold full bottles, palms up. ; Bend only your wrists up. ; Lower slowly. |
+bagcarry | Bag carry walk | none | forearms,abs | arms | marchbag | 1 | 3.5 | 40s | A heavy bag in each hand. ; Stand tall and walk slowly. ; Hold tight. |
+bicycle | Bicycle crunch | none | abs | core | bicycle | 2 | 3.8 | 30s | Lie down, hands by your head. ; Bring one elbow to the other knee. ; Change sides slowly. | PH
+deadbug | Dead bug | none | abs,lowback | core | deadbug | 1 | 2.8 | 10 | Lie down, arms and knees up. ; Lower one arm and the other leg. ; Come back, change sides. | P
+heeltouch | Heel touches | none | abs | core | crunch | 1 | 2.8 | 30s | Lie down, knees bent. ; Lift your shoulders a little. ; Touch your heels one by one. | P
+russiantwist | Seated twist | none | abs | core | twist | 2 | 3.8 | 30s | Sit and lean back a little. ; Turn your body to one side. ; Turn to the other side. | P
+sideplank | Side plank | none | abs,shoulders | core | sideplank | 2 | 2.8 | 20s | Lie on your side, on one forearm. ; Lift your hips. ; Hold, then change sides. | PH
+donkeykick | Donkey kick | none | glutes | hinge | donkey | 1 | 3 | 12 | Start on hands and knees. ; Push one heel up to the ceiling. ; Lower. Do both sides. |
+firehydrant | Side knee lift | none | glutes | hinge | hydrant | 1 | 3 | 12 | Start on hands and knees. ; Lift one bent knee to the side. ; Lower. Do both sides. |
+sideleg | Standing side leg lift | none | glutes,legs | hinge | sideleg | 1 | 3 | 12 | Stand tall near a wall. ; Lift one leg out to the side. ; Lower slowly. Do both sides. |
+onelegbridge | One leg bridge | none | glutes,lowback | hinge | onebridge | 2 | 3.8 | 10 | Lie down, one knee bent, one leg straight. ; Lift your hips. ; Lower. Do both sides. | P
+wallsit | Wall sit | none | legs,glutes | squat | wallsit | 1 | 3 | 25s | Back flat on a wall. ; Slide down like on a chair. ; Hold and breathe. | JH
+reverselunge | Step back lunge | none | legs,glutes | squat | lunge | 2 | 3.8 | 10 | Stand tall. ; Step back and bend both knees. ; Push back up. Change legs. | J
+sidelunge | Side lunge | none | legs,glutes | squat | sidelunge | 2 | 3.8 | 10 | Feet wide apart. ; Bend one knee, hips back. ; Push up. Change sides. | J
+stepup | Step up | none | legs,glutes | squat | stepup | 1 | 3.8 | 10 | One foot on a low, strong step. ; Push up and stand on it. ; Step down slowly. Change legs. |
+onelegcalf | One leg calf raise | none | calves | squat | calf | 2 | 3 | 12 | Stand on one foot, hand on a wall. ; Rise up on your toes. ; Lower slowly. Do both sides. |
+seatedcalf | Seated calf raise | none | calves | squat | seatcalf | 1 | 2.8 | 20 | Sit on a chair, feet flat. ; Lift both heels high. ; Lower slowly. |
+bentcalf | Bent knee calf raise | none | calves | squat | calf | 1 | 3 | 15 | Stand with knees a little bent. ; Rise up on your toes. ; Lower slowly. |
+hops | Small hops | none | calves | jump | hop | 2 | 7.5 | 20s | Feet together, knees soft. ; Hop low on your toes. ; Land softly. | JPH
+cobra | Cobra lift | none | lowback,back | pull | cobra | 1 | 2.8 | 10 | Lie on your stomach, hands by your chest. ; Lift your chest slowly. ; Lower slowly. | P
+catcow | Cat and cow | none | lowback | pull | catcow | 1 | 2.8 | 10 | Start on hands and knees. ; Round your back up. ; Let it sink and look up. |
+
+dbfly | Dumbbell floor fly | dumbbell | chest | push | flydb | 1 | 3.5 | 12 | Lie on your back, arms up, elbows soft. ; Open your arms wide to the floor. ; Bring them together. | P
+dbsqueeze | Dumbbell squeeze press | dumbbell | chest,triceps | push | floorpress | 1 | 3.5 | 12 | Lie down, dumbbells touching over your chest. ; Press them into each other. ; Push up and lower slowly. | P
+dbpullover | Dumbbell pullover | dumbbell | chest,back | push | pulloverdb | 2 | 3.5 | 10 | Lie down, one dumbbell over your chest. ; Lower it behind your head. ; Pull it back up. | PH
+dbstandpress | Dumbbell front push | dumbbell | chest,shoulders | push | pushoutdb | 1 | 3.5 | 12 | Hold one dumbbell at your chest with both hands. ; Push it straight out. ; Bring it back slowly. |
+dbonerow | One arm row | dumbbell | back,biceps | pull | row | 1 | 3.5 | 10 | One hand on a chair, back straight. ; Pull the dumbbell to your waist. ; Lower. Do both sides. |
+dbreversefly | Dumbbell reverse fly | dumbbell | back,shoulders | pull | reversefly | 1 | 3.5 | 12 | Lean forward, back straight. ; Open your arms to the sides. ; Lower slowly. |
+dbwiderow | Wide elbow row | dumbbell | back,shoulders | pull | row | 2 | 3.5 | 10 | Lean forward, back straight. ; Pull up with your elbows wide. ; Lower slowly. |
+dbfront | Dumbbell front raise | dumbbell | shoulders | push | frontdb | 1 | 3.5 | 12 | Dumbbells in front of your thighs. ; Lift to shoulder height. ; Lower slowly. |
+dbupright | Dumbbell upright row | dumbbell | shoulders,back | push | uprightdb | 2 | 3.5 | 12 | Dumbbells in front of you. ; Pull up to your chest, elbows wide. ; Lower slowly. | J
+dbarnold | Turning shoulder press | dumbbell | shoulders,triceps | push | press | 3 | 3.5 | 10 | Dumbbells at your chin, palms to you. ; Turn your hands as you press up. ; Turn back as you lower. | H
+dbhammer | Hammer curl | dumbbell | biceps,forearms | arms | curl | 1 | 3.5 | 12 | Hold the dumbbells with thumbs up. ; Curl up. ; Lower slowly. |
+dbalternate | One by one curl | dumbbell | biceps | arms | curlone | 1 | 3.5 | 12 | Stand tall, a dumbbell in each hand. ; Curl one arm, then the other. ; Do not swing. |
+dbconcentration | Seated one arm curl | dumbbell | biceps | arms | seatcurl | 1 | 3.5 | 10 | Sit, elbow on the inside of your thigh. ; Curl the dumbbell up. ; Lower. Do both sides. |
+dbkickback | Triceps kickback | dumbbell | triceps | arms | kickback | 1 | 3.5 | 12 | Lean forward, elbows by your body. ; Straighten your arms behind you. ; Bend them slowly. |
+dbfloortriceps | Lying triceps press | dumbbell | triceps | arms | lyingtriceps | 2 | 3.5 | 10 | Lie down, arms straight up. ; Bend only your elbows. ; Straighten your arms. | P
+dbclosepress | Close floor press | dumbbell | triceps,chest | arms | floorpress | 1 | 3.5 | 12 | Lie down, elbows close to your body. ; Press the dumbbells up. ; Lower slowly. | P
+dbwrist | Dumbbell wrist curl | dumbbell | forearms | arms | wristdb | 1 | 3 | 15 | Forearms on your thighs, palms up. ; Bend only your wrists up. ; Lower slowly. |
+dbreversewrist | Reverse wrist curl | dumbbell | forearms | arms | wristdb | 1 | 3 | 15 | Forearms on your thighs, palms down. ; Lift the back of your hands. ; Lower slowly. |
+dbreversecurl | Palms-down curl | dumbbell | forearms,biceps | arms | curl | 1 | 3.5 | 12 | Hold the dumbbells with palms down. ; Curl up, elbows still. ; Lower slowly. |
+dbfarmer | Dumbbell carry walk | dumbbell | forearms,abs | arms | marchdb | 1 | 3.5 | 40s | A dumbbell in each hand. ; Stand tall and walk slowly. ; Hold tight. |
+dbtwist | Dumbbell twist | dumbbell | abs | core | twistdb | 2 | 3.8 | 30s | Sit and lean back, hold one dumbbell. ; Turn to one side. ; Turn to the other side. | P
+dbsidebend | Dumbbell side bend | dumbbell | abs | core | sidebenddb | 1 | 3.5 | 12 | One dumbbell by your side. ; Bend slowly to that side. ; Stand tall. Do both sides. |
+dbcrunch | Dumbbell crunch | dumbbell | abs | core | crunchdb | 2 | 3.5 | 12 | Lie down, one dumbbell on your chest. ; Lift your shoulders. ; Lower slowly. | P
+dbwoodchop | Dumbbell chop | dumbbell | abs,shoulders | core | chopdb | 2 | 3.8 | 10 | Hold one dumbbell high on one side. ; Bring it down across your body. ; Go back up. Do both sides. | P
+dbbridge | Dumbbell hip lift | dumbbell | glutes,lowback | hinge | bridgedb | 1 | 3.5 | 12 | Lie down, a dumbbell on your hips. ; Lift your hips and squeeze. ; Lower slowly. | P
+dbsumo | Wide dumbbell squat | dumbbell | glutes,legs | squat | sumodb | 1 | 5 | 12 | Feet wide, toes out, one dumbbell in the middle. ; Sit down. ; Stand up and squeeze. |
+dbonelegdeadlift | One leg deadlift | dumbbell | glutes,lowback | hinge | oneleghinge | 3 | 5 | 8 | Stand on one leg, dumbbells in front. ; Lean forward, other leg goes back. ; Stand tall. Do both sides. | J
+dbstepup | Dumbbell step up | dumbbell | legs,glutes | squat | stepupdb | 2 | 5 | 10 | Dumbbells by your sides, one foot on a step. ; Push up and stand on it. ; Step down slowly. Change legs. | J
+dbreverselunge | Dumbbell step back lunge | dumbbell | legs,glutes | squat | lungedb | 2 | 5 | 10 | A dumbbell in each hand. ; Step back and bend both knees. ; Push up. Change legs. | J
+dbcalf | Dumbbell calf raise | dumbbell | calves | squat | calfdb | 1 | 3.5 | 15 | Dumbbells by your sides. ; Rise up on your toes. ; Lower slowly. |
+dbseatedcalf | Seated dumbbell calf raise | dumbbell | calves | squat | seatcalfdb | 1 | 3 | 20 | Sit, dumbbells on your knees. ; Lift both heels high. ; Lower slowly. |
+dbonelegcalf | One leg dumbbell calf raise | dumbbell | calves | squat | calfdb | 2 | 3.5 | 12 | Stand on one foot, hand on a wall. ; Rise up on your toes. ; Lower slowly. Do both sides. |
+dbtoewalk | Dumbbell toe walk | dumbbell | calves,forearms | squat | calfdb | 2 | 3.5 | 30s | Dumbbells by your sides, heels up. ; Walk slowly on your toes. ; Stay tall. |
+dbgoodmorning | Dumbbell good morning | dumbbell | lowback,glutes | hinge | hingechestdb | 2 | 3.5 | 10 | One dumbbell on your chest. ; Hips back, back straight. ; Stand tall again. |
+dbsuitcase | One side deadlift | dumbbell | lowback,abs | hinge | hingedb | 2 | 5 | 10 | One dumbbell on one side. ; Hips back, lower it by your leg. ; Stand tall. Do both sides. |
+
+bandfly | Band chest fly | band | chest | push | flyband | 1 | 3.5 | 12 | Fix the band behind you, arms open. ; Bring your hands together in front. ; Open slowly. |
+bandupfly | Band upward press | band | chest,shoulders | push | upband | 1 | 3.5 | 12 | Stand on the band, hands at your chest. ; Push up and forward. ; Lower slowly. |
+bandpushup | Band push-up | band | chest,triceps | push | pushup | 3 | 3.8 | 8 | Band across your back, ends under your hands. ; Lower your chest. ; Push up against the band. | P
+bandonepress | One arm band press | band | chest,abs | push | chestband | 1 | 3.5 | 10 | Fix the band behind you, one hand holds it. ; Push forward, body still. ; Do both sides. |
+bandpulldown | Band pull-down | band | back,biceps | pull | pulldownband | 1 | 3.5 | 12 | Fix the band high above you. ; Pull your hands down to your chest. ; Go up slowly. |
+bandbentrow | Band bent row | band | back,biceps | pull | rowbandfoot | 1 | 3.5 | 12 | Stand on the band, lean forward. ; Pull your hands to your waist. ; Lower slowly. |
+bandfacepull | Band face pull | band | back,shoulders | pull | faceband | 1 | 3.5 | 12 | Fix the band at face height. ; Pull towards your face, elbows wide. ; Go back slowly. |
+bandlateral | Band side raise | band | shoulders | push | lateralband | 1 | 3.5 | 12 | Stand on the band. ; Lift your arms to the sides. ; Lower slowly. |
+bandfront | Band front raise | band | shoulders | push | frontband | 1 | 3.5 | 12 | Stand on the band. ; Lift your arms in front to shoulder height. ; Lower slowly. |
+bandupright | Band upright row | band | shoulders,back | push | uprightband | 2 | 3.5 | 12 | Stand on the band. ; Pull up to your chest, elbows wide. ; Lower slowly. | J
+bandhammer | Band hammer curl | band | biceps,forearms | arms | curlband | 1 | 3.5 | 12 | Stand on the band, thumbs up. ; Curl your hands up. ; Lower slowly. |
+bandonecurl | One arm band curl | band | biceps | arms | curlband | 1 | 3.5 | 10 | One foot on the band, one hand holds it. ; Curl up. ; Do both sides. |
+bandfrontcurl | Band curl from the front | band | biceps | arms | highcurlband | 2 | 3.5 | 12 | Fix the band in front of you, arms straight out. ; Bend only your elbows. ; Go back slowly. |
+bandpushdown | Band triceps push-down | band | triceps | arms | pushdownband | 1 | 3.5 | 12 | Fix the band high. Elbows by your body. ; Push your hands down. ; Come up slowly. |
+bandoverhead | Band overhead triceps | band | triceps | arms | tricepsband | 1 | 3.5 | 12 | Stand on the band, hands behind your head. ; Straighten your arms up. ; Bend slowly. |
+bandkickback | Band triceps kickback | band | triceps | arms | kickbackband | 1 | 3.5 | 12 | Stand on the band and lean forward. ; Straighten your arms behind you. ; Bend slowly. |
+bandclosepress | Close band press | band | triceps,chest | arms | chestband | 1 | 3.5 | 12 | Fix the band behind you, elbows close. ; Push your hands forward. ; Come back slowly. |
+bandwrist | Band wrist curl | band | forearms | arms | wristband | 1 | 3 | 15 | Stand on the band, palms up, elbows bent. ; Bend only your wrists up. ; Lower slowly. |
+bandreversewrist | Band reverse wrist curl | band | forearms | arms | wristband | 1 | 3 | 15 | Stand on the band, palms down, elbows bent. ; Lift the back of your hands. ; Lower slowly. |
+bandreversecurl | Band palms-down curl | band | forearms,biceps | arms | curlband | 1 | 3.5 | 12 | Stand on the band, palms down. ; Curl up, elbows still. ; Lower slowly. |
+bandtwist | Band body turn | band | abs | core | twistband | 1 | 3.5 | 12 | Fix the band at your side, arms straight. ; Turn your body away from it. ; Come back. Do both sides. |
+bandhold | Band press and hold | band | abs | core | chestband | 1 | 3 | 20s | Fix the band at your side. ; Push it out in front and hold. ; Do not let it turn you. |
+bandchop | Band chop | band | abs,shoulders | core | chopband | 2 | 3.8 | 10 | Fix the band high at one side. ; Pull it down across your body. ; Go back. Do both sides. |
+bandcrunch | Band crunch | band | abs | core | crunch | 2 | 3.5 | 12 | Fix the band behind your head on the floor. ; Hold it and lift your shoulders. ; Lower slowly. | P
+bandbridge | Band hip lift | band | glutes,lowback | hinge | bridge | 1 | 3.5 | 12 | Lie down, band around your knees. ; Lift your hips, knees apart. ; Lower slowly. | P
+bandkick | Band kick back | band | glutes | hinge | kickbandleg | 1 | 3.5 | 12 | Band around your ankles, hand on a wall. ; Push one leg back. ; Return slowly. Do both sides. |
+bandsidestep | Band side steps | band | glutes,legs | hinge | sidestepband | 1 | 3.8 | 30s | Band around your legs, knees soft. ; Take small steps to one side. ; Go back the other way. |
+bandlunge | Band split squat | band | legs,glutes | squat | lungeband | 2 | 5 | 10 | Front foot on the band, hands at your shoulders. ; Bend both knees. ; Push up. Do both sides. | J
+bandlegpress | Band leg press | band | legs,glutes | squat | legpress | 1 | 3.5 | 12 | Lie down, band around your feet. ; Push your legs out straight. ; Bend slowly. | P
+bandlegout | Seated knee straighten | band | legs | squat | legout | 1 | 3 | 12 | Sit on a chair, band around one ankle and the chair leg. ; Straighten your knee. ; Lower. Do both sides. |
+bandcalf | Band calf raise | band | calves | squat | calfband | 1 | 3.5 | 15 | Stand on the band, hands at your sides. ; Rise up on your toes. ; Lower slowly. |
+bandtoepush | Band toe push | band | calves | squat | toepush | 1 | 2.8 | 15 | Sit with legs straight, band around one foot. ; Push your toes away. ; Come back. Do both sides. |
+bandonelegcalf | One leg band calf raise | band | calves | squat | calfband | 2 | 3.5 | 12 | Stand on one foot on the band. ; Rise up on your toes. ; Lower slowly. Do both sides. |
+bandgoodmorning | Band good morning | band | lowback,glutes | hinge | hingechestband | 1 | 3.5 | 12 | Stand on the band, the other end over your shoulders. ; Hips back, back straight. ; Stand tall. |
+bandpullthrough | Band pull-through | band | lowback,glutes | hinge | hingeband | 2 | 3.8 | 12 | Fix the band low behind you, hold it between your legs. ; Hips back. ; Push your hips forward. |
+bandbirddog | Band bird dog | band | lowback,abs | pull | birddog | 2 | 3 | 10 | On hands and knees, band around hand and foot. ; Reach the arm and the other leg out. ; Do both sides. |
+
+kbsqueeze | Kettlebell squeeze press | kettlebell | chest,triceps | push | floorpresskb | 1 | 3.5 | 10 | Lie down, hold the kettlebell with both hands. ; Press your hands together. ; Push up and lower slowly. | P
+kbpushout | Kettlebell front push | kettlebell | chest,shoulders | push | pushoutkb | 1 | 3.5 | 12 | Hold the kettlebell at your chest. ; Push it straight out. ; Bring it back slowly. |
+kbpullover | Kettlebell pullover | kettlebell | chest,back | push | pulloverkb | 2 | 3.5 | 10 | Lie down, kettlebell over your chest. ; Lower it behind your head. ; Pull it back up. | PH
+kbonerow | One arm kettlebell row | kettlebell | back,biceps | pull | rowkb | 1 | 3.5 | 10 | One hand on a chair, back straight. ; Pull the kettlebell to your waist. ; Lower. Do both sides. |
+kbhighpull | Kettlebell high pull | kettlebell | back,shoulders | pull | uprightkb | 2 | 5 | 10 | Kettlebell between your feet. ; Stand up and pull it to your chest. ; Lower slowly. | JH
+kbdeadstop | Kettlebell floor row | kettlebell | back,lowback | pull | rowkb | 2 | 3.5 | 10 | Lean forward, kettlebell on the floor. ; Pull it up from a full stop. ; Put it down each time. |
+kbhalo | Kettlebell halo | kettlebell | shoulders,abs | push | halokb | 1 | 3.5 | 10 | Hold the kettlebell upside down at your chest. ; Move it around your head. ; Change direction. |
+kbfront | Kettlebell front raise | kettlebell | shoulders | push | frontkb | 1 | 3.5 | 10 | Hold it with both hands in front. ; Lift to shoulder height. ; Lower slowly. |
+kbpushpress | Kettlebell push press | kettlebell | shoulders,legs | push | presskb | 3 | 6 | 8 | Kettlebell at one shoulder. ; Bend your knees a little. ; Drive up and press. Do both sides. | JHP
+kbhammer | Kettlebell hammer curl | kettlebell | biceps,forearms | arms | curlkb | 1 | 3.5 | 10 | Hold the sides of the handle. ; Curl it to your chest. ; Lower slowly. |
+kbonecurl | One arm kettlebell curl | kettlebell | biceps | arms | curlkb | 1 | 3.5 | 10 | One hand on the handle. ; Curl up, elbow still. ; Do both sides. |
+kbcurlhold | Kettlebell curl hold | kettlebell | biceps,forearms | arms | curlkb | 2 | 3 | 20s | Curl the kettlebell half way. ; Hold it still. ; Breathe all the time. | H
+kbtriceps | Kettlebell overhead triceps | kettlebell | triceps | arms | tricepskb | 1 | 3.5 | 12 | Hold it over your head with both hands. ; Bend your elbows, lower it behind you. ; Straighten your arms. |
+kbfloortriceps | Lying kettlebell triceps | kettlebell | triceps | arms | lyingtricepskb | 2 | 3.5 | 10 | Lie down, kettlebell over your chest. ; Bend only your elbows. ; Straighten your arms. | P
+kbkickback | Kettlebell kickback | kettlebell | triceps | arms | kickbackkb | 1 | 3.5 | 10 | Lean forward, elbow by your body. ; Straighten your arm behind you. ; Do both sides. |
+kbclosepress | Close kettlebell press | kettlebell | triceps,chest | arms | floorpresskb | 1 | 3.5 | 12 | Lie down, elbows close to your body. ; Press the kettlebell up. ; Lower slowly. | P
+kbfarmer | Kettlebell carry walk | kettlebell | forearms,abs | arms | marchkb | 1 | 3.5 | 40s | Kettlebell in one hand. ; Walk slowly and stay tall. ; Change hands halfway. |
+kbwrist | Kettlebell wrist curl | kettlebell | forearms | arms | wristkb | 1 | 3 | 12 | Forearm on your thigh, palm up. ; Bend only your wrist up. ; Lower. Do both sides. |
+kbreversecurl | Kettlebell palms-down curl | kettlebell | forearms,biceps | arms | curlkb | 1 | 3.5 | 10 | Hold the handle with palms down. ; Curl up, elbows still. ; Lower slowly. |
+kbbottomhold | Upside down hold | kettlebell | forearms,shoulders | arms | curlkb | 3 | 3.5 | 15s | Hold the kettlebell upside down by the handle. ; Keep it straight. ; Do both sides. |
+kbtwist | Kettlebell twist | kettlebell | abs | core | twistkb | 2 | 3.8 | 30s | Sit and lean back, hold the kettlebell. ; Turn to one side. ; Turn to the other side. | P
+kbsidebend | Kettlebell side bend | kettlebell | abs | core | sidebendkb | 1 | 3.5 | 12 | Kettlebell by one side. ; Bend slowly to that side. ; Stand tall. Do both sides. |
+kbaround | Around the body pass | kettlebell | abs,forearms | core | aroundkb | 1 | 3.5 | 30s | Hold the kettlebell in front. ; Pass it around your waist. ; Change direction halfway. |
+kbbridge | Kettlebell hip lift | kettlebell | glutes,lowback | hinge | bridgekb | 1 | 3.5 | 12 | Lie down, kettlebell on your hips. ; Lift your hips and squeeze. ; Lower slowly. | P
+kbsumo | Wide kettlebell squat | kettlebell | glutes,legs | squat | sumokb | 1 | 5 | 12 | Feet wide, toes out, kettlebell in the middle. ; Sit down. ; Stand up and squeeze. |
+kblunge | Kettlebell split squat | kettlebell | legs,glutes | squat | lungekb | 2 | 5 | 10 | Kettlebell by your side. ; One foot in front, drop straight down. ; Push up. Do both sides. | J
+kbstepup | Kettlebell step up | kettlebell | legs,glutes | squat | stepupkb | 2 | 5 | 10 | Kettlebell in one hand, one foot on a step. ; Push up and stand on it. ; Step down slowly. Change legs. | J
+kbcalf | Kettlebell calf raise | kettlebell | calves | squat | calfkb | 1 | 3.5 | 15 | Kettlebell in front of you. ; Rise up on your toes. ; Lower slowly. |
+kbseatedcalf | Seated kettlebell calf raise | kettlebell | calves | squat | seatcalfkb | 1 | 3 | 20 | Sit, kettlebell on your knees. ; Lift both heels high. ; Lower slowly. |
+kbonelegcalf | One leg kettlebell calf raise | kettlebell | calves | squat | calfkb | 2 | 3.5 | 12 | Stand on one foot, hand on a wall. ; Rise up on your toes. ; Lower slowly. Do both sides. |
+kbgoodmorning | Kettlebell good morning | kettlebell | lowback,glutes | hinge | hingechestkb | 2 | 3.5 | 10 | Kettlebell on your chest. ; Hips back, back straight. ; Stand tall again. |
+kbsuitcase | One side kettlebell deadlift | kettlebell | lowback,abs | hinge | hingekb | 2 | 5 | 10 | Kettlebell by one foot. ; Hips back, back straight, pick it up. ; Stand tall. Do both sides. |
+`;
+
+const NOT_FOR = { P: 'pregnant', J: 'joints', H: 'heart' };
+export const MORE = TABLE.trim().split('\n').filter(Boolean).map((line) => {
+  const [id, name, equip, parts, pattern, anim, level, met, amount, steps, avoid = ''] = line.split('|').map((x) => x.trim());
+  return { id, name, equip, parts: parts.split(','), pattern, anim, level: Number(level), met: Number(met), mode: amount.endsWith('s') ? 'time' : 'reps', amount: parseInt(amount, 10), steps: steps.split(' ; '), avoid: [...avoid].map((c) => NOT_FOR[c]) };
+});
+
+// Yoga poses, stretches, Pilates and balance, one by one, and the moves of a warm-up and a cool-down. Nothing of this needs equipment.
+// One line each: id | name | group | picture | level | MET | repeats (s = seconds) | 2 when it is done on each side | parts of a workout it goes well with | steps | not for
+// MET, 2024 Compendium: Hatha yoga 2.3 (02150), stretching 2.3 (02101), Pilates on a mat 1.8 (02103), light exercise 2.8 (02024) and marching 3.5 (02030).
+// Balance has no number of its own, so it gets the one of yoga, which has the same standing poses.
+const CALM_TABLE = `
+ytree | Tree pose | poses | ytree | 1 | 2.3 | 30s | 2 | | Stand on one leg, near a wall. ; Put the other foot on your leg, never on the knee. ; Arms up. Look at one point and breathe. |
+ywarrior1 | Warrior 1 | poses | ywarrior1 | 1 | 2.3 | 30s | 2 | | One foot in front, the other far behind. ; Bend the front knee, back leg straight. ; Lift both arms and look ahead. | JH
+ywarrior2 | Warrior 2 | poses | ywarrior2 | 1 | 2.3 | 30s | 2 | | Feet wide, front toes to the side. ; Bend the front knee over the foot. ; Arms wide, look over your front hand. | J
+ytriangle | Triangle pose | poses | ytriangle | 1 | 2.3 | 30s | 2 | | Feet wide, legs straight, arms wide. ; Lean to one side, hand on your lower leg. ; The other arm goes up. |
+ydog | Downward dog | poses | ydog | 1 | 2.3 | 30s | | | Start on hands and feet. ; Push your hips up and back. ; Press your heels down, neck soft. | PH
+ycatcow | Cat and cow pose | poses | ycatcow | 1 | 2.3 | 60s | | | Start on hands and knees. ; Breathe out and round your back. ; Breathe in, let it sink and look up. |
+ychild | Child pose | poses | ychild | 1 | 2.3 | 60s | | | Kneel and sit on your heels, knees apart. ; Bend forward, arms long. ; Rest your head and breathe. | J
+ycobra | Cobra pose | poses | ycobra | 1 | 2.3 | 30s | | | Lie on your stomach, hands by your chest. ; Lift your chest, elbows soft. ; Shoulders away from your ears. | P
+ybridge | Bridge pose | poses | ybridge | 1 | 2.3 | 30s | | | Lie on your back, knees bent. ; Lift your hips and hold. ; Come down slowly. | P
+yboat | Boat pose | poses | yboat | 2 | 2.3 | 20s | | | Sit and lean back a little. ; Lift your legs, back straight. ; Reach your arms to your knees. | PJH
+yforward | Sitting forward bend | poses | yforward | 1 | 2.3 | 45s | | | Sit with straight legs, arms up. ; Bend forward from your hips. ; Hold your legs where you can reach. | PJ
+ybutterfly | Butterfly pose | poses | ybutterfly | 1 | 2.3 | 60s | | | Sit tall, the soles of your feet together. ; Hold your feet. ; Let your knees sink, do not push. |
+ycorpse | Shavasana | poses | ycorpse | 1 | 2.3 | 180s | | | Lie on your back, arms and legs loose. ; Close your eyes. ; Breathe slowly and rest. | P
+
+sneckturn | Look left and right | stretches | neckturn | 1 | 2.3 | 60s | | shoulders,back,chest,triceps,biceps,calm | Stand or sit tall. ; Turn your head slowly to one side, stay for 2 breaths. ; Then the other side. |
+sneckside | Ear to shoulder | stretches | neckside | 1 | 2.3 | 30s | 2 | shoulders,back,triceps,biceps,forearms,calm | Stand or sit tall. ; Bring one ear to your shoulder. ; Rest your hand on your head, do not pull. |
+sarm | Arm across your chest | stretches | armcross | 1 | 2.3 | 30s | 2 | shoulders,back,triceps,chest,hiit | Bring one arm across your chest. ; Hold it with the other arm. ; Keep your shoulder down. |
+schest | Open your chest | stretches | chesthold | 1 | 2.3 | 60s | | chest,biceps,shoulders,forearms,hiit,calm | Join your hands behind you. ; Bring your shoulders back. ; Lift your chest and breathe. |
+sside | Side stretch | stretches | sidehold | 1 | 2.3 | 30s | 2 | abs,back,chest,cardio,calm | Stand with your feet apart. ; Lift one arm over your head. ; Lean to the other side. |
+stwist | Sitting twist | stretches | sittwist | 1 | 2.3 | 30s | 2 | abs,lowback,back | Sit tall with crossed legs. ; Put one hand on the other knee. ; Turn slowly and look behind you. | PJ
+sknees | Knees to your chest | stretches | kneehug | 1 | 2.3 | 60s | | lowback,glutes,abs,back,calm | Lie on your back. ; Pull both knees to your chest. ; Breathe and let your back sink. | P
+slunge | Low lunge | stretches | lowlunge | 1 | 2.3 | 30s | 2 | legs,glutes,lowback,cardio,hiit | One knee on the floor, one foot in front. ; Push your hips forward. ; You feel it in front of your hip. | J
+shamstring | Back of your legs | stretches | legback | 1 | 2.3 | 30s | 2 | legs,glutes,lowback,calves,cardio,hiit,calm | One foot in front, that leg straight. ; Push your hips back, back straight. ; Hands on your leg, not on the knee. |
+sthigh | Front of your legs | stretches | thighhold | 1 | 2.3 | 30s | 2 | legs,glutes,cardio,hiit | Hold a wall with one hand. ; Pull one heel to your bottom. ; Keep your knees together. | J
+scalf | Calf stretch at the wall | stretches | calfwall | 1 | 2.3 | 30s | 2 | calves,legs,cardio,hiit,forearms | Hands on a wall, one leg far behind. ; Press the back heel down. ; Lean to the wall. |
+swrist | Wrist stretch | stretches | wristhold | 1 | 2.3 | 30s | 2 | forearms,biceps,triceps | One arm straight ahead. ; Pull the fingers back softly. ; Change hands. |
+
+ptoetap | Lying toe taps | pilates | toetap | 1 | 1.8 | 10 | | | Lie on your back, knees up. ; Touch the floor with one foot. ; Come back, change legs. | P
+psideleg | Lying side leg lift | pilates | sidelift | 1 | 1.8 | 10 | 2 | | Lie on your side, legs long. ; Lift the top leg. ; Lower it slowly. |
+pswim | Swimming on the floor | pilates | swimming | 1 | 1.8 | 20s | | | Lie on your stomach, arms forward. ; Lift one arm and the other leg. ; Change quickly, like swimming. | P
+pspine | Sitting reach | pilates | spinereach | 1 | 1.8 | 8 | | | Sit tall, legs a little apart. ; Breathe out and reach forward. ; Come back up, bone by bone. | J
+phundred | The hundred | pilates | hundred | 2 | 1.8 | 30s | | | Lie down, lift your legs and shoulders. ; Move your arms up and down, small and fast. ; Breathe in for 5, out for 5. | PH
+psingle | One leg pull | pilates | legpullin | 2 | 1.8 | 12 | | | Lie down and lift your shoulders. ; Pull one knee in, the other leg long. ; Change legs slowly. | P
+prollup | Roll up | pilates | rollup | 2 | 1.8 | 6 | | | Lie flat, arms behind your head. ; Roll up slowly and reach for your feet. ; Roll down bone by bone. | PJ
+pplank | Plank with leg lift | pilates | plankleg | 3 | 1.8 | 8 | | | Start in a push-up position. ; Lift one straight leg. ; Lower it, change legs. | PJH
+
+bone | Stand on one leg | balance | oneleg | 1 | 2.3 | 30s | 2 | | Stand near a wall. ; Lift one knee. ; Look at one point and hold. |
+btoes | Stand on your toes | balance | toestand | 1 | 2.3 | 20s | | | Stand tall near a wall. ; Lift both heels, arms wide. ; Hold, then come down slowly. |
+bline | Heel to toe walk | balance | linewalk | 1 | 2.3 | 40s | | | Walk on a straight line. ; Put your heel in front of your toes. ; Look ahead, not down. |
+bside | One leg to the side | balance | sideleghold | 1 | 2.3 | 20s | 2 | | Stand tall near a wall. ; Lift one leg to the side. ; Hold it still. |
+baround | Toe taps around you | balance | taparound | 2 | 2.3 | 30s | 2 | | Stand on one leg. ; Touch the floor in front, to the side and behind. ; Keep your hips still. | P
+breach | One leg reach | balance | onelegreach | 2 | 2.3 | 15s | 2 | | Stand on one leg. ; Lean forward, the other leg goes back. ; Make one long line and hold. | PJ
+
+wmarch | March on the spot | warmup | march | 1 | 3.5 | 60s | | all | Stand tall. ; Lift your knees one by one. ; Swing your arms. |
+wshoulders | Shoulder rolls | warmup | shoulderroll | 1 | 2.8 | 60s | | shoulders,back,chest,biceps,triceps,forearms,abs,calm | Lift your shoulders to your ears. ; Roll them back and down. ; Go slowly, breathe. |
+warms | Big arm circles | warmup | armcircle | 1 | 2.8 | 60s | | shoulders,back,chest,biceps,triceps,forearms,cardio,hiit,calm | Arms out to the sides. ; Make circles, small and then big. ; Change direction halfway. |
+wturn | Turn left and right | warmup | bodyturn | 1 | 2.8 | 60s | | abs,back,chest,lowback,shoulders,calm | Stand with your feet apart. ; Turn your chest to one side. ; Then the other side, hips still. | J
+wwall | Wall push | warmup | wallpush | 1 | 2.8 | 60s | | chest,triceps,shoulders,biceps,forearms | Hands on a wall. ; Bend your elbows a little. ; Push away, slowly. |
+whips | Hip circles | warmup | hipcircle | 1 | 2.8 | 60s | | legs,glutes,lowback,abs,cardio,hiit,calm | Hands on your hips. ; Make big circles with your hips. ; Change direction halfway. |
+wlegs | Leg swings | warmup | legswing | 1 | 2.8 | 30s | 2 | legs,glutes,calves,lowback,cardio,hiit,calm | Hold a wall if you need it. ; Swing one leg to the front and back. ; Keep your body tall. |
+wsquat | Small squats | warmup | halfsquat | 1 | 2.8 | 60s | | legs,glutes,calves,hiit | Feet as wide as your shoulders. ; Go down only half way. ; Stand tall again. | J
+wheels | Heel to your bottom | warmup | heelkick | 1 | 2.8 | 60s | | legs,calves,cardio,hiit | Stand tall. ; Bring one heel to your bottom. ; Change legs, no jumps. | J
+cslow | Slow march | cooldown | slowmarch | 1 | 2.8 | 60s | | all | March slowly on the spot. ; Let your arms hang. ; Breathe deeply till your heart is calm. |
+`;
+export const CALM_MOVES = CALM_TABLE.trim().split('\n').filter(Boolean).map((line) => {
+  const [id, name, group, anim, level, met, amount, both, suits, steps, avoid = ''] = line.split('|').map((x) => x.trim());
+  return { id, name, equip: 'none', group, parts: [group], pattern: group, anim, level: Number(level), met: Number(met), mode: amount.endsWith('s') ? 'time' : 'reps', amount: parseInt(amount, 10), both: both === '2', suits: suits.split(','), steps: steps.split(' ; '), avoid: [...avoid].map((c) => NOT_FOR[c]) };
+});
+
+// Body parts of the first exercises.
+export const PARTS_OF = {
+  squat: 'legs,glutes', chairsquat: 'legs,glutes', splitsquat: 'legs,glutes', jumpsquat: 'legs,calves', calfraise: 'calves', bridge: 'glutes,lowback', goodmorning: 'lowback,glutes', wallpushup: 'chest,triceps', pushup: 'chest,triceps', superman: 'lowback,back', birddog: 'lowback,abs', standinghug: 'back,shoulders', plank: 'abs,shoulders', crunch: 'abs', legraise: 'abs', standingknee: 'abs,legs', dips: 'triceps,chest', highknees: 'legs,abs', jacks: 'legs,shoulders', climbers: 'abs,shoulders', burpee: 'legs,chest',
+  dbgoblet: 'legs,glutes', dblunge: 'legs,glutes', dbdeadlift: 'glutes,lowback', dbfloorpress: 'chest,triceps', dbpress: 'shoulders,triceps', dbraise: 'shoulders', dbrow: 'back,biceps', dbcurl: 'biceps', dbtriceps: 'triceps', dbmarch: 'abs,legs', dbthruster: 'legs,shoulders',
+  bandsquat: 'legs,glutes', banddeadlift: 'glutes,lowback', bandpress: 'chest,triceps', bandshoulder: 'shoulders,triceps', bandrow: 'back,biceps', bandapart: 'back,shoulders', bandcurl: 'biceps', bandmarch: 'abs,legs',
+  kbgoblet: 'legs,glutes', kbdeadlift: 'glutes,lowback', kbswing: 'glutes,lowback', kbpress: 'shoulders,triceps', kbfloorpress: 'chest,triceps', kbrow: 'back,biceps', kbcurl: 'biceps', kbmarch: 'abs,forearms',
+};
