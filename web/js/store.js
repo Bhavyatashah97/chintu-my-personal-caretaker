@@ -153,7 +153,9 @@ function keep(record) {
   return record;
 }
 
-export const put = (kind, data, { id = newId(), day = today() } = {}) => keep({ id, kind, day, data });
+// When it was done. It stays when the entry is changed later.
+const TIMED = new Set(['food', 'workout', 'water']);
+export const put = (kind, data, { id = newId(), day = today() } = {}) => keep({ id, kind, day, data: TIMED.has(kind) && !data.at ? { ...data, at: Date.now() } : data });
 export const get = (id) => { const record = records.get(id); return record && !record.deleted ? record.data : null; };
 export const remove = (id) => { const old = records.get(id); if (old) keep({ ...old, data: {}, deleted: true }); };
 export const restore = (record) => keep({ ...record, deleted: false });

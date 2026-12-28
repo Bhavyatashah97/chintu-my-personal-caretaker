@@ -1,9 +1,12 @@
 import { clash } from './care.js';
+import { MORE_INGREDIENTS, MORE_DISHES, MORE_SIMPLE, OLD } from './morefoods.js';
+import { JUICE_INGREDIENTS, LADDUS, JUICES, MORE_FRUITS, SHOP_LADDUS } from './juices.js';
 
 // Food values are for one serving as people eat it. Home cooking varies, so treat them as good estimates.
 // Dishes with a recipe get their values from their ingredients, so the recipe and the numbers always agree.
 
-// Raw ingredients, per 100 g: calories, protein, carbs, fat, fibre.
+// Raw ingredients, per 100 g: calories, protein, carbs, fat, fibre. A dish has the energy of what goes into it, and its `grams` are the
+// weight of the cooked serving, so all calories in the app are for food as it is on the plate.
 export const INGREDIENTS = {
   atta: ['Wheat flour (atta)', 330, 11, 66, 1.6, 11],
   rice: ['Rice', 356, 7.9, 78, 0.5, 2.8],
@@ -20,10 +23,10 @@ export const INGREDIENTS = {
   moongdal: ['Moong dal', 326, 23.9, 52.6, 1.4, 9.4],
   masoor: ['Masoor dal', 322, 24.4, 52.5, 0.8, 10.4],
   chanadal: ['Chana dal', 330, 21.6, 46.7, 5.3, 15],
-  rajma: ['Rajma', 299, 19.9, 48.6, 1.8, 16.6],
-  chana: ['Kabuli chana', 287, 18.8, 39.6, 5.1, 25],
-  kalachana: ['Kala chana', 287, 18.8, 39.6, 5.1, 25],
-  moong: ['Whole moong', 294, 22.5, 46, 1.1, 17],
+  rajma: ['Rajma', 323, 19.9, 48.6, 1.8, 16.6],
+  chana: ['Kabuli chana', 330, 18.8, 39.6, 5.1, 25],
+  kalachana: ['Kala chana', 330, 18.8, 39.6, 5.1, 25],
+  moong: ['Whole moong', 318, 22.5, 46, 1.1, 17],
   lobia: ['Lobia', 320, 21, 54, 1, 11],
   sattu: ['Sattu', 375, 22, 58, 6, 10],
   soya: ['Soya chunks', 345, 52, 33, 0.5, 13],
@@ -45,8 +48,8 @@ export const INGREDIENTS = {
   capsicum: ['Shimla mirch', 24, 1.2, 3.6, 0.3, 1.9],
   peas: ['Green peas', 81, 7.2, 12, 0.1, 6.3],
   cucumber: ['Cucumber', 16, 0.7, 3, 0.1, 1],
-  peanut: ['Peanuts', 567, 25.8, 16, 49, 8.5],
-  coconut: ['Fresh coconut', 380, 3.5, 13, 35, 9],
+  peanut: ['Peanuts', 567, 25.8, 7.6, 49, 8.5],
+  coconut: ['Fresh coconut', 409, 3.8, 6.3, 41.4, 10.4],
   oil: ['Oil', 884, 0, 0, 100, 0],
   ghee: ['Ghee', 897, 0, 0, 99.5, 0],
   jaggery: ['Jaggery', 354, 0, 88, 0, 0],
@@ -56,7 +59,7 @@ export const INGREDIENTS = {
   gourd: ['Tori, tinda or parwal', 20, 1.2, 3, 0.2, 2.2],
   pumpkin: ['Kaddu', 25, 0.9, 4.6, 0.2, 2.2],
   arbi: ['Arbi', 95, 3, 19, 0.2, 3.2],
-  kathal: ['Kathal, raw', 52, 2.4, 9.4, 0.3, 3.5],
+  kathal: ['Kathal, raw', 26, 2, 3.5, 0.3, 7.7],
   beans: ['French beans', 26, 2.5, 3, 0.3, 4],
   mushroom: ['Mushroom', 27, 3.1, 2.7, 0.4, 1.5],
   sev: ['Sev', 550, 14, 44, 35, 5],
@@ -87,6 +90,7 @@ export const INGREDIENTS = {
   seviyan: ['Wheat seviyan', 340, 10.4, 71.4, 0.5, 9.6],
   makki: ['Makki flour', 334, 8.8, 64.8, 3.8, 12.2],
   sarson: ['Sarson leaves', 30, 3.5, 2.4, 0.5, 3.9],
+  ...MORE_INGREDIENTS, ...JUICE_INGREDIENTS,
 };
 
 // What people can say they like. Vegetarians are never shown the `n` ones.
@@ -182,7 +186,7 @@ export const RECIPES = [
     ['Boil the soya chunks 7 minutes. Squeeze and cut in half.', 'Heat the oil. Fry garlic and onion for 2 minutes.', 'Add soya, shimla mirch and spices. Saute on high heat 5 minutes till brown. Add lemon.'], ['soy']),
   R('soyapulao', 'Soya pulao', '🍚', 'v', ['soya', 'rice'], 'plate', 280, 30, { rice: 55, soya: 25, veg: 60, onion: 30, oil: 6 }, 'Bay leaf, jeera, garam masala, salt',
     ['Boil soya 5 minutes and squeeze.', 'Fry whole spices and onion in the oil.', 'Add vegetables, soya, washed rice and double water.', 'Cover and cook till the rice is done.'], ['soy']),
-  R('tofusabzi', 'Tofu shimla mirch', '🫑', 'v', ['tofu'], 'bowl', 220, 15, { tofu: 130, veg: 100, onion: 30, oil: 5 }, 'Black pepper, jeera, lemon, salt',
+  R('tofusabzi', 'Tofu shimla mirch', '🫑', 'v', ['tofu'], 'bowl', 220, 15, { tofu: 130, capsicum: 100, onion: 30, oil: 5 }, 'Black pepper, jeera, lemon, salt',
     ['Brown the tofu cubes in the oil.', 'Add onion and capsicum. Cook on high heat 4 minutes.', 'Add pepper, salt and lemon.'], ['soy']),
   R('tofubhurji', 'Tofu bhurji', '🍳', 'v', ['tofu'], 'bowl', 200, 12, { tofu: 130, onion: 40, tomato: 50, oil: 5 }, 'Haldi, chilli, coriander, salt',
     ['Fry onion and tomato in the oil.', 'Crumble in the tofu with the spices.', 'Cook 5 minutes and add coriander.'], ['soy']),
@@ -228,11 +232,11 @@ export const RECIPES = [
     ['Soak moong dal 3 hours and grind.', 'Spread on a hot tawa with a little oil.', 'Cook both sides till golden.']),
   R('mixsabzi', 'Mix veg sabzi', '🥦', 'v', [], 'bowl', 170, 15, { veg: 170, oil: 5 }, 'Jeera, haldi, coriander powder, salt',
     ['Heat the oil and add jeera.', 'Add vegetables and spices.', 'Cover and cook on low heat till soft.']),
-  R('bhindi', 'Bhindi ki sabzi', '🫛', 'v', [], 'bowl', 150, 20, { veg: 150, onion: 30, oil: 6 }, 'Jeera, haldi, amchur, salt',
+  R('bhindi', 'Bhindi ki sabzi', '🫛', 'v', [], 'bowl', 150, 20, { bhindi: 150, onion: 30, oil: 6 }, 'Jeera, haldi, amchur, salt',
     ['Wash, dry and cut the bhindi.', 'Fry jeera and onion, then add bhindi.', 'Cook open on medium heat till soft. Add amchur.']),
-  R('laukisabzi', 'Lauki ki sabzi', '🥒', 'v', [], 'bowl', 180, 20, { veg: 180, tomato: 40, oil: 4 }, 'Jeera, hing, haldi, salt',
+  R('laukisabzi', 'Lauki ki sabzi', '🥒', 'v', [], 'bowl', 180, 20, { lauki: 200, tomato: 40, oil: 4 }, 'Jeera, hing, haldi, salt',
     ['Heat oil with jeera and hing.', 'Add lauki, tomato and spices.', 'Cover and cook 12 minutes.']),
-  R('aloogobi', 'Aloo gobi', '🥔', 'v', [], 'bowl', 170, 20, { potato: 70, veg: 100, oil: 6 }, 'Jeera, haldi, coriander powder, salt',
+  R('aloogobi', 'Aloo gobi', '🥔', 'v', [], 'bowl', 170, 20, { potato: 80, gobi: 110, oil: 6 }, 'Jeera, haldi, coriander powder, salt',
     ['Heat oil and add jeera.', 'Add potato and gobi with spices.', 'Cover and cook till soft.'], ['root']),
   R('kadaipaneer', 'Kadai paneer', '🧀', 'v', ['paneer'], 'bowl', 220, 20, { paneer: 80, veg: 70, onion: 40, tomato: 70, oil: 6 }, 'Coriander seeds, red chilli, garam masala, salt',
     ['Roast and crush coriander seeds and chilli.', 'Fry onion and tomato in the oil with the crushed spices.', 'Add capsicum, then paneer. Cook 5 minutes.'], ['milk']),
@@ -240,7 +244,7 @@ export const RECIPES = [
     ['Boil soya chunks 5 minutes and squeeze.', 'Fry onion, ginger and tomato in the oil.', 'Add chopped palak and soya. Cook 8 minutes.'], ['soy']),
   R('soyamatar', 'Soya matar', '🟤', 'v', ['soya'], 'bowl', 230, 25, { soya: 35, peas: 50, onion: 40, tomato: 70, oil: 6 }, 'Jeera, haldi, garam masala, salt',
     ['Boil soya chunks 5 minutes and squeeze.', 'Fry jeera, onion and tomato in the oil with spices.', 'Add peas, soya and a cup of water. Cook 10 minutes.'], ['soy']),
-  R('laukichana', 'Lauki chana dal', '🥒', 'v', ['dal'], 'bowl', 250, 30, { chanadal: 40, veg: 120, tomato: 40, oil: 4 }, 'Jeera, hing, haldi, salt',
+  R('laukichana', 'Lauki chana dal', '🥒', 'v', ['dal'], 'bowl', 250, 30, { chanadal: 40, lauki: 120, tomato: 40, oil: 4 }, 'Jeera, hing, haldi, salt',
     ['Soak chana dal 1 hour.', 'Fry jeera, hing and tomato in the oil.', 'Add lauki, dal and water. Pressure cook 3 whistles.']),
   R('panchmel', 'Panchmel dal', '🍲', 'v', ['dal'], 'bowl', 230, 30, { toor: 15, moongdal: 10, masoor: 10, chanadal: 10, tomato: 40, ghee: 5 }, 'Jeera, hing, haldi, red chilli, salt',
     ['Pressure cook all the dals with haldi.', 'Heat ghee with jeera, hing, chilli and tomato.', 'Pour over the dal and boil 3 minutes.'], ['ghee']),
@@ -254,13 +258,13 @@ export const RECIPES = [
     ['Heat the oil with jeera. Fry onion and tomato.', 'Add chopped palak and spices.', 'Cook open till the water dries.']),
   R('methisabzi', 'Methi ki sabzi', '🌿', 'v', [], 'bowl', 160, 20, { methi: 150, tomato: 40, onion: 30, oil: 5 }, 'Jeera, hing, haldi, red chilli, salt',
     ['Wash and chop the methi.', 'Fry jeera, onion and tomato in the oil.', 'Add methi and spices. Cook till dry.']),
-  R('gobimatar', 'Gobi matar', '🥦', 'v', [], 'bowl', 180, 20, { veg: 130, peas: 40, tomato: 30, oil: 5 }, 'Jeera, haldi, coriander powder, salt',
+  R('gobimatar', 'Gobi matar', '🥦', 'v', [], 'bowl', 180, 20, { gobi: 130, peas: 40, tomato: 30, oil: 5 }, 'Jeera, haldi, coriander powder, salt',
     ['Heat the oil and add jeera.', 'Add gobi, peas, tomato and spices.', 'Cover and cook on low heat till soft.']),
-  R('pattagobi', 'Patta gobi matar', '🥬', 'v', [], 'bowl', 170, 15, { veg: 140, peas: 30, oil: 5 }, 'Mustard seeds, haldi, green chilli, salt',
+  R('pattagobi', 'Patta gobi matar', '🥬', 'v', [], 'bowl', 170, 15, { cabbage: 160, peas: 30, oil: 5 }, 'Mustard seeds, haldi, green chilli, salt',
     ['Heat the oil with mustard seeds.', 'Add patta gobi, peas and haldi.', 'Cook on medium heat 8 minutes.']),
-  R('baingan', 'Baingan bharta', '🍆', 'v', [], 'bowl', 180, 30, { veg: 180, onion: 30, tomato: 50, oil: 6 }, 'Green chilli, garlic, coriander, salt',
+  R('baingan', 'Baingan bharta', '🍆', 'v', [], 'bowl', 180, 30, { brinjal: 200, onion: 30, tomato: 50, oil: 6 }, 'Green chilli, garlic, coriander, salt',
     ['Roast the baingan on the flame, peel and mash.', 'Fry onion, garlic and tomato in the oil.', 'Add the mash and cook 6 minutes.']),
-  R('karela', 'Karela sabzi', '🥒', 'v', [], 'bowl', 150, 25, { veg: 150, onion: 40, oil: 7 }, 'Saunf, haldi, amchur, salt',
+  R('karela', 'Karela sabzi', '🥒', 'v', [], 'bowl', 150, 25, { karela: 150, onion: 40, oil: 7 }, 'Saunf, haldi, amchur, salt',
     ['Slice karela thin, rub with salt and rinse.', 'Fry saunf and onion in the oil.', 'Add karela and spices. Cook till crisp.']),
   R('aloopalak', 'Aloo palak', '🥔', 'v', [], 'bowl', 200, 20, { spinach: 130, potato: 80, oil: 5 }, 'Jeera, haldi, red chilli, salt',
     ['Heat oil with jeera. Add small potato pieces.', 'Cover till half done.', 'Add chopped palak and spices. Cook till dry.'], ['root']),
@@ -298,7 +302,7 @@ export const RECIPES = [
     ['Boil the dal with haldi till soft.', 'Fry jeera, onion and tomato in the oil.', 'Mix into the dal and boil 2 minutes.']),
   R('aloocurry', 'Aloo tamatar curry', '🥔', 'v', [], 'bowl', 240, 20, { potato: 140, tomato: 80, oil: 6 }, 'Jeera, hing, haldi, coriander powder, salt',
     ['Boil and break the potatoes.', 'Fry jeera, hing and tomato in the oil with spices.', 'Add potato and 2 cups of water. Boil 8 minutes.'], ['root']),
-  R('jeerarice', 'Jeera rice', '🍚', 'v', ['rice'], 'bowl', 150, 20, { rice: 48, ghee: 4 }, 'Jeera, bay leaf, salt',
+  R('jeerarice', 'Jeera rice', '🍚', 'v', ['rice'], 'bowl', 150, 20, { rice: 53, ghee: 4 }, 'Jeera, bay leaf, salt',
     ['Heat ghee with jeera and bay leaf.', 'Add washed rice and double water.', 'Cover and cook till done.'], ['ghee']),
   R('lemonrice', 'Lemon rice', '🍋', 'v', ['rice'], 'plate', 220, 15, { rice: 60, peanut: 8, oil: 5 }, 'Mustard seeds, curry leaves, haldi, green chilli, lemon, salt',
     ['Fry mustard seeds, peanuts, chilli and curry leaves in the oil.', 'Add haldi and cooked rice. Mix well.', 'Turn off the heat and add lemon.'], ['nuts']),
@@ -328,7 +332,7 @@ export const RECIPES = [
     ['Fry whole spices and onion in the oil.', 'Add vegetables and washed rice.', 'Add double water, cover and cook.']),
   R('curdrice', 'Curd rice', '🍚', 'v', ['rice', 'curd'], 'bowl', 250, 15, { rice: 45, curd: 130, oil: 3 }, 'Mustard seeds, curry leaves, ginger, salt',
     ['Mash cooked rice while warm. Let it cool.', 'Mix in curd and salt.', 'Top with mustard and curry leaves fried in oil.'], ['milk']),
-  R('pohabowl', 'Kanda poha', '🍛', 'v', ['poha'], 'plate', 200, 15, { poha: 50, veg: 40, onion: 30, peanut: 8, oil: 5 }, 'Mustard seeds, haldi, curry leaves, lemon, salt',
+  R('pohabowl', 'Kanda poha', '🍛', 'v', ['poha'], 'plate', 180, 15, { poha: 50, veg: 40, onion: 30, peanut: 8, oil: 5 }, 'Mustard seeds, haldi, curry leaves, lemon, salt',
     ['Rinse the poha and drain it.', 'Fry mustard seeds, peanuts and onion in the oil.', 'Add vegetables, haldi and poha. Cook 3 minutes and add lemon.'], ['nuts']),
   R('upma', 'Vegetable upma', '🥘', 'v', ['upma'], 'plate', 220, 15, { suji: 50, veg: 50, onion: 20, oil: 6 }, 'Mustard seeds, curry leaves, ginger, salt',
     ['Roast the suji till it smells nutty.', 'Fry mustard, onion and vegetables in the oil.', 'Add water, boil, then stir in the suji till thick.'], ['gluten']),
@@ -382,7 +386,7 @@ const SIMPLE = [
   F('paneerparatha', 'Paneer paratha', '🧀', 'v', ['roti', 'paneer'], 'paratha', 110, 290, 10.5, 30, 14, 4.4, ['gluten', 'milk']),
   F('puri', 'Puri', '🫓', 'v', ['roti'], 'puri', 25, 100, 1.7, 11, 5.5, 1.5, ['gluten']),
   F('naan', 'Naan', '🫓', 'v', ['roti'], 'naan', 90, 260, 8, 45, 5, 2, ['gluten', 'milk']),
-  F('rice', 'Cooked rice', '🍚', 'v', ['rice'], 'bowl', 150, 178, 4, 39, 0.3, 1.4),
+  F('rice', 'Cooked rice', '🍚', 'v', ['rice'], 'bowl', 150, 195, 4, 42, 0.4, 0.8),
   F('brownrice', 'Cooked brown rice', '🍚', 'v', ['rice'], 'bowl', 150, 177, 4.3, 37, 1.3, 2.2),
   F('vegbiryani', 'Veg biryani', '🍛', 'v', ['rice'], 'plate', 250, 390, 8, 58, 13, 6),
   F('chickenbiryani', 'Chicken biryani', '🍛', 'n', ['chicken', 'rice'], 'plate', 300, 480, 25, 56, 17, 4, ['milk']),
@@ -408,7 +412,7 @@ const SIMPLE = [
   F('warmmilk', 'Warm milk', '🥛', 'v', [], 'cup', 150, 87, 4.8, 7.2, 4.5, 0, ['milk']),
   F('milk', 'Toned milk', '🥛', 'v', [], 'glass', 250, 145, 8, 12, 7.5, 0, ['milk']),
   F('soymilk', 'Soya milk', '🥛', 'v', ['soya'], 'glass', 250, 110, 8, 9, 4.5, 1.5, ['soy']),
-  F('paneercubes', 'Raw paneer', '🧀', 'v', ['paneer'], '50 g', 50, 145, 9.2, 1.8, 11.3, 0, ['milk']),
+  F('paneercubes', 'Fresh paneer', '🧀', 'v', ['paneer'], '50 g', 50, 145, 9.2, 1.8, 11.3, 0, ['milk']),
   F('cheese', 'Cheese slice', '🧀', 'v', [], 'slice', 20, 62, 4, 0.8, 5, 0, ['milk']),
   F('boiledegg', 'Boiled egg', '🥚', 'e', ['egg'], 'egg', 50, 72, 6.3, 0.4, 4.8, 0, ['egg']),
   F('eggwhite', 'Egg white', '🥚', 'e', ['egg'], 'white', 33, 17, 3.6, 0.2, 0.1, 0, ['egg']),
@@ -420,22 +424,22 @@ const SIMPLE = [
   F('soup', 'Vegetable soup', '🍵', 'v', [], 'bowl', 250, 75, 2.5, 12, 1.8, 3),
   F('banana', 'Banana', '🍌', 'v', [], 'banana', 100, 95, 1.1, 22, 0.3, 2.2),
   F('kiwi', 'Kiwi', '🥝', 'v', [], 'kiwi', 70, 43, 0.8, 8.2, 0.4, 2.1),
-  F('apple', 'Apple', '🍎', 'v', [], 'apple', 150, 80, 0.4, 20, 0.3, 3.6),
-  F('orange', 'Orange', '🍊', 'v', [], 'orange', 130, 60, 1.2, 14, 0.2, 3),
-  F('papaya', 'Papaya', '🧡', 'v', [], 'bowl', 150, 60, 0.8, 14, 0.3, 2.6),
-  F('guava', 'Guava', '🍐', 'v', [], 'guava', 100, 60, 2, 11, 0.6, 5.4),
-  F('mango', 'Mango', '🥭', 'v', [], 'bowl', 150, 90, 1.2, 22, 0.6, 2.4),
+  F('apple', 'Apple', '🍎', 'v', [], 'apple', 150, 78, 0.4, 17, 0.3, 3.6),
+  F('orange', 'Orange', '🍊', 'v', [], 'orange', 130, 61, 1.2, 12.2, 0.1, 3),
+  F('papaya', 'Papaya', '🧡', 'v', [], 'bowl', 150, 65, 0.8, 13.7, 0.4, 2.6),
+  F('guava', 'Guava', '🍐', 'v', [], 'guava', 100, 68, 2.6, 8.9, 1, 5.4),
+  F('mango', 'Mango', '🥭', 'v', [], 'bowl', 150, 90, 1.2, 20, 0.6, 2.4),
   F('watermelon', 'Watermelon', '🍉', 'v', [], 'bowl', 200, 60, 1.2, 14, 0.3, 0.8),
-  F('almonds', 'Almonds', 'almonds', 'v', [], '10 almonds', 12, 70, 2.5, 2.6, 6, 1.5, ['nuts']),
-  F('peanuts', 'Roasted peanuts', '🥜', 'v', [], 'handful', 25, 146, 6.2, 4.8, 12.3, 2.1, ['nuts']),
-  F('walnuts', 'Walnuts', 'walnuts', 'v', [], '6 halves', 12, 79, 1.8, 1.6, 7.8, 0.8, ['nuts']),
-  F('roastedchana', 'Roasted chana', 'roastedchana', 'v', ['chana'], 'handful', 30, 110, 6.5, 17, 1.7, 5),
+  F('almonds', 'Almonds', 'almonds', 'v', [], '10 almonds', 12, 70, 2.5, 1.1, 6, 1.5, ['nuts']),
+  F('peanuts', 'Roasted peanuts', '🥜', 'v', [], 'handful', 25, 146, 6.2, 3.3, 12.3, 2.1, ['nuts']),
+  F('walnuts', 'Walnuts', 'walnuts', 'v', [], '6 halves', 12, 80, 1.8, 1.2, 7.8, 0.8, ['nuts']),
+  F('roastedchana', 'Roasted chana', 'roastedchana', 'v', ['chana'], 'handful', 30, 111, 6.7, 14.1, 1.8, 4.2),
   F('makhana', 'Roasted makhana', 'makhana', 'v', [], 'bowl', 20, 90, 1.9, 15, 2.2, 1.5),
   F('flax', 'Alsi (flax) powder', '🌾', 'v', [], 'spoon', 10, 45, 1.9, 1.1, 3.6, 2.6),
   F('pumpkinseeds', 'Pumpkin seeds', '🎃', 'v', [], 'spoon', 10, 57, 3, 1.1, 4.9, 0.6),
   F('til', 'Roasted til', '⚪', 'v', [], 'spoon', 9, 50, 1.8, 1, 4.3, 1.2),
   F('raisins', 'Soaked kishmish', '🍇', 'v', [], 'spoon', 15, 45, 0.5, 10.8, 0.1, 0.7),
-  F('amla', 'Amla', '🟢', 'v', [], 'amla', 50, 15, 0.2, 2.5, 0.1, 3.5),
+  F('amla', 'Amla', '🟢', 'v', [], 'amla', 50, 20, 0.4, 2.8, 0.2, 2.2),
   F('sweetpotato', 'Boiled shakarkandi', '🍠', 'v', [], 'piece', 100, 105, 1.3, 23, 0.3, 3.5, ['root']),
   F('dates', 'Dates', '🌴', 'v', [], '2 dates', 16, 45, 0.4, 11.5, 0, 1.2),
   F('chai', 'Milk tea with sugar', '☕', 'v', [], 'cup', 150, 75, 2, 11, 2.2, 0, ['milk']),
@@ -639,7 +643,7 @@ export function oilFor(food, qty = 1) {
 }
 
 // These go bad in a day without a fridge.
-const FRESH = { paneer: 'paneer', tofu: 'tofu', curd: 'curd', milk: 'milk', soymilk: 'soya milk', chicken: 'chicken', fish: 'fish', prawn: 'prawns', mutton: 'mutton' };
+const FRESH = { paneer: 'paneer', tofu: 'tofu', curd: 'curd', milk: 'milk', soymilk: 'soya milk', chicken: 'chicken', fish: 'fish', prawn: 'prawns', mutton: 'mutton', goat: 'mutton keema', cream: 'cream' };
 export function freshNote(food) {
   const names = Object.keys(food.ing || {}).filter((key) => FRESH[key]).map((key) => FRESH[key]);
   return names.length ? `No fridge? Buy the ${names.join(' and ')} fresh and use it the same day.${names.includes('milk') ? ' Boil the milk as soon as you bring it.' : ''}` : '';
@@ -647,7 +651,7 @@ export function freshNote(food) {
 
 // Drawn pictures for Indian dishes: what it is served in, its colour, and the colour of the pieces.
 export const FOODS = [...RECIPES.map(fromIngredients), ...TREATS.map(fromIngredients), ...SIMPLE, ...MORNING, ...TEAS, ...DAY_TEAS, CHIA,
-  ...[...SHAKES, ...COOLERS, ...DISHES].map(fromIngredients), ...FRUITS];
+  ...[...SHAKES, ...COOLERS, ...DISHES].map(fromIngredients), ...FRUITS].map((f) => ({ ...f, ...OLD[f.id] })).concat([...MORE_DISHES, ...LADDUS, ...JUICES].map(fromIngredients), MORE_SIMPLE, MORE_FRUITS, SHOP_LADDUS);
 export const FOOD = Object.fromEntries(FOODS.map((food) => [food.id, food]));
 
 // ghee counts as milk for vegans and milk allergy
@@ -680,6 +684,27 @@ export const isNonVeg = (food) => food.type !== 'v';
 // Rice can be counted in bowls or in spoons. A bowl is 150 g, and a level tablespoon of cooked rice is 10 g (USDA: a cup of 16 spoons is 158 g).
 export const SPOONS = 15;
 export const isRice = (food) => ['rice', 'brownrice', 'jeerarice'].includes(food?.id);
+
+const GRAINS = 'atta besan makki rajgira kuttu riceflour maida rice brownrice poha suji daliya oats ragi bajra jowar toor moongdal masoor chanadal urad rajma chana kalachana moong lobia soya kulthi moth vatana sabudana samai pasta seviyan dryn'.split(' ');
+// What goes into the pot raw: the dry grain or dal of a dish and its meat, egg or paneer, or its vegetables. No oil, spice, onion or tomato.
+// Plain bread and rice have no recipe here, so their flour or rice is worked out from the carbs.
+const FROM = { alooparatha: { atta: 40, potato: 60 }, paneerparatha: { atta: 45, paneer: 40 }, idli: { rice: 11, urad: 4 }, dosa: { rice: 26, urad: 9 }, uttapam: { rice: 35, urad: 12 }, masaladosa: { rice: 30, urad: 10, potato: 100 }, dalmakhani: { urad: 42, rajma: 10 }, butterchicken: { chicken: 130 }, grilledchicken: { chicken: 135 } };
+const MADE_OF = { rice: 'rice', brownrice: 'brownrice', roti: 'atta', rotighee: 'atta', tandooriroti: 'atta', rumaliroti: 'maida', bajraroti: 'bajra', jowarroti: 'jowar', bhakri: 'jowar', paratha: 'atta', lachhaparatha: 'atta', puri: 'atta', kuttupuri: 'kuttu', naan: 'maida', butternaan: 'maida', kulcha: 'maida', idiyappam: 'riceflour', vegbiryani: 'rice', chickenbiryani: 'rice', muttonbiryani: 'rice', friedrice: 'rice', chickenfriedrice: 'rice', eggfriedrice: 'rice', macaroni: 'pasta', pastared: 'pasta', pastawhite: 'pasta', noodles: 'dryn', puttu: 'riceflour' };
+const FILLS = 'chicken fish prawn mutton goat paneer tofu egg eggwhite'.split(' ');
+const SIDE = 'oil ghee butter cream onion tomato coconut jaggery sugar curd milk lemon peanut cashew walnut almond til khoya corn popmakai bread whitebread pav sev kokum rawmango tamarind'.split(' ');
+const HEAT = /cook|boil|fry|steam|roast|bake|heat|simmer|whistle|tawa/i;
+export function rawOf(food) {
+  if (!food) return [];
+  if (FROM[food.id]) return Object.entries(FROM[food.id]);
+  const plain = MADE_OF[food.id];
+  if (plain) return [[plain, Math.round(food.carbs / INGREDIENTS[plain][3] * 20) * 5]];
+  if (!food.ing || ['glass', 'cup'].includes(food.unit) || /laddu/.test(food.unit) || !food.steps?.some((s) => HEAT.test(s))) return [];
+  const all = Object.entries(food.ing).filter(([key]) => !SIDE.includes(key)).sort((x, y) => y[1] - x[1]);
+  const dry = all.filter(([key, g]) => g >= 8 && GRAINS.includes(key));
+  const heavy = (list) => list.reduce((sum, [, g]) => sum + g, 0) >= 18;
+  const main = [[...dry, ...(dry.length ? all.filter(([key, g]) => g >= 20 && FILLS.includes(key)) : [])], all.filter(([key, g]) => g >= 15 && !GRAINS.includes(key)), dry.filter(([, g]) => g >= 15)];
+  return main.slice(0, 2).find(heavy) || main[2];
+}
 
 // Calories are always whole numbers, so the sum on the screen is exactly the sum of the foods on the screen.
 export const calories = (food, qty) => Math.round(food.kcal * qty);

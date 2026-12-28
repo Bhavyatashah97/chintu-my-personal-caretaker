@@ -119,30 +119,44 @@ const BRAINS = {
   groq: ['https://api.groq.com/openai/v1/chat/completions', 'openai/gpt-oss-20b', { reasoning_effort: 'low' }],
   gemini: ['https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'gemini-flash-latest', { reasoning_effort: 'low' }],
 };
-// One answer for the chat. The first service that answers is taken. Gemini comes first when GEMINI_KEY is there.
+// Chintu's chat asks the clever model first. Every model has its own free limit, so when one is used up the next one answers.
+const CLEVER = { groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'] };
+// Groq (AI_KEY) is the main service. Gemini (GEMINI_KEY) answers when Groq cannot.
+const waysOf = (env) => [[env.AI_PROVIDER, env.AI_KEY], ['gemini', env.GEMINI_KEY]].filter(([by, key], i, all) => BRAINS[by] && key && all.findIndex(([, k]) => k === key) === i);
+// One answer for the chat. The first service that answers is taken.
 export async function think(messages, env, get = fetch) {
-  const ways = [['gemini', env.GEMINI_KEY], [env.AI_PROVIDER, env.AI_KEY]].filter(([by, key], i, all) => BRAINS[by] && key && all.findIndex(([, k]) => k === key) === i);
-  for (const [by, key] of ways) {
+  const until = Date.now() + 22000; // the page waits 40 seconds
+  let cut = null;
+  for (const [by, key] of waysOf(env)) {
     const [url, model, extra] = BRAINS[by];
-    try {
-      const reply = await get(url, { method: 'POST', signal: AbortSignal.timeout(14000), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'User-Agent': 'inshapedaily' }, body: JSON.stringify({ model: (by === env.AI_PROVIDER && env.AI_MODEL) || model, messages, temperature: 0.7, max_tokens: 2000, ...extra }) });
-      if (!reply.ok) { console.error(`${by} answered ${reply.status}`); continue; }
-      const text = (await reply.json()).choices?.[0]?.message?.content;
-      if (text) return { text, by };
-    } catch (e) { console.error(`${by}: ${e.name}`); }
+    const models = [...new Set([by === env.AI_PROVIDER && env.AI_MODEL, ...(CLEVER[by] || [model])].filter(Boolean))];
+    for (const name of models) {
+      if (Date.now() > until) return cut || {};
+      try {
+        const reply = await get(url, { method: 'POST', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'User-Agent': 'inshapedaily' }, body: JSON.stringify({ model: name, messages, temperature: 0.7, max_tokens: 1500, ...extra }) });
+        if (!reply.ok) { console.error(`${name} answered ${reply.status}`); continue; }
+        const first = (await reply.json()).choices?.[0];
+        const text = first?.message?.content;
+        if (text && first.finish_reason !== 'length') return { text, by };
+        cut ||= text && { text, by }; // too long and cut off: the next one may finish it
+      } catch (e) { console.error(`${name}: ${e.name}`); }
+    }
   }
-  return {};
+  return cut || {};
 }
-// One helper for one run. When the free limit is reached or the AI is slow, it stays quiet for the rest of the run.
+// One helper for one run. When the free limit is reached or a service is slow, the next one goes on. After the last one it stays quiet for the rest of the run.
 export function brain(env, get = fetch) {
-  const [url, model, extra] = BRAINS[env.AI_PROVIDER] || [];
-  let on = !!url && !!env.AI_KEY;
+  const ways = waysOf(env);
   return async (messages) => {
-    if (!on) return null;
-    try {
-      const reply = await get(url, { method: 'POST', signal: AbortSignal.timeout(6000), headers: { Authorization: `Bearer ${env.AI_KEY}`, 'Content-Type': 'application/json', 'User-Agent': 'inshapedaily' }, body: JSON.stringify({ model: env.AI_MODEL || model, messages, temperature: 1, max_tokens: 400, ...extra }) });
-      if (!reply.ok) { on = false; return null; }
-      return (await reply.json()).choices?.[0]?.message?.content || null;
-    } catch { on = false; return null; }
+    while (ways.length) {
+      const [by, key] = ways[0];
+      const [url, model, extra] = BRAINS[by];
+      try {
+        const reply = await get(url, { method: 'POST', signal: AbortSignal.timeout(6000), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'User-Agent': 'inshapedaily' }, body: JSON.stringify({ model: (by === env.AI_PROVIDER && env.AI_MODEL) || model, messages, temperature: 1, max_tokens: 400, ...extra }) });
+        if (reply.ok) return (await reply.json()).choices?.[0]?.message?.content || null;
+      } catch { /* the next one */ }
+      if (ways[0]?.[0] === by) ways.shift();
+    }
+    return null;
   };
 }

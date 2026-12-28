@@ -10,7 +10,7 @@ import { clash } from './care.js';
 import { openFull, mealLook } from './limit.js';
 import { figure } from './figure.js';
 import { COMFORT, comfortTile, easeButton, hearts, kindNote, openCalm } from './calm.js';
-import { gameButton, gameTiles } from './play.js';
+import { gameButton } from './play.js';
 import { whereKept } from './cloud.js';
 
 const nth = (n) => `${n}${n > 3 && n < 21 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
@@ -161,7 +161,7 @@ export function periodPage(go) {
       Array.from({ length: count }, (_, i) => { const day = `${month}-${String(i + 1).padStart(2, '0')}`; const k = kind(day); return h('button', { type: 'button', class: `${k} ${day === today ? 'now' : ''}`, 'data-day': day, disabled: day > today, 'aria-pressed': String(k === 'on'), 'aria-label': `${dateText(day)}${{ on: ', period', maybe: ', period can start', ovu: ', ovulation expected' }[k] || ''}`, onclick: () => toggle(day) }, String(i + 1)); })),
     h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'on' }), 'Period'), info && h('span', {}, h('i', { class: 'maybe' }), 'Next can start'), info && h('span', {}, h('i', { class: 'ovu' }), 'Ovulation, about')),
     h('small', { class: 'center' }, 'Tap a day to mark your period'));
-  const comforts = h('div', { class: 'stack soon folds' }, fold('period:better', { art: '🌸', title: 'Feel better now', open: !!hard }, () => h('div', { class: 'tiles comforts' }, Object.keys(COMFORT).map(comfortTile))), fold('period:play', { art: '🎈', title: 'Play a little' }, () => gameTiles()));
+  const comforts = h('div', { class: 'stack soon folds' }, fold('period:better', { art: '🌸', title: 'Feel better now', open: !!hard }, () => h('div', { class: 'tiles comforts' }, Object.keys(COMFORT).map(comfortTile))));
   const started = button('My period started today', (e) => { hearts(e.currentTarget, 9); toggle(today); }, { icon: 'cycle', kind: `${info && info.cycleDay < 18 ? '' : 'rose '}wide tall` });
 
   const main = page(band('Period', null, { small: p.name && (hard ? `Take it easy, ${p.name}` : `Hi ${p.name}`), phoneBack: () => go('settings') }),

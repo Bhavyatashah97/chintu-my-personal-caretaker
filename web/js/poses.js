@@ -285,6 +285,57 @@ Object.assign(MOVES, {
   taparound: flow([P([49, 59], -89, [[49, 92], [53, 92, 3]], onHips), P([47, 60], -86, [[49, 92], [66, 91, 3]], onHips), P([49, 59], -89, [[49, 92], [53, 92, 3]], onHips), P([49, 60], -86, [[49, 92], [48, 91, 20]], onHips), P([49, 59], -89, [[49, 92], [53, 92, 3]], onHips), P([51, 60], -80, [[49, 92], [31, 90, 3]], onHips)], { pace: 900, still: 1, yaw: 40 }),
 });
 
+// Things from home instead of weights: full bottles and a bag of books. Also slow ones, and poses that are held.
+const held = (move, more) => ({ a: move.b, b: move.b, pace: 2600, ...more });
+Object.assign(MOVES, {
+  palmpress: { a: stand([[58, 40, -1], [58, 40, 1]]), b: stand([[73, 38, -1], [73, 38, 1]]), yaw: 50 },
+  floorpressbag: floor({ prop: 'bag' }), flybottle: { ...MOVES.flydb, prop: 'bottles' },
+  slowpushup: { ...MOVES.pushup, pace: 3000 },
+  pushuphold: { ...MOVES.pushup, a: P([45.9, 80], -9, [[13, 88], [13, 88]], [[69, 91], [68, 91]]), b: P([46, 80.8], -8.5, [[13, 88], [13, 88]], [[69, 91], [68, 91]]), pace: 1800 },
+  rowbottle: row({ prop: 'bottles' }), reverseflybottle: { ...MOVES.reversefly, prop: 'bottles' },
+  elbowsback: { a: stand([[73, 41], [72, 42]]), b: stand([[54, 46], [53, 47]]), elbow: -1 },
+  floorpull: { a: P([46, 88], -12, [[12, 88], [12, 88]], [[94, 76, -5], [93, 77, 5]]), b: P([46, 88], -15, [[12, 88], [12, 88]], [[78, 74, -14], [77, 75, 14]]), prone: true },
+  pulloverbag: { ...pullover, prop: 'bag' },
+  shrugbag: { a: stand([[54, 53], [52, 53]]), b: stand([[54, 56], [52, 56]]), shrug: 3.4, prop: 'bag', pace: 1500, still: 0.1 },
+  lateralbottle: { ...sides, prop: 'bottles' }, pressbottle: press({ prop: 'bottles' }), frontbottle: { ...front, prop: 'bottles' },
+  curlbottles: curl({ prop: 'bottles' }), slowcurl: curl({ prop: 'bottles', pace: 3000 }), curlonebottle: { ...MOVES.curlone, prop: 'bottles' },
+  seatcurlbottle: { ...MOVES.seatcurl, prop: 'bottleA' },
+  widecurl: { a: wide([[36, 54], [64, 54]]), b: wide([[37, 35], [63, 35]]), front: true, prop: 'bottles' },
+  crosscurl: { a: wide([[41, 55, -1], [47, 37, -9]]), b: wide([[53, 37, -9], [59, 55, -1]]), front: true, prop: 'bottles' },
+  kickbackbottle: { ...kick, prop: 'bottles' }, lyingtricepsbottle: { ...lowerTriceps, prop: 'bottles' }, tricepsbag: { ...over, prop: 'bag' }, wristbag: { ...wrist, prop: 'bag' },
+  towelhold: { ...MOVES.towelpull, a: wide([[34, 40], [66, 40]]), b: wide([[33, 40], [67, 40]]), pace: 700 },
+  onebagwalk: { ...MOVES.marchkb, prop: 'bagB' },
+  reversecrunch: { a: P([52, 87], 180, [[73, 92], [70, 92]], [[51, 91], [51, 91]]), b: P([51, 85.5], 184, [[52, 60], [50, 61]], [[51, 91], [51, 91]]) },
+  flutter: { a: P([48, 88], 180, [[82, 86], [81, 76]], [[47, 91], [47, 91]]), b: P([48, 88], 180, [[81, 76], [82, 86]], [[47, 91], [47, 91]]), fast: true, pace: 380 },
+  hingebag: hinge({ prop: 'bag' }), hingechestbag: { ...hold, prop: 'bag' }, bridgebag: { ...lift, prop: 'bag' }, sumobag: { ...sumo, prop: 'bag' },
+  gobletbag: squat([[58, 41], [57, 42]], [[63, 60], [62, 61]], { prop: 'bag' }),
+  supermanhold: held(MOVES.superman, { a: P([46, 88], -13, [[13, 80], [13, 81]], [[93, 74], [92, 75]]) }),
+  birddoghold: { ...MOVES.birddog, a: four([24, 90]), ...slow },
+  pronelegs: { a: P([46, 88], -4, [[12, 88], [12, 88]], [[80, 90, -7], [80, 90, 7]]), b: P([46, 88], -4, [[13, 77], [13, 78]], [[80, 90, -7], [80, 90, 7]]), prone: true },
+  bridgehold: held(MOVES.bridge, { a: P([50, 74.5], 151, [[69, 92], [66, 92]], [[52, 91], [52, 91]]) }),
+  pulsesquat: { a: P([41, 69], -68, F, [[72, 49], [71, 50]]), b: P([39, 73.5], -62, F, [[72, 53], [71, 54]]), fast: true, pace: 520 },
+  slowcalf: { ...MOVES.calf, pace: 2800 }, calfbag: { ...calf, prop: 'bag' }, seatcalfbag: { ...seatCalf, prop: 'bag' },
+  seatonecalf: seat([[58, 66], [56, 67]], [[62, 86], [58, 92]], { tip: true }),
+  toewalk: { a: P([50, 53.4], -89, [[54, 87.6], [43, 86.5]], spread), b: P([50, 53.4], -89, [[43, 86.5], [54, 87.6]], spread), tip: true, gait: 4, pace: 700 },
+  skater: { a: P([40, 63], -100, [[37, 92, -1], [50, 88, 9]], [[33, 48], [58, 42]]), b: P([60, 63], -80, [[50, 88, 9], [63, 92, -1]], [[42, 42], [67, 48]]), front: true, fast: true, hop: 4, pace: 620 },
+  fastfeet: { a: P([47, 61], -80, [[48, 92], [53, 85]], [[59, 43], [55, 46]]), b: P([47, 61], -80, [[48, 85], [53, 92]], [[55, 46], [59, 43]]), fast: true, pace: 170 },
+  fastheels: { ...MOVES.heelkick, fast: true, step: false, hop: 2, pace: 380 },
+  softpunch: { ...MOVES.punch, flow: MOVES.punch.flow.slice(0, 4), pace: 620 },
+  sidesteps: { ...MOVES.sidestepband, prop: undefined, pace: 900 },
+  openhug: { a: wide([[24, 36, -2], [76, 36, -2]]), b: wide([[62, 35, -9], [38, 37, -11]]), front: true, pace: 1300 },
+  ymountain: through(wide([[41, 56], [59, 56]]), wide(wings), wide(joined), { front: true, long: true }),
+  ychair: { a: stand([[53, 56], [51, 56]]), b: P([39, 72], -66, F, [[62, 28], [61, 29]]), ...slow },
+  ygoddess: { a: P([50, 61], -90, [[33, 92], [67, 92]], [[40, 56], [60, 56]]), b: P([50, 73], -90, [[31, 92], [69, 92]], [[35, 32], [65, 32]]), front: true, open: true, ...slow },
+  armback: { a: wide([[41, 56, -2], [59, 56, -2]]), b: wide([[47, 25, 6], [41, 17, 1]]), front: true, ...slow },
+  scissor: { a: P([48, 88], 180, [[57, 55], [80, 78]], [[47, 91], [47, 91]]), b: P([48, 88], 180, [[80, 78], [57, 55]], [[47, 91], [47, 91]]), mat: true, pace: 1300 },
+  legcircle: { a: P([48, 88], 180, [[55, 55, -9], [82, 90]], [[47, 91], [47, 91]]), b: P([48, 88], 180, [[63, 57, 3], [82, 90]], [[47, 91], [47, 91]]), mat: true, pace: 1300 },
+  teaser: { ...MOVES.rollup, flow: [rollLie, P([50, 87], 225, [[82, 76], [81, 77]], [[60, 50], [59, 51]]), P([49, 86.5], 236, [[80, 68], [79.5, 69]], [[63, 66], [62, 67]]), P([49, 86.5], 236, [[80, 68], [79.5, 69]], [[63, 67], [62, 68]]), P([50, 87], 225, [[82, 76], [81, 77]], [[60, 50], [59, 51]])] },
+  kneehold: { a: P([49, 58], -90, F, [[55, 57, -8], [53, 57, 8]]), b: P([49, 58], -90, [[49, 92], [62, 72]], [[61, 57, -3], [61, 57, 5]]), ...slow },
+  legfront: { a: P([49, 58], -90, F, onHips), b: P([48, 58], -94, [[48, 92], [77, 78]], onHips), ...slow },
+  legbehind: { a: P([49, 58], -90, F, onHips), b: P([50, 58], -84, [[50, 92], [23, 80]], onHips), ...slow },
+  oneleglook: { a: P([49, 58], -90, [[49, 92], [59, 76]], onHips), b: P([49, 58], -90, [[49, 92], [59, 76]], onHips), look: [50, -50], pace: 2400, still: 0.9, yaw: 50 },
+});
+
 const rad = (deg) => (deg * Math.PI) / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpPoint = (a, b, t) => (a.length > 2 ? [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)] : [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]);

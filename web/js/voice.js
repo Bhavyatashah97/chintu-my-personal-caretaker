@@ -21,8 +21,19 @@ export async function answerRing(event) {
   if (event.data?.ring) event.ports[0]?.postMessage(!android() && await greet());
 }
 
+// Sends one message to this phone at once and says under the button what happened.
+function testButton(test) {
+  const said = h('p', { class: 'try-said', role: 'status' });
+  return h('div', { class: 'try' }, button('Send a test message', async (e) => {
+    const press = e.currentTarget;
+    press.disabled = true;
+    said.textContent = '';
+    said.textContent = await test() || 'Sent! Look at your notifications.';
+    press.disabled = false;
+  }, { kind: 'primary wide tall', icon: 'send' }), said);
+}
+
 export function openVoice(test) {
-  let said = '';
   sheet('Sound', ({ redraw }) => [
     h('div', { class: 'card voice' }, h('button', { type: 'button', class: 'round', 'aria-label': 'Hear it', title: 'Hear it', onclick: speak }, icon('play', 'fill')),
       h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: voiceOn(), onchange: (e) => { setVoice(e.target.checked); redraw(); } }), h('span', {}, 'Hello, hello!'))),
@@ -32,7 +43,6 @@ export function openVoice(test) {
         h('li', {}, pic('🧺'), h('span', {}, 'In My Files, move ', h('b', {}, 'Chintu'), ' to the folder ', h('b', {}, 'Notifications'))),
         h('li', {}, pic('🔊'), h('span', {}, 'Hold the app icon, press ', h('b', {}, 'i'), ', Notifications, Notification categories, General, Sound, ', h('b', {}, 'Chintu')))),
     ],
-    test && button('Send a test message', async (e) => { e.currentTarget.disabled = true; said = await test() || 'Sent! Look at your notifications.'; redraw(); }, { kind: 'primary wide tall' }),
-    said && h('p', { class: 'try-said', role: 'status' }, said),
+    test && testButton(test),
   ]);
 }

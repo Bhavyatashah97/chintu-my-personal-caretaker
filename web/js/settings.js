@@ -1,21 +1,21 @@
-// More: the health tools, the person's choices, colours, phone, helper and data.
+// More: the health tools and the person's choices. And the settings of the app.
 import { GOALS } from './goals.js';
 import * as S from './store.js';
 import * as T from './state.js';
 import { NAME } from './helper.js';
-import { h, icon, button, sheet, toast, ask, field, band, page, linkRow, pickRow, pic, helper, badge, lastSheet, openSources, fold, isWide, showBad } from './ui.js';
-import { openNumbers } from './progress.js';
+import { h, icon, button, sheet, toast, field, band, page, linkRow, pickRow, pic, helper, badge, lastSheet, fold, isWide, showBad } from './ui.js';
+import * as Progress from './progress.js';
 import { STEPS, draft, save } from './setup.js';
-import { SOURCES } from './health.js';
 import { EXERCISE, CARDIO_BY_ID } from './exercises.js';
 import { LOOKS, choice, setLook, preview, lookFor } from './theme.js';
 import { figure } from './figure.js';
-import { openMenu } from './menu.js';
 import { openAvoid } from './avoid.js';
-import { CARING_SOURCES } from './caring.js';
+import { openChintu } from './dock.js';
 import { openCaring } from './careacts.js';
 import { person } from './cloud.js';
 import { openAccount } from './login.js';
+import { canBells, openTimes, tryNow } from './bells.js';
+import { openVoice } from './voice.js';
 import { isStill, living, setStill } from './alive.js';
 
 // Opens one or more of the first questions again.
@@ -46,7 +46,7 @@ function openHidden() {
   });
 }
 
-function openLook() {
+function openLook(done) {
   const day = S.today();
   sheet('Colours', ({ redraw }) => {
     const now = choice();
@@ -57,7 +57,7 @@ function openLook() {
     return [h('div', { class: 'looks modes' }, mode('light', 'Light', mini('light')), mode('dark', 'Dark', mini('dark')), mode('season', 'Festival', h('span', { html: preview(lookFor(day)) }))),
       now.mode === 'season' && [pickRow({ on: now.season === 'auto', art: pic('📅'), title: 'Change by itself', hint: `Now: ${LOOKS[lookFor(day)].name}`, onclick: () => pick({ season: 'auto' }) }),
         ['Seasons', 'Festivals', 'National days'].map((g) => [h('h2', {}, g), h('div', { class: 'looks' }, Object.keys(LOOKS).filter((id) => LOOKS[id].group === g).map(tile))])]];
-  }, { full: true, color: 'slim' });
+  }, { full: true, color: 'slim', onclose: done });
 }
 
 // Services that can answer other questions for the helper
@@ -75,7 +75,7 @@ function openBrain() {
     if (!form) return [top, h('p', { class: 'muted center' }, 'Loading…')];
     return [top, h('div', { class: 'choices' }, Object.entries(BRAINS).map(([id, [name, hint, art]]) => pickRow({ on: form.provider === id, art: pic(art), title: name, hint, onclick: () => { if (form.provider !== id) form = { provider: id, model: '', key: '', hasKey: false }; redraw(); } }))),
       ['gemini', 'groq'].includes(form.provider) && [field('Key', h('input', { type: 'password', autocomplete: 'off', placeholder: form.hasKey ? 'Saved. Type to change it' : 'Paste the key here', oninput: (e) => { form.key = e.target.value; } }), 'It is kept only on this laptop.'),
-        h('div', { class: 'card' }, h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!T.profile().shareWithAi, onchange: (e) => T.saveProfile({ shareWithAi: e.target.checked }) }), h('span', {}, 'Also send my age, weight and health answers')))],
+        h('div', { class: 'card' }, h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: T.shares(), onchange: (e) => T.saveProfile({ shareWithAi: e.target.checked }) }), h('span', {}, 'Also send my weight, health, moods and period')))],
       form.provider && field('Model name', h('input', { type: 'text', value: form.model, placeholder: { ollama: 'llama3.1', gemini: 'gemini-flash-latest', groq: 'openai/gpt-oss-20b' }[form.provider], oninput: (e) => { form.model = e.target.value; } }), 'You can leave this empty.'),
       h('p', { class: 'muted small center' }, 'Period data is never sent. The answers can be wrong and do not replace a doctor.'),
       h('div', { class: 'foot' }, button('Save', async () => { try { await S.post('/api/ai', form); await S.hello(); close(); T.ui.draw(); } catch (e) { toast(e.message); } }, { kind: 'primary wide tall', icon: 'check' }))];
@@ -83,39 +83,46 @@ function openBrain() {
   fetch('/api/ai').then((r) => r.json()).then((data) => { form = data; box.redraw(); }).catch(() => toast('Could not load'));
 }
 
-const clearAll = () => { T.ui.page = 'today'; S.together(S.removeAll); scrollTo(0, 0); };
-function openData() {
-  const copy = () => { const a = h('a', { href: URL.createObjectURL(new Blob([S.exportAll()], { type: 'application/json' })), download: `in-shape-daily-${S.today()}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-  sheet('My saved data', ({ close }) => h('div', { class: 'links' }, linkRow('📥', 'c-sky', 'Download a copy', person() ? 'Everything is saved in your account' : 'Everything is kept on your own devices', copy),
-    h('label', { class: 'link' }, badge('📤', 'c-mint'), h('span', { class: 'grow' }, h('b', {}, 'Bring back a copy'), h('small', {}, 'Pick the file you downloaded')), h('span', { class: 'go' }, icon('right')), h('input', { type: 'file', accept: '.json,application/json', class: 'hide', onchange: async (e) => { try { const n = S.importAll(await e.target.files[0].text()); close(); toast(`${n} entries brought back`); } catch { toast('This file could not be read'); } } })),
-    linkRow('🗑️', 'c-cor', 'Delete everything', 'On every device', () => ask('Delete all your data on every device? This cannot be undone.', 'Delete', () => { close(); clearAll(); }))));
-}
+const colourName = () => { const look = choice(); return { light: 'Light', dark: 'Dark', season: look.season === 'auto' ? `Festival, now ${LOOKS[lookFor(S.today())].name}` : LOOKS[look.season].name }[look.mode]; };
 
-const openNumbersFrom = () => openSources([...SOURCES.map((x) => [x.what, x.who, x.url]), ...CARING_SOURCES], 'Protein, fat, water and activity numbers are common starting points for healthy adults. The app gives general information. It is not medical advice.', 'Where the numbers come from');
+// Everything about the app itself, in groups, like the settings of a phone.
+export function openSettings() {
+  sheet('Settings', ({ redraw }) => {
+    const p = T.profile();
+    const me = person();
+    const group = (title, ...rows) => h('section', { class: 'set-group' }, h('h3', {}, title), h('div', { class: 'card rows' }, rows.flat()));
+    const row = (art, color, title, value, act) => h('button', { type: 'button', class: 'link', onclick: act }, badge(art, color), h('b', { class: 'grow' }, title), value && h('small', { class: 'set-now' }, value), h('span', { class: 'go' }, icon('right')));
+    const toggle = (art, color, title, on, act) => h('label', { class: 'link switch' }, badge(art, color), h('b', { class: 'grow' }, title), h('input', { type: 'checkbox', checked: on, onchange: (e) => { act(e.target.checked); redraw(); } }));
+    return [
+      h('button', { type: 'button', class: 'card me', onclick: () => openAccount() }, h('span', { class: 'portrait' }, figure('resting', { still: true, label: '' })),
+        h('span', { class: 'grow' }, h('b', { class: 'title' }, 'My account'), h('small', {}, me?.email || p.name || '')), h('span', { class: 'go' }, icon('right'))),
+      group('Look', row('🎨', 'c-lav', 'Colours', colourName(), () => openLook(redraw))),
+      group('Reminders', row('💌', 'c-pnk', 'Messages', null, openCaring), row('🌅', 'c-yel', 'My day times', null, () => openTimes(redraw)), row('🔊', 'c-sky', 'Sound', null, () => openVoice(canBells() && tryNow))),
+      group(NAME, toggle('helper', 'c-ai', 'Plays around', !isStill(), (on) => { setStill(!on); T.ui.draw(); }),
+        (me || S.link.ai) && toggle('❤️', 'c-cor', 'Knows my weight, health and period', T.shares(), (on) => T.saveProfile({ shareWithAi: on })),
+        S.link.laptop && row('💡', 'c-ai', 'Who answers', BRAINS[S.link.ai || '']?.[0], openBrain)),
+    ];
+  }, { full: true, color: 'slim' });
+}
 
 export function settingsPage(go) {
   const p = T.profile();
-  const look = choice();
   const group = (title, art, ...rows) => fold(`more:${title}`, { art, title, open: isWide(), class: 'rows' }, () => rows.flat());
   const count = (list, one = 'food') => (list?.length ? `${list.length} ${list.length === 1 ? one : `${one}s`}` : 'Nothing picked');
   const tool = (art, name, act) => h('button', { type: 'button', class: 'tile', onclick: act }, art, h('b', {}, name));
-  const colours = { light: 'Light', dark: 'Dark', season: look.season === 'auto' ? `Changes by itself. Now: ${LOOKS[lookFor(S.today())].name}` : LOOKS[look.season].name }[look.mode];
   return page(band('More', null, { right: null }),
     h('button', { type: 'button', class: 'card me', onclick: () => editStep(['you', 'body', 'active']) }, h('span', { class: 'portrait' }, figure('resting', { still: true, label: '' })),
-      h('span', { class: 'grow' }, h('b', { class: 'title' }, p.name || 'About me'), h('small', {}, `${p.age} years, ${p.height} cm, ${T.weightNow()} kg`)), h('span', { class: 'go' }, icon('edit'))),
-    h('div', { class: 'tiles tools', style: `--n:${p.cycle ? 4 : 3}` }, tool(pic('❤️'), 'Health', () => go('health')), p.cycle && tool(pic('🌸'), 'Period', () => go('cycle')), tool(helper(), NAME, () => go('chat')),
-      tool(pic('💗'), 'My care', openCaring)),
+      h('span', { class: 'grow' }, h('b', { class: 'title' }, p.name || 'About me'), h('small', {}, `${p.age} years, ${p.height} cm${T.hasWeight() ? `, ${T.weightNow()} kg` : ''}`)), h('span', { class: 'go' }, icon('edit'))),
+    h('div', { class: 'tiles tools', style: `--n:${p.cycle ? 4 : 3}` }, tool(pic('❤️'), 'Health', () => go('health')), p.cycle && tool(pic('🌸'), 'Period', () => go('cycle')), tool(helper(), NAME, () => openChintu(go)),
+      tool(pic('🎈'), `Play with ${NAME}`, () => go('play'))),
     h('div', { class: 'halves' },
       h('div', { class: 'stack' },
         group('My goal', '🎯', linkRow('🎯', 'c-mint', GOALS[p.goal].name, p.goalWeight ? `Goal: ${p.goalWeight} kg` : 'Tap to change', () => editStep('goal')),
-          linkRow('🔥', 'c-cor', 'My numbers', null, openNumbers)),
+          linkRow('🔥', 'c-cor', Progress.NUMBERS_NAME, null, Progress.openNumbers)),
         group('My food', '🥗', linkRow('palakpaneer', 'c-mint', 'Veg, non-veg and allergies', null, () => editStep('diet')), linkRow('😋', 'c-yel', 'Food I like', count(p.likes), () => editStep('likes')),
-          linkRow('🚫', 'c-pnk', 'Food I do not want', count(p.dislikes), () => openAvoid()), linkRow('🍽️', 'c-lav', 'Food in each meal', p.menu ? 'You picked it' : 'The app picked it', openMenu))),
+          linkRow('🚫', 'c-pnk', 'Food I do not want', count(p.dislikes), () => openAvoid()))),
       h('div', { class: 'stack' },
         group('My exercise', '🏋️‍♀️', linkRow('🏋️‍♀️', 'c-cor', 'Equipment and level', `${T.gearNames(p.move) || 'No equipment'}. ${['Beginner', 'Medium', 'Strong'][p.move.level - 1]}`, () => editStep('gear')),
           linkRow('🚫', 'c-pnk', 'Exercises I do not want', count(p.move.skip, 'exercise'), openHidden)),
-        group('The app', '📱', person() && linkRow('💾', 'c-mint', 'My account', person().email || person().name, openAccount), linkRow('🎨', 'c-lav', 'Colours', colours, openLook),
-          h('label', { class: 'link switch' }, badge('helper', 'c-ai'), h('span', { class: 'grow' }, h('b', {}, `${NAME} plays around`)), h('input', { type: 'checkbox', checked: !isStill(), onchange: (e) => { setStill(!e.target.checked); T.ui.draw(); } })),
-          (person() || S.link.ai) && h('label', { class: 'link switch' }, badge('💌', 'c-ai'), h('span', { class: 'grow' }, h('b', {}, `${NAME} knows my body`), h('small', {}, 'Age, weight and health go along with my questions')), h('input', { type: 'checkbox', checked: !!p.shareWithAi, onchange: (e) => T.saveProfile({ shareWithAi: e.target.checked }) })),
-          S.link.laptop && linkRow('helper', 'c-ai', `Who answers for ${NAME}`, BRAINS[S.link.ai || '']?.[0], openBrain), linkRow('💾', 'c-mint', 'My saved data', null, openData), linkRow('📚', 'c-yel', 'Where the numbers come from', null, openNumbersFrom)))));
+        h('button', { type: 'button', class: 'card settings-card', onclick: openSettings }, badge('settings', 'c-sky'), h('b', { class: 'grow' }, 'Settings'), h('span', { class: 'go' }, icon('right'))))));
 }

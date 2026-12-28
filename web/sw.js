@@ -1,9 +1,10 @@
 // Keeps a copy of the app so it opens without internet. Data is kept by the app itself, not here.
 // Everything comes from the copy first, so the app opens at once and icons and pictures are loaded only one time.
 // A new version of the app has a new number here. The browser finds it by itself, loads all of it, and the app shows it.
-const CACHE = 'inshapedaily-65';
+const CACHE = 'inshapedaily-78';
 const PICTURES = 'inshapedaily-pictures-1'; // a new number when a picture itself changes
 const FILES = ['./',
+  'css/adventure.css',
   'css/compact.css',
   'css/helper.css',
   'css/style.css',
@@ -48,6 +49,10 @@ const FILES = ['./',
   'js/breaks.js',
   'js/build.js',
   'js/play.js',
+  'js/adventure.js',
+  'js/advpaint.js',
+  'js/advworld.js',
+  'js/doings.js',
   'js/timepick.js',
   'js/gamestage.js',
   'js/jump.js',
@@ -60,6 +65,9 @@ const FILES = ['./',
   'js/caring.js',
   'js/charts.js',
   'js/chat.js',
+  'js/talks.js',
+  'js/recall.js',
+  'js/cheat.js',
   'js/chintu.js',
   'js/cloud.js',
   'js/cloudkeys.js',
@@ -78,12 +86,14 @@ const FILES = ['./',
   'js/healthpage.js',
   'js/helper.js',
   'js/icons.js',
+  'js/insight.js',
   'js/limit.js',
+  'js/juices.js',
   'js/login.js',
   'js/making.js',
   'js/mealplan.js',
-  'js/menu.js',
   'js/moments.mjs',
+  'js/morefoods.js',
   'js/move.js',
   'js/moves.js',
   'js/period.js',
@@ -97,6 +107,7 @@ const FILES = ['./',
   'js/settings.js',
   'js/setup.js',
   'js/state.js',
+  'js/steps.js',
   'js/store.js',
   'js/swap.js',
   'js/theme.js',
@@ -114,28 +125,41 @@ self.addEventListener('activate', (event) => event.waitUntil(
   caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE && n !== PICTURES).map((n) => caches.delete(n)))).then(() => self.clients.claim()),
 ));
 
-async function once(request) {
-  const kept = await caches.match(request, { ignoreSearch: true });
+// Every file has one known place, so it is found at once. (Looking through both boxes with `ignoreSearch` reads all of their names
+// for each picture, and that made the icons come late.)
+const INSIDE = new Set(FILES.map((f) => new URL(f, registration.scope).href));
+const boxes = {};
+const box = (name) => (boxes[name] ||= caches.open(name).catch((error) => { delete boxes[name]; throw error; }));
+const plain = (url) => url.origin + url.pathname;
+async function look(name, key) {
+  try { return await (await box(name)).match(key); } catch { delete boxes[name]; return undefined; } // the browser was cleared
+}
+async function keep(name, key, reply) { try { await (await box(name)).put(key, reply); } catch { delete boxes[name]; /* no room, then without */ } }
+
+async function once(event, key) {
+  const name = INSIDE.has(key) ? CACHE : PICTURES;
+  const kept = await look(name, key);
   if (kept) return kept;
-  const reply = await fetch(request);
-  if (reply.ok) { const copy = reply.clone(); await caches.open(PICTURES).then((cache) => cache.put(request, copy)); }
+  const reply = await fetch(event.request);
+  if (reply.status === 200) event.waitUntil(keep(name, key, reply.clone()));
   return reply;
 }
-async function newest(event) {
-  const kept = await (await caches.open(CACHE)).match(event.request.mode === 'navigate' ? './' : event.request, { ignoreSearch: true });
+async function newest(event, key) {
+  const start = new URL('./', registration.scope).href;
+  const kept = await look(CACHE, event.request.mode === 'navigate' ? start : key);
   if (kept) return kept;
   try {
     const reply = await fetch(event.request);
-    if (reply.ok) { const copy = reply.clone(); event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy))); }
+    if (reply.status === 200) event.waitUntil(keep(CACHE, key, reply.clone()));
     return reply;
   } catch {
-    return (await caches.match(event.request, { ignoreSearch: true })) || (await caches.match('./')) || Response.error();
+    return (await look(CACHE, start)) || Response.error();
   }
 }
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin || /^\/(api|_vercel)\//.test(url.pathname)) return;
-  event.respondWith(/\/(img|fonts|sounds)\//.test(url.pathname) ? once(event.request) : newest(event));
+  event.respondWith((/\/(img|fonts|sounds)\//.test(url.pathname) ? once : newest)(event, plain(url)));
 });
 
 // Is the app open, and does it say the message with his own voice? Then the system stays silent.

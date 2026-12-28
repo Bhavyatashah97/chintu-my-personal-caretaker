@@ -21,8 +21,8 @@ export async function run(env, { token, question, facts, history }, { now = Date
   if (tooMany(who, now)) return { status: 429 };
   const said = clean(question, 1500).trim();
   if (!said) return { status: 400 };
-  const before = (Array.isArray(history) ? history : []).slice(-8).filter((m) => ['user', 'assistant'].includes(m?.role)).map((m) => ({ role: m.role, content: clean(m.text, 1500) }));
-  const messages = [{ role: 'system', content: `${rules}\n\nAPP FACTS\n${clean(facts, 4000)}` }, ...before, { role: 'user', content: said }];
+  const before = (Array.isArray(history) ? history : []).filter((m) => ['user', 'assistant'].includes(m?.role) && m.text).slice(-12).map((m, i, all) => ({ role: m.role, content: clean(m.text, i < all.length - 4 ? 300 : 1400) })); // the talk so far, the newest part in full
+  const messages = [{ role: 'system', content: `${rules}\n\nAPP FACTS\n${clean(facts, 7000)}` }, ...before, { role: 'user', content: said }];
   const { text, by } = await think(messages, env, get);
   if (!text) return { status: 502 };
   const out = answerOf(text);

@@ -32,6 +32,11 @@ export function openHelper(go) {
     ];
   }, { color: 'helper-sheet' });
 }
+// Chintu in More: talk to him, or see how he takes care
+export const openChintu = (go) => sheet(NAME, ({ close }) => {
+  const way = (art, title, act) => h('button', { type: 'button', class: 'tile', onclick: () => { close(); act(); } }, art, h('b', {}, title));
+  return h('div', { class: 'two-ways' }, way(helper('hi'), `Ask ${NAME}`, () => go('chat')), way(pic('💗'), 'My care', openCaring));
+}, { color: 'helper-sheet' });
 const buttons = (list, act) => h('div', { class: 'do' }, list.map(([label, ...what], i) => button(label, act(...what), { kind: i ? '' : 'primary' })));
 
 // ---------- what he says by himself ----------
@@ -141,7 +146,6 @@ function make(go) {
   pet = companion(node, room, () => !busy() && !talk);
   let from = null;
   let moved = false;
-  let opening = 0;
   node.addEventListener('pointerdown', (e) => { if (e.button) return; const { left, top } = node.getBoundingClientRect(); from = { x: e.clientX, y: e.clientY, left, top }; moved = false; node.setPointerCapture(e.pointerId); });
   node.addEventListener('pointermove', (e) => {
     if (!from) return;
@@ -165,12 +169,14 @@ function make(go) {
   };
   node.addEventListener('pointerup', drop);
   node.addEventListener('pointercancel', drop);
-  node.addEventListener('click', () => { if (moved) { moved = false; return; } if (pet.away) { pet.tickle(); return; } node.querySelector('.dock-tip')?.remove(); keep({ met: true });
-    if (opening) return;
+  // One press opens his page at once, also when he is out playing. Then he walks home behind it.
+  node.addEventListener('click', () => {
+    if (moved) { moved = false; return; }
+    node.querySelector('.dock-tip')?.remove();
+    keep({ met: true });
     hush();
-    navigator.vibrate?.(25);
-    // First his little joke, then he listens.
-    opening = setTimeout(() => { opening = 0; if (!document.querySelector('dialog[open]')) openHelper(go); }, pet.tickle() ? 1150 : 0);
+    pet.home(true);
+    if (!document.querySelector('dialog[open]')) openHelper(go);
   });
   addEventListener('resize', place);
   if (!memory().since) remember({ since: Date.now() });

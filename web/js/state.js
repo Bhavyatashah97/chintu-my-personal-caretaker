@@ -1,6 +1,6 @@
 // What the screens need, worked out from the saved entries.
 import * as S from './store.js';
-import { dailyPlan, waterGoal, extraBurn } from './health.js';
+import { dailyPlan, waterGoal, extraBurn, weightAtBmi } from './health.js';
 import { FOOD, FOODS, MORNING_DRINKS, FIRST_DRINKS, addUp, scaled, allowed, isNonVeg } from './foods.js';
 import { clash } from './care.js';
 import { SLOTS, PARTS, nightFood, nightIdeas, buildDay, buildMeal, amountsFor, mealCalories, mealTotal, addFixed, withAlways, lessOf } from './mealplan.js';
@@ -11,13 +11,26 @@ export const ui = { page: 'today', day: S.today(), moveDay: null };
 
 export const profile = () => S.get('profile');
 export const saveProfile = (changes) => S.put('profile', { ...profile(), ...changes }, { id: 'profile', day: S.today() });
+// Chintu knows the body, health, moods and period of the person, as long as they do not switch it off.
+export const shares = () => profile()?.shareWithAi !== false;
 export const weights = () => S.list('weight').map((r) => ({ day: r.day, kg: r.data.kg }));
-export const weightNow = () => weights().at(-1)?.kg ?? profile()?.startWeight;
-export const saveWeight = (kg, day = S.today()) => S.put('weight', { kg }, { id: `weight:${day}`, day });
+// After "Clear" there is no weight until the person writes one. The sums then use a healthy weight for the height.
+export const hasWeight = () => weights().length > 0 || !!profile()?.startWeight;
+export const weightNow = () => { const p = profile(); return weights().at(-1)?.kg ?? p?.startWeight ?? (p ? Math.round(weightAtBmi(21.5, p.height)) : undefined); };
+export const saveWeight = (kg, day = S.today()) => S.together(() => {
+  const p = profile();
+  if (p && !hasWeight()) saveProfile({ startWeight: kg }); // Progress starts again from here
+  return S.put('weight', { kg }, { id: `weight:${day}`, day });
+});
+// Takes every saved weight away, here, on the other devices and online. Everything else stays.
+export const clearWeight = () => S.together(() => {
+  S.list('weight').forEach((r) => S.remove(r.id));
+  if (profile()) saveProfile({ startWeight: null, tdeeShift: 0 });
+});
 const mayHave = (p) => (id) => allowed(FOOD[id], p) && !(p.dislikes || []).includes(id) && !clash(id, p.conditions);
 export function plan() {
   const p = profile();
-  const now = dailyPlan(p, weightNow());
+  const now = dailyPlan(hasWeight() ? p : { ...p, goalWeight: null }, weightNow());
   return { ...now, night: nightFood(now.target, mayHave(p)) };
 }
 // What the person should know about the plan, doctor's advice first
@@ -119,6 +132,7 @@ export function givers(to, day, need, loans = loansOf(to, day)) {
     const total = loanFrom(loans, slot) + need;
     const way = { slot, need, total, from: own - total + need, to: own - total };
     const free = own - meal.kcal;
+    if (meal.skipped) return free >= total ? { ...way, over: true } : null;
     if (day <= S.today() && before.includes(slot)) return meal.rows.length && free >= total ? { ...way, over: true } : null;
     if (meal.rows.length) {
       if (free >= total) return { ...way, over: !meal.left.length };
@@ -147,11 +161,12 @@ export function visibleFoods(side) {
 
 const words = (text) => text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
 const OTHER_NAMES = {
-  anar: 'pomegranate', angoor: 'grapes', nashpati: 'pear', chukandar: 'beetroot', shake: 'smoothie', milkshake: 'smoothie', makka: 'makki', bael: 'bel', paniyaram: 'appe', vermicelli: 'seviyan', sevai: 'seviyan',
-  chapati: 'roti', phulka: 'roti', chawal: 'rice', dahi: 'curd', yogurt: 'curd', anda: 'egg', ande: 'egg', murgh: 'chicken', machli: 'fish', doodh: 'milk', kela: 'banana', seb: 'apple', cheela: 'chilla', chickpea: 'chole', nutri: 'soya', soyabean: 'soya', tea: 'chai',
+  kela: 'banana', kele: 'banana', kacha: 'raw', kachcha: 'raw', kaccha: 'raw', ananas: 'pineapple', chiku: 'chikoo', sapota: 'chikoo', sharifa: 'sitaphal', sitafal: 'sitaphal', lychee: 'litchi', kaju: 'cashews', cashew: 'cashews', pistachio: 'pista', fig: 'anjeer', kharbooja: 'kharbuja', tarbuj: 'watermelon', tarbooj: 'watermelon', maggi: 'noodles', maggie: 'noodles', chowmin: 'chowmein', coke: 'cola', pepsi: 'cola', drumsticks: 'drumstick', lotus: 'kakdi', radish: 'mooli', jimmikand: 'jimikand', yam: 'suran', paniyaram: 'appe', appam: 'appam', macroni: 'macaroni', sandwitch: 'sandwich', pizzza: 'pizza', pickle: 'achar', tikkis: 'tikki', momo: 'momos', bhatura: 'bhature', bhuta: 'bhutta',
+  anar: 'pomegranate', angoor: 'grapes', nashpati: 'pear', chukandar: 'beetroot', shake: 'smoothie', milkshake: 'smoothie', makka: 'makki', bael: 'bel', vermicelli: 'seviyan', sevai: 'seviyan',
+  chapati: 'roti', phulka: 'roti', chawal: 'rice', dahi: 'curd', yogurt: 'curd', anda: 'egg', ande: 'egg', murgh: 'chicken', machli: 'fish', doodh: 'milk', seb: 'apple', cheela: 'chilla', chickpea: 'chole', nutri: 'soya', soyabean: 'soya', tea: 'chai',
   okra: 'bhindi', brinjal: 'baingan', eggplant: 'baingan', cabbage: 'patta', cauliflower: 'gobi', cinnamon: 'dalchini', cumin: 'jeera', fennel: 'saunf', coriander: 'dhania', fenugreek: 'methi', ginger: 'adrak', nimbu: 'lemon', dalia: 'daliya', dalya: 'daliya', saute: 'sauteed', sauted: 'sauteed', chunk: 'chunks', gobhi: 'gobi', aalu: 'aloo', potato: 'aloo', sabji: 'sabzi', subzi: 'sabzi', spinach: 'palak', khichadi: 'khichdi', khichri: 'khichdi', buttermilk: 'chaas', panner: 'paneer', dahl: 'dal', daal: 'dal', chana: 'chana', peanut: 'peanuts', almond: 'almonds', badam: 'almonds', mungfali: 'peanuts', bread: 'bread', papita: 'papaya', amrud: 'guava', santra: 'orange', akhrot: 'walnuts', walnut: 'walnuts', flax: 'alsi', flaxseed: 'alsi', sabja: 'chia', kishmish: 'kishmish', raisins: 'kishmish', turai: 'tori', turi: 'tori', pumpkin: 'kaddu', jackfruit: 'kathal', carrot: 'gajar', sesame: 'til', turmeric: 'haldi', shakarkand: 'shakarkandi', masur: 'masoor', aam: 'mango', prawns: 'prawn', parantha: 'paratha', eggs: 'egg', rotis: 'roti', bananas: 'banana', idlis: 'idli', dosas: 'dosa', apples: 'apple',
 };
-const FIRST = { roti: 'roti', dal: 'toordal', egg: 'boiledegg', chicken: 'chickencurry', fish: 'fishcurry', paneer: 'paneerbhurji', rice: 'rice', chai: 'chai', milk: 'milk', curd: 'curd', soya: 'soyacurry', sabzi: 'mixsabzi', paratha: 'paratha', bread: 'bread', khichdi: 'khichdi', salad: 'salad', coffee: 'coffee', dosa: 'dosa', poha: 'pohabowl', sandwich: 'vegsandwich', chilla: 'besanchilla', pizza: 'pizza', burger: 'burgerveg', biryani: 'vegbiryani', chana: 'chole', mutton: 'muttoncurry', prawn: 'prawnmasala', oats: 'oatsmasala', raita: 'raita', palak: 'palaksabzi', momos: 'momosveg' };
+const FIRST = { roti: 'roti', dal: 'toordal', egg: 'boiledegg', chicken: 'chickencurry', fish: 'fishcurry', paneer: 'paneerbhurji', rice: 'rice', chai: 'chai', milk: 'milk', curd: 'curd', soya: 'soyacurry', sabzi: 'mixsabzi', paratha: 'paratha', bread: 'bread', khichdi: 'khichdi', salad: 'salad', coffee: 'coffee', dosa: 'dosa', poha: 'pohabowl', sandwich: 'vegsandwich', chilla: 'besanchilla', pizza: 'pizza', burger: 'burgerveg', biryani: 'vegbiryani', chana: 'chole', mutton: 'muttoncurry', prawn: 'prawnmasala', oats: 'oatsmasala', raita: 'raita', palak: 'palaksabzi', momos: 'momosveg', noodles: 'hakkanoodles', pasta: 'pastared', banana: 'banana' };
 
 export function searchFoods(text, foods) {
   if (/\bdetox/i.test(text)) return foods.filter((food) => MORNING_DRINKS.includes(food.id));
@@ -214,6 +229,12 @@ function parts(data) {
 const eatenIn = (slot, day) => eaten(day).filter((r) => placeOf(r.data) === slot);
 // Foods the person wants on fixed days, for example milk with walnuts every night: { id, qty, slot, days }.
 const fixedOn = (slot, day) => fixedFoods(dietPlan().side).filter((x) => x.slot === slot && x.days.includes(weekday(day))).map(({ id, qty }) => ({ id, qty }));
+// What the person skipped on a day: { lunch: true, workout: true }. Eating or doing it after all counts more.
+export const skipsOn = (day) => S.get(`skip:${day}`) || {};
+export const isSkipped = (what, day = S.today()) => !!skipsOn(day)[what] && !(what === 'workout' ? workouts(day).some((r) => r.data.plan) : eatenIn(what, day).length);
+export const skip = (what, day = S.today(), on = true) => { const { [what]: _, ...rest } = skipsOn(day); S.put('skip', { ...rest, ...(on && { [what]: Date.now() }) }, { id: `skip:${day}`, day }); };
+// The food of a meal as it was planned, also when it was skipped
+export const plannedOn = (slot, day) => { const m = mealOn(slot, day); return m.planned || m.rows; };
 // `by` says who filled the meal: 'day' for this date, 'week' for food that comes every week, 'none' when nobody did. `ai` is true when the helper picked it.
 export function mealOn(slot, day = S.today()) {
   const records = eatenIn(slot, day);
@@ -230,6 +251,8 @@ export function mealOn(slot, day = S.today()) {
   rows.push(...records.filter((r) => !rows.some((x) => x.rec === r)).map((rec) => ({ id: rec.data.food, rec })));
   for (const row of rows) { row.data = row.rec ? row.rec.data : { ...foods[row.id], ...scaled(foods[row.id], row.qty) }; if (row.rec) row.qty = row.rec.data.qty; }
   const sum = (list) => addUp(list.map((r) => r.data)).kcal;
+  // A skipped meal keeps its plan, but nothing of it counts and nothing is open any more.
+  if (rows.length && isSkipped(slot, day)) return { rows: [], by, ai: false, kcal: 0, eaten: 0, left: [], skipped: true, planned: rows };
   return { rows, by, ai: by === 'day' && !!saved?.ai?.includes(slot) && rows.length > 0, kcal: sum(rows), eaten: sum(rows.filter((r) => r.rec)), left: rows.filter((r) => !r.rec) };
 }
 export function dayFood(day) {
@@ -241,7 +264,10 @@ const putDay = (day, data) => S.put('foodday', data, { id: `foodday:${day}`, day
 const withAi = ({ ai = [], ...data }, slots, byAi) => { const list = [...ai.filter((s) => !slots.includes(s)), ...(byAi ? slots : [])]; return { ...data, ...(list.length && { ai: list }) }; };
 export function saveRows(slot, day, rows, byAi = false) {
   const items = rows.filter((r) => r.rec || r.qty > 0).map(({ id, qty, rec }) => ({ id, qty, ...(rec && { eaten: rec.id }) }));
-  putDay(day, withAi({ ...parts(S.get(`foodday:${day}`)), [slot]: items }, [slot], byAi));
+  S.together(() => {
+    if (items.some((i) => !i.eaten) && isSkipped(slot, day)) skip(slot, day, false); // new food was chosen for it
+    putDay(day, withAi({ ...parts(S.get(`foodday:${day}`)), [slot]: items }, [slot], byAi));
+  });
 }
 // One detox water before breakfast on these dates. It takes the place of one that is not drunk yet. Gives back an undo.
 export function addDrink(id, dates) {
@@ -299,7 +325,7 @@ export function repeatDates(from, days, weeks) {
   const first = (d) => { const date = weekDays()[d]; return date < S.today() || date === from ? addDays(date, 7) : date; };
   return days.flatMap((d) => Array.from({ length: weeks || 1 }, (_, k) => addDays(first(d), 7 * k))).filter((date) => date !== from).sort();
 }
-const foodOf = (day, slots) => Object.fromEntries(slots.map((slot) => [slot, mealOn(slot, day).rows.filter((r) => allFoods()[r.id]).map(({ id, qty }) => ({ id, qty }))]).filter(([, items]) => items.length));
+const foodOf = (day, slots) => Object.fromEntries(slots.map((slot) => [slot, plannedOn(slot, day).filter((r) => allFoods()[r.id]).map(({ id, qty }) => ({ id, qty }))]).filter(([, items]) => items.length));
 // Puts whole meals on a date. Meals with something eaten stay. `shift` comes along when nothing is eaten yet.
 function setMeals(day, meals, { shift, byAi = false } = {}) {
   const open = Object.entries(meals).filter(([slot]) => !eatenIn(slot, day).length);
@@ -343,6 +369,8 @@ export function mealIdea(slot, day) {
 export const fillMeal = (slot, day) => saveRows(slot, day, mealIdea(slot, day), true);
 // Food the person picked themselves, and did not eat yet.
 export const isOwn = (slot, day) => { const m = mealOn(slot, day); return m.by !== 'none' && !m.ai && m.left.length > 0; };
+// The meal of the week that is kept free for the food the person loves
+export const isCheat = (slot, day) => { const c = profile().cheat; return !!c && c.slot === slot && c.day === weekday(day); };
 // The detox waters this person may drink
 export const drinksFor = () => { const p = profile(); return FIRST_DRINKS.filter((id) => allowed(FOOD[id], p) && !(p.dislikes || []).includes(id) && !clash(id, p.conditions)); };
 // The helper fills all six meals of these dates. Eaten food stays, and with `keep` also the food the person picked.
@@ -354,7 +382,7 @@ export function fillDates(dates, { keep = true } = {}) {
   S.together(() => dates.forEach((day, i) => {
     const day6 = { ...(drinks.length && { morning: [{ id: drinks[(i + weekday(day)) % drinks.length], qty: 1 }] }), ...keepDay(buildDay(planProfile(side), dayPlan(day), { avoid: before }), weekday(day), side), bed: plan().night };
     before = Object.keys(SLOTS).flatMap((slot) => day6[slot].map((x) => x.id));
-    setMeals(day, Object.fromEntries(Object.entries(day6).filter(([slot]) => !keep || !isOwn(slot, day))), { byAi: true });
+    setMeals(day, Object.fromEntries(Object.entries(day6).filter(([slot]) => !isCheat(slot, day) && !isSkipped(slot, day) && (!keep || !isOwn(slot, day)))), { byAi: true });
   }));
   return undo;
 }
@@ -400,7 +428,7 @@ export function clearAll() {
 }
 // A plan for the preview: every date with its meals.
 export const datesFrom = (from, count) => Array.from({ length: count }, (_, i) => addDays(from, i));
-export const planDays = (dates) => dates.map((day) => ({ day, meals: Object.fromEntries(Object.keys(PARTS).map((slot) => [slot, { items: mealOn(slot, day).rows.map((r) => ({ id: r.id, qty: r.qty, data: r.data })) }])) }));
+export const planDays = (dates) => dates.map((day) => ({ day, meals: Object.fromEntries(Object.keys(PARTS).map((slot) => [slot, { items: plannedOn(slot, day).map((r) => ({ id: r.id, qty: r.qty, data: r.data })) }])) }));
 // Saved small, the four meals, detox water and the meal before bed: [food, amount], and the name and calories only for foods that are not in the food list.
 const SAVED = [...Object.keys(SLOTS), 'morning', 'bed'];
 export function savePlan(name, days) {

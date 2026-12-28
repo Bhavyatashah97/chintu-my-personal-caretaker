@@ -1,7 +1,7 @@
 // How one exercise looks in a list, and the page to change it for another one.
 import * as T from './state.js';
 import { h, icon, pic, button, sheet, pickRow, nice } from './ui.js';
-import { CARDIO_BY_ID, EXERCISE, PACES, CALM, AROUND, aroundChoices, paceOf, kcalFor, minutesFor, wholeMinutes, choicesFor, calmChoices, cardioList, fitItem, restOf } from './exercises.js';
+import { CARDIO_BY_ID, EXERCISE, PACES, CALM, AROUND, aroundChoices, paceOf, kcalFor, minutesFor, wholeMinutes, allFor, calmChoices, cardioList, fitItem, restOf } from './exercises.js';
 import { figure } from './figure.js';
 
 export const thing = (item) => CARDIO_BY_ID[item.id] || EXERCISE[item.id];
@@ -64,7 +64,7 @@ export function othersFor({ item, part, gear, mins, taken = [] }) {
   if (AROUND[part]) return aroundChoices(part, p.conditions, p.move.skip).filter(free).map((e) => ({ id: e.id, sets: 1, amount: e.amount, rest: 0 }));
   if (CALM[part]) return calmChoices(part, p.conditions).filter((e) => free(e) && !(p.move.skip || []).includes(e.id)).map((e) => fitItem(e.id, mins, 'calm'));
   if (item ? item.mins : ['cardio', 'yoga'].includes(part)) return cardioList(part, p.move, p.conditions).filter(free).map((c) => ({ id: c.id, mins, pace: item?.pace || 'mid' }));
-  return choicesFor(part, gear, p.conditions).filter((e) => free(e) && !(p.move.skip || []).includes(e.id)).map((e) => fitItem(e.id, mins, part === 'hiit'));
+  return allFor(part, gear, p.conditions).filter((e) => free(e) && !(p.move.skip || []).includes(e.id)).map((e) => fitItem(e.id, mins, part === 'hiit'));
 }
 
 const card = (item, word, take) => h('div', { class: 'food', 'data-id': item.id },

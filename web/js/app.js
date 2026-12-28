@@ -18,14 +18,15 @@ import { healthPage } from './healthpage.js';
 import { progressPage } from './progress.js';
 import { periodPage } from './period.js';
 import { chatPage, clearChat } from './chat.js';
+import { playPage } from './play.js';
 import { settingsPage, editStep } from './settings.js';
 
 const root = document.getElementById('app');
 const PAGES = {
   today: ['Home', 'home', todayPage], food: ['Food', 'food', foodPage], move: ['Exercise', 'move', movePage], progress: ['Progress', 'progress', progressPage],
-  health: ['Health', 'health', healthPage], cycle: ['Period', 'cycle', periodPage], chat: [NAME, 'helper', chatPage], settings: ['More', 'settings', settingsPage],
+  health: ['Health', 'health', healthPage], cycle: ['Period', 'cycle', periodPage], chat: [NAME, 'helper', chatPage], play: ['Games', 'play', playPage], settings: ['More', 'settings', settingsPage],
 };
-const MORE = ['health', 'cycle', 'chat', 'settings']; // on a phone these are inside More
+const MORE = ['health', 'cycle', 'chat', 'play', 'settings']; // on a phone these are inside More
 let setting = false;
 let shown = S.today();
 

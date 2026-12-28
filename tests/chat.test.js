@@ -11,18 +11,26 @@ test('an answer keeps only entries that make sense', () => {
   assert.equal(answerOf('```json\n{"reply":"Hi\\nyou","actions":[]}\n```').reply, 'Hi\nyou');
   assert.equal(answerOf('{"reply":"It was cut').reply, 'It was cut');
 });
+test('an answer is never shown half', async () => {
+  assert.equal(answerOf('{"reply":"Eat dal and curd. Then take a wal').reply, 'Eat dal and curd.');
+  assert.equal(answerOf('{"reply":"Thoda paani piyo। Phir so ja').reply, 'Thoda paani piyo।');
+  const env = { AI_PROVIDER: 'groq', AI_KEY: 'b' };
+  const get = (why) => async (url, { body }) => ({ ok: true, json: async () => ({ choices: [{ finish_reason: JSON.parse(body).model.includes('120b') ? 'length' : why, message: { content: JSON.parse(body).model } }] }) });
+  assert.match((await think([], env, get('stop'))).text, /20b/); // the next one finishes it
+  assert.match((await think([], env, get('length'))).text, /120b/);
+});
 test('he never brings up a medicine', () => {
   assert.match(rules, /NEVER name, suggest/);
   assert.ok(medicineIn('Take a paracetamol and rest.', 'I have a headache'));
   assert.ok(!medicineIn('With metformin, eat on time.', 'my doctor gave me metformin, what should I eat'));
   assert.ok(!medicineIn('Drink water and rest a little.', 'headache'));
 });
-test('the first key that answers is taken, Gemini before the other one', async () => {
+test('the first key that answers is taken, Groq first and Gemini when it cannot', async () => {
   const seen = [];
   const get = (bad) => async (url) => { seen.push(url); return url.includes(bad) ? { ok: false, status: 429 } : { ok: true, json: async () => ({ choices: [{ message: { content: 'hello' } }] }) }; };
   const env = { GEMINI_KEY: 'a', AI_PROVIDER: 'groq', AI_KEY: 'b' };
-  assert.equal((await think([], env, get('nothing'))).by, 'gemini');
-  assert.equal((await think([], env, get('googleapis'))).by, 'groq');
+  assert.equal((await think([], env, get('nothing'))).by, 'groq');
+  assert.equal((await think([], env, get('groq.com'))).by, 'gemini');
   assert.deepEqual(await think([], {}, get('nothing')), {});
 });
 test('only a person who is logged in gets an answer, and not without end', async () => {

@@ -122,8 +122,9 @@ class Handler(BaseHTTPRequestHandler):
     # Answers
     def _send(self, status: int, body: bytes, kind: str, extra: dict | None = None):
         self.send_response(status)
-        self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(body)))
+        if status != 304:
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Content-Security-Policy", POLICY)
@@ -133,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         for name, value in {"Cache-Control": "no-cache", **(extra or {})}.items():
             self.send_header(name, value)
         self.end_headers()
-        if self.command != "HEAD":
+        if self.command != "HEAD" and status != 304:
             self.wfile.write(body)
 
     def _json(self, data, status: int = 200, extra: dict | None = None):
@@ -173,12 +174,17 @@ class Handler(BaseHTTPRequestHandler):
         if kind.startswith("text/") or kind.endswith("json"):
             kind += "; charset=utf-8"
         # Pictures and fonts stay the same, so the browser may keep them for a week
-        extra = {"Cache-Control": "public, max-age=604800"} if target.suffix in {".webp", ".woff2"} else {}
+        extra = {"Cache-Control": "public, max-age=604800"} if target.suffix in {".webp", ".woff2", ".png", ".mp3"} else {}
+        # The browser asks if a file is new. When it is not, nothing is sent again.
+        info = target.stat()
+        extra["ETag"] = f'"{info.st_mtime_ns:x}-{info.st_size:x}"'
+        if self.headers.get("If-None-Match") == extra["ETag"]:
+            return self._send(304, b"", kind, extra)
         body = target.read_bytes()
         # Code and styles are sent packed, so a phone gets a quarter of the size
         if target.suffix in {".js", ".mjs", ".css", ".html", ".svg"} and "gzip" in self.headers.get("Accept-Encoding", ""):
-            body = _packed(target, target.stat().st_mtime_ns)
-            extra = {"Content-Encoding": "gzip", "Vary": "Accept-Encoding"}
+            body = _packed(target, info.st_mtime_ns)
+            extra |= {"Content-Encoding": "gzip", "Vary": "Accept-Encoding"}
         return self._send(200, body, kind, extra)
 
     def do_POST(self):

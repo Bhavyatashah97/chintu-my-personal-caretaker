@@ -1,10 +1,12 @@
 // What happens when the person presses a button in a message of the helper, and the page where they pick what he reminds them of.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, icon, button, iconButton, sheet, field, segment, pic, ring, numberInput, toast, openSources } from './ui.js';
+import { h, icon, button, iconButton, sheet, field, segment, pic, ring, toast, openSources } from './ui.js';
 import { NAME } from './helper.js';
 import { soon, timeButton } from './timepick.js';
+import { openSteps } from './steps.js';
 import * as C from './caring.js';
+import { mistakesAnswer } from './insight.js';
 import { TIPS, sourcesOf } from './tips.js';
 import { COMFORT, hearts, raining } from './calm.js';
 import { FOOD } from './foods.js';
@@ -75,11 +77,6 @@ function addFood(slot, id) {
   T.saveRows(slot, day, [...rows, { id, qty: 1 }], ai);
   return id === 'salad' ? { pose: 'salad', text: `Crunchy! Salad is in your ${slot} now.` } : { pose: 'cheer', text: `Done, it is in your ${slot}.` };
 }
-function openSteps(day = C.careDay()) {
-  let n = S.get(`steps:${day}`)?.n ?? null;
-  sheet('Steps today', ({ close }) => [h('div', { class: 'center' }, pic('👟', 'xl')), h('label', { class: 'big-input' }, numberInput(n, (v) => { n = v; }, { 'aria-label': 'Steps', autofocus: true, limits: [0, 100000, 0, 'steps'] }), h('span', {}, 'steps')),
-    button('Save', () => { if (!(n >= 0 && n <= 100000)) { toast('Please check the number'); return; } S.put('steps', { n: Math.round(n) }, { id: `steps:${day}`, day }); close(); }, { kind: 'primary wide tall', icon: 'check' })]);
-}
 function walked() {
   const day = C.careDay();
   const n = (S.get(`steps:${day}`)?.n || 0) + 1000;
@@ -101,6 +98,8 @@ export const ACTS = {
   workout: () => T.ui.go('move'), makeworkout: () => askWorkout(),
   rest: () => ({ pose: 'love', text: 'Resting is part of getting strong. Enjoy it.' }),
   calm: (id) => { COMFORT[id][2](); return id === 'rain' && raining() ? { pose: 'sleep', text: 'Close your eyes and listen to the rain.', do: [['Stop the rain', 'calm', 'rain']], long: true } : null; },
+  // In the chat he tells all of it, anywhere else the page Progress shows it.
+  insight: () => { if (T.ui.page !== 'chat') { T.ui.slows = true; T.ui.go('progress'); return null; } const { reply, does } = mistakesAnswer(); return { pose: 'think', text: reply, do: does, long: true }; },
   weight: () => openWeight(), open: (page) => T.ui.go(page), omega: () => { T.ui.go('health'); T.ui.care = 'omega'; T.ui.draw(); },
   call: (number) => { location.href = `tel:${number}`; },
   better: (yes) => {
@@ -109,7 +108,8 @@ export const ACTS = {
     return yes === 'yes' ? { pose: 'cheer', text: 'That makes me so happy!' } : { pose: 'love', text: 'That is okay. It takes time, and I stay with you.', do: [['Breathe with me', 'calm', 'breathe'], ['Rain sound', 'calm', 'rain']] };
   },
   own: (id) => { C.saveDone({ own: [...(C.doneOn().own || []), id] }); return { pose: 'cheer', text: 'Done! See, we never forget anything.' }; },
-  remind: (r) => { C.addOwn(r); return null; }, reminders: () => openCaring(),
+  remind: (r) => { C.addOwn(r); ringHere(); return null; }, reminders: () => openReminders(),
+  mealon: (slot, day) => openMeal(slot, day), joke: () => null,
   bye: () => null,
 };
 
@@ -177,6 +177,7 @@ function openChoose(done) {
       return h('div', {}, pic(what), h('b', {}, name), segment([['main', 'Important'], ['care', 'Care'], ['off', 'Off']], now, pick, name));
     }))], { full: true, color: 'slim', onclose: done });
 }
+export const openReminders = () => openOwnList(() => T.ui.draw());
 // The things the person does not want to forget
 function openOwnList(changed) {
   sheet('Reminders', ({ redraw }) => {

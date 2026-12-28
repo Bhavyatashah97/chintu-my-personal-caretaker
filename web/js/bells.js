@@ -26,6 +26,8 @@ export const canBells = () => !!Cloud.person() && (able() || iPhone());
 export const bellsOn = () => !!Cloud.person() && able() && Notification.permission === 'granted' && mine().on === Cloud.person().uid;
 
 // What he may do: "important" reminders, and "care", where he asks about the whole day. Care needs a clear yes of the person.
+// Can a reminder reach this device while the app is closed?
+export const ringing = () => { try { return bellsOn(); } catch { return false; } };
 export const allow = () => ({ important: true, care: false, ...C.settings().allow });
 export const isMain = (thing) => (C.settings().main || MAIN).includes(thing);
 export const setMain = (thing, main) => C.saveSettings({ main: [...(C.settings().main || MAIN).filter((x) => x !== thing), ...(main ? [thing] : [])] });
@@ -54,12 +56,12 @@ export function bell(day = S.today()) {
   const done = C.doneOn(day);
   const days = Array.from({ length: 7 }, (_, i) => dayAfter(day, i)).map((d) => [d, T.planOn(d).list]).filter(([, list]) => list.length);
   const plan = Object.fromEntries(days.map(([d, list]) => [d, workoutName(list)]));
-  const eaten = (slot) => T.mealOn(slot, day).rows.some((r) => r.rec);
+  const eaten = (slot) => T.isSkipped(slot, day) || T.mealOn(slot, day).rows.some((r) => r.rec); // nothing more to ask
   return {
     name: (p.name || '').trim().split(/\s+/)[0]?.slice(0, 20) || '', goal: p.goal, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
     times: { ...times(), bed: set.bed }, off: set.off, allow: allow(), main: set.main || MAIN, office: p.job !== 'home', often: set.often || 'normal', every: C.breakEvery(), meals: Object.fromEntries(Array.from({ length: 7 }, (_, i) => dayAfter(day, i)).map((d) => [d, SLOTS.filter((slot) => T.mealOn(slot, d).rows.length)]).filter(([, slots]) => slots.length)), mins: Object.fromEntries(days.map(([d, list]) => [d, Math.round(minutesOf(list))])), own: set.own.filter((r) => !r.day || r.day >= day).slice(0, 30).map(({ id, text, time, day: on, med }) => ({ id, text: med ? '' : text, time, ...(on && { day: on }), ...(med && { med }) })),
     soft: ['eating', 'pregnant', 'breastfeeding'].some(has), drink: !has('kidney') && !has('heart'), goalMl: Math.round(T.goalWater()), stepGoal: C.stepGoal(), plan,
-    today: { day, ml: Math.round(T.water(day)), ...Object.fromEntries(SLOTS.map((slot) => [slot, eaten(slot)])), moved: S.list('workout', day).length > 0, steps: S.get(`steps:${day}`)?.n || 0, teeth: !!done.teeth, own: done.own || [], said: saidOn(day) },
+    today: { day, ml: Math.round(T.water(day)), ...Object.fromEntries(SLOTS.map((slot) => [slot, eaten(slot)])), moved: S.list('workout', day).length > 0 || T.isSkipped('workout', day), steps: S.get(`steps:${day}`)?.n || 0, teeth: !!done.teeth, own: done.own || [], said: saidOn(day) },
   };
 }
 // The parts that decide when a message comes. When they change, the next moment is looked for again.
@@ -73,7 +75,7 @@ async function write(all) {
   soon = 0;
   if (!bellsOn()) return;
   // Everything was deleted: nothing old may ring any more.
-  if (!T.profile()) { if (sent !== 'empty') try { await Cloud.saveBell({ own: [], plan: {}, next: null, spot: null, again: [] }); sent = 'empty'; clock = ''; } catch { /* the next change tries again */ } return; }
+  if (!T.profile()) { if (sent !== 'empty') try { await Cloud.emptyBell(); sent = 'empty'; clock = ''; } catch { /* the next change tries again */ } return; }
   const note = bell();
   const text = JSON.stringify(note);
   if (!all && text === sent) return;

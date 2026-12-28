@@ -29,6 +29,31 @@ export function spark(values) {
   return svg;
 }
 
+// The way of the weight: a few points with their weight above and their day below. Nothing else has to be read.
+// points: [{ name, kg }]. `before` are the same days without the change that is tried.
+export function wayChart(points, before) {
+  const [W, T] = [320, 158];
+  const all = [...points, ...(before || [])].map((p) => p.kg);
+  const middle = (Math.max(...all) + Math.min(...all)) / 2;
+  const half = Math.max(0.6, (Math.max(...all) - Math.min(...all)) / 2);
+  const at = (list) => list.map((p, i) => [30 + (i / (list.length - 1)) * (W - 60), 82 - ((p.kg - middle) / half) * 40]);
+  const spots = at(points);
+  const svg = s('svg', { viewBox: `0 0 ${W} ${T}`, class: 'plot of-weight way-plot', role: 'img', 'aria-label': points.map((p) => `${p.name} ${p.kg.toFixed(1)} kg`).join(', ') });
+  const fade = s('linearGradient', { id: 'way-fade', x1: 0, y1: 0, x2: 0, y2: 1 }, s('defs', {}, svg));
+  s('stop', { offset: 0, class: 'fade-top' }, fade); s('stop', { offset: 1, class: 'fade-end' }, fade);
+  const d = smooth(spots);
+  s('path', { d: `${d}L${spots.at(-1)[0]} 136L${spots[0][0]} 136Z`, fill: 'url(#way-fade)' }, svg);
+  if (before) s('path', { d: smooth(at(before)), class: 'mark', fill: 'none' }, svg);
+  s('path', { d, class: 'line', pathLength: 1 }, svg);
+  spots.forEach(([x, y], i) => {
+    const last = i === points.length - 1;
+    s('circle', { cx: x, cy: y, r: last ? 8 : 5.5, class: 'dot' }, svg);
+    s('text', { x, y: y - (last ? 15 : 12), class: `way-kg ${last ? 'last' : ''}`, 'text-anchor': 'middle' }, svg, points[i].kg.toFixed(1));
+    s('text', { x, y: 153, class: 'tick', 'text-anchor': 'middle' }, svg, points[i].name);
+  });
+  return svg;
+}
+
 const H = 210;
 const PAD = { l: 44, r: 16, t: 20, b: 26 };
 

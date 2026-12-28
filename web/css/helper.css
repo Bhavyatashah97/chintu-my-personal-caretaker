@@ -70,7 +70,7 @@ input[type=time] { width: 100%; min-height: 56px; padding: 10px 18px; border: 0;
 [data-look=light] .pal-in canvas { filter: drop-shadow(0 0 1.5px var(--glow)) drop-shadow(0 0 5px var(--glow)); }
 .rows .link.switch { border-bottom: 0; } .rows .link.switch .badge { flex: none; }
 
-.try-said { text-align: center; font-weight: 500; text-wrap: balance; }
+.try { display: grid; gap: 10px; } .try-said:empty { display: none; } .try-said { text-align: center; font-weight: 500; text-wrap: balance; }
 
 .yip.up { right: auto; left: 62%; bottom: 78%; border-radius: 14px 14px 14px 4px; }
 .mays > button { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; } .mays > * + button { border-top: 1px solid var(--line); } .mays > button .icon { color: var(--mut); } .mays > button .icon svg { width: 14px; height: 14px; } .card.mays:empty { display: none; }

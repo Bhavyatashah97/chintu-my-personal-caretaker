@@ -493,6 +493,6 @@ test('every feeling on the Period page has buttons that exist', async () => {
   const { readFileSync } = await import('node:fs');
   const names = (file, table) => { const text = readFileSync(new URL(`../web/js/${file}`, import.meta.url), 'utf8'); const part = text.slice(text.indexOf(`const ${table} = {`)); return [...part.slice(0, part.indexOf('\n};')).matchAll(/^ {2}(\w+): \[/gm)].map((m) => m[1]); };
   const have = [...names('calm.js', 'COMFORT'), ...names('play.js', 'GAMES')];
-  assert.deepEqual(have, ['yoga', 'breathe', 'warm', 'rain', 'jump', 'feed']);
+  assert.deepEqual(have, ['yoga', 'breathe', 'warm', 'rain', 'adventure', 'jump', 'feed']);
   for (const [name, care] of [BODY_CARE, MOOD_CARE, CRAVE_CARE].flatMap((x) => Object.entries(x))) for (const id of care.ease || []) assert.ok(have.includes(id), `${name}: ${id}`);
 });

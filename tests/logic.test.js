@@ -60,18 +60,6 @@ test('macros add up to the calories', () => {
   assert.ok(Math.abs(protein * 4 + carbs * 4 + fat * 9 - plan.target) < 20);
 });
 
-test('learning from progress needs enough data and stays within 15%', () => {
-  const p = person();
-  const weights = Array.from({ length: 15 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, kg: 70 - i * 0.05 }));
-  const eaten = Object.fromEntries(weights.map((w) => [w.day, 1500]));
-  const out = H.learnFromProgress(p, 70, weights, eaten);
-  assert.ok(out.ready);
-  assert.equal(out.real, 1890);
-  assert.equal(H.learnFromProgress(p, 70, weights.slice(0, 4), eaten).ready, false);
-  const wild = H.learnFromProgress(p, 70, weights, Object.fromEntries(weights.map((w) => [w.day, 5000])));
-  assert.ok(Math.abs(wild.shift) <= H.bmr(p, 70) * 1.375 * 0.15 + 10);
-});
-
 test('periods are grouped and the next one is predicted', () => {
   const days = ['2026-10-01', '2026-10-02', '2026-10-04', '2026-10-29', '2026-10-30', '2026-11-26', '2026-11-27'];
   assert.equal(periods(days).length, 3);
@@ -244,10 +232,11 @@ test('the offline copy holds every file the app needs', async () => {
   for (const dir of ['js', 'fonts']) for (const file of readdirSync(new URL(`../web/${dir}/`, import.meta.url))) if (!file.endsWith('.txt')) assert.ok(text.includes(`'${dir}/${file}'`), file);
 });
 
+// The adventure (adv*.js) is loaded when somebody opens it.
 test('the first screen loads all its code together', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  for (const file of readdirSync(new URL('../web/js/', import.meta.url))) assert.ok(html.includes(`href="js/${file}"`), file);
+  for (const file of readdirSync(new URL('../web/js/', import.meta.url))) if (!file.startsWith('adv')) assert.ok(html.includes(`href="js/${file}"`), file);
 });
 
 test('each meal has its own dishes and there are always snacks', () => {
@@ -421,8 +410,8 @@ test('the calories of a meal and a day are exactly the sum of the foods shown', 
 
 test('rice can be counted in half bowls or in spoons', () => {
   const spoon = Math.round(10000 / SPOONS) / 10000;
-  assert.equal(calories(FOOD.rice, 0.5), 89);
-  assert.deepEqual([1, 9, 15].map((n) => calories(FOOD.rice, Math.round((n * 10000) / SPOONS) / 10000)), [12, 107, 178]);
+  assert.equal(calories(FOOD.rice, 0.5), 98);
+  assert.deepEqual([1, 9, 15].map((n) => calories(FOOD.rice, Math.round((n * 10000) / SPOONS) / 10000)), [13, 117, 195]);
   assert.deepEqual([howMuch(FOOD.rice, 0.5), howMuch(FOOD.rice, spoon), howMuch(FOOD.rice, 0.6), howMuch(FOOD.rice, 1.5)], ['½ bowl', '1 spoon', '9 spoons', '1½ bowls']);
   assert.equal(fitsIn(FOOD.rice, 0.6, 80), 0.4); // 9 spoons do not fit, 6 do
   assert.equal(fitsIn(FOOD.rice, 1, 100), 0.5);

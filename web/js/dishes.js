@@ -3,13 +3,14 @@
 import { bestFor } from './goals.js';
 import * as T from './state.js';
 import * as S from './store.js';
-import { h, howMuch, icon, button, sheet, stepper, toast, nice, pic, dateText, segment, spoonText, riceStepper, rotiStepper, SPOON_HINT, dishTile, calBar, picStack, twoLines, fly, numberInput, field, askHelper } from './ui.js';
+import { h, howMuch, weighs, icon, button, sheet, stepper, toast, nice, pic, dateText, segment, spoonText, riceStepper, rotiStepper, SPOON_HINT, dishTile, calBar, picStack, twoLines, fly, numberInput, field, askHelper } from './ui.js';
 import { NAME } from './helper.js';
-import { PARTS, MOST, byHand, optionsFor, isBread, isRoti, suggestBread, breadSteps, usualBread, needsBread, groupsOf, portionFor, fitsIn } from './mealplan.js';
-import { allowed, oilFor, calories, isRice, SPOONS } from './foods.js';
+import { PARTS, MOST, byHand, optionsFor, fullMenu, tabsOf, CHEAT_TABS, isBread, isRoti, suggestBread, breadSteps, usualBread, needsBread, portionFor, fitsIn } from './mealplan.js';
+import { allowed, suggestable, oilFor, calories, isRice, SPOONS } from './foods.js';
+import { JUICE_GOALS } from './juices.js';
 import { openAvoid } from './avoid.js';
 import { openRoom } from './limit.js';
-import { JOBS, WHY, jobFoods, goodFor, kindOf } from './jobs.js';
+import { JOBS, WHY, allJobFoods, goodFor, kindOf } from './jobs.js';
 
 const proteinOf = (items, foods) => items.reduce((sum, i) => sum + foods[i.id].protein * i.qty, 0);
 // The oil and ghee for the whole meal, like "2 teaspoons oil".
@@ -32,6 +33,17 @@ export function amountStepper(food, qty, change, away) {
 }
 // Rice in bowls or in spoons, as the person likes to count it.
 export const riceIn = (food, redraw) => isRice(food) && h('div', { class: 'under' }, segment([['bowl', 'Bowl'], ['spoon', 'Spoon']], inSpoons() ? 'spoon' : 'bowl', (id) => { T.saveProfile({ riceIn: id }); redraw(); }, `Count ${breadName(food).toLowerCase()} in`), inSpoons() && h('small', {}, SPOON_HINT));
+
+// Junk food and sweets: how to eat them in a good way, and a lighter dish in their place. Nothing for food without such a hint.
+export function betterCard(items, foods, who, swap) {
+  const list = items.map((i) => foods[i.id]).filter((f) => f?.better);
+  if (!list.length) return null;
+  const milk = !foods.buttermilk || allowed(foods.buttermilk, who);
+  const tips = [...new Set(list.flatMap((f) => f.better.filter((t) => milk || !/chaas|curd|milk|cheese|paneer/i.test(t)).slice(0, list.length > 1 ? 2 : 4)))].slice(0, 4);
+  const swaps = list.map((f) => [f, foods[f.swap]]).filter(([f, to]) => to && allowed(to, who) && !(who.dislikes || []).includes(to.id) && to.kcal < f.kcal && !items.some((i) => i.id === to.id));
+  return h('section', { class: 'better' }, h('b', {}, icon('leaf', 'fill'), 'Make it even better'), h('ul', {}, tips.map((t) => h('li', {}, icon('check'), t))),
+    swaps.map(([f, to]) => h('button', { type: 'button', class: 'better-swap', onclick: () => swap(f.id, to.id) }, pic(to), h('span', { class: 'grow' }, h('b', {}, to.name), h('small', {}, `${nice(f.kcal - to.kcal)} cal less`)), h('span', { class: 'btn small' }, icon('swap'), h('span', {}, 'Swap')))));
+}
 
 // A food that is not in the app
 function ownFood(slot, done) {
@@ -59,7 +71,7 @@ export function usualFor(slot, day, who = T.planProfile(T.dietPlan().side), food
 const YOU = 'For you';
 const MINE = 'My food';
 // Short names for the menu, so they fit under a small picture
-const SHORT = { 'Paneer, soya and tofu': 'Paneer, soya', 'Khichdi, daliya and pulao': 'Khichdi, pulao', 'Egg, chicken and fish': 'Egg, chicken', 'Milk and dry fruits': 'Milk, nuts', 'High in protein': 'Protein', 'Other breakfast dishes': 'More dishes', 'Fruits, nuts and more': 'Fruits, nuts', 'Have with it': 'On the side' };
+const SHORT = { 'Breakfast dishes': 'Breakfast', 'Paneer, soya and tofu': 'Paneer, soya', 'Khichdi, daliya and pulao': 'Khichdi, pulao', 'Egg, chicken and fish': 'Egg, chicken', 'Milk and dry fruits': 'Milk, nuts', 'Have with it': 'On the side' };
 
 // One meal of one date. What is eaten already stays. On a past day everything that is picked was eaten.
 export function openMeal(slot, day = S.today(), done) {
@@ -140,7 +152,7 @@ export function openMeal(slot, day = S.today(), done) {
           const food = foods[id];
           const node = amountStepper(food, qty, (v) => put(id, v), () => put(id, 0));
           node.dataset.of = id;
-          return h('div', { class: 'line plate-line' }, pic(food), h('span', { class: 'grow' }, h('b', {}, breadName(food)), h('small', {}, `${nice(calories(food, qty))} cal`)), node, riceIn(food, () => show()));
+          return h('div', { class: 'line plate-line' }, pic(food), h('span', { class: 'grow' }, h('b', {}, breadName(food)), h('small', {}, `${nice(calories(food, qty))} cal`, h('span', { class: 'weight' }, weighs(food, qty)))), node, riceIn(food, () => show()));
         }),
         !picked.length && !eaten.length && h('div', { class: 'no-plate' }, pic('thali', 'xl'), h('p', {}, past ? 'Tap what you ate' : 'Tap what you want to eat')),
       ].flat().filter(Boolean));
@@ -150,8 +162,8 @@ export function openMeal(slot, day = S.today(), done) {
       const tips = all.flatMap((i) => (foods[i.id].tip ? [foods[i.id].tip.split(/(?<=\.) /).slice(0, 2).join(' ')] : []));
       sum.replaceChildren(calBar('meal', meal.eaten + kcal(picked), cap(), all.length > 0 && h('p', { class: 'good' }, h('span', {}, icon('bolt', 'fill'), `${Math.round(proteinOf(all, foods))} g protein`), oil.map((t) => h('span', {}, icon('water', 'fill'), t))),
         loans.length > 0 && h('div', { class: 'given' }, loans.map(({ slot: s, need: n }) => h('span', {}, pic(PARTS[s].icon), `${nice(n)} cal from ${PARTS[s].name.toLowerCase()}`)))));
-      foot.replaceChildren(...[tips.map((t) => h('p', { class: 'note heed' }, t)), h('button', { type: 'button', class: 'btn primary wide next', disabled: !picked.length && !meal.left.length, onclick: save },
-        h('span', { class: 'plates' }, picked.length > 0 && picStack(inOrder().slice(0, 4).map((i) => foods[i.id]))), h('span', {}, past ? 'I ate this' : 'Save'), h('span', { class: 'on-to' }, icon('check')))].flat());
+      foot.replaceChildren(...[tips.map((t) => h('p', { class: 'note heed' }, t)), betterCard(picked, foods, who, (from, to) => { set(from, 0); put(to, want(foods[to])); }), h('button', { type: 'button', class: 'btn primary wide next', disabled: !picked.length && !meal.left.length, onclick: save },
+        h('span', { class: 'plates' }, picked.length > 0 && picStack(inOrder().slice(0, 4).map((i) => foods[i.id]))), h('span', {}, past ? 'I ate this' : 'Save'), h('span', { class: 'on-to' }, icon('check')))].flat().filter(Boolean));
     };
     const save = () => {
       S.together(() => {
@@ -175,25 +187,25 @@ export function openMeal(slot, day = S.today(), done) {
       const fits = stops ? fitsIn(food, full, Math.max(0, left())) : full;
       put(food.id, fits >= full / 2 ? fits : isRoti(food) ? 1 : full, event?.currentTarget?.querySelector('img'));
     };
-    const works = new Set(jobFoods(who, slot, foods).map((f) => f.id));
+    const works = new Set(allJobFoods(who, foods).map((f) => f.id));
     const drawn = new Map();
     const tile = (food) => {
       const qty = qtyOf(food.id);
       const amount = qty || want(food);
-      const node = dishTile(food, { on: qty > 0, mark: mark(food), small: tab === YOU && !query && works.has(food.id) ? h('span', { class: 'why' }, WHY[food.id] || goodFor(kindOf(who))) : `${much(food, amount)}, ${nice(calories(food, amount))} cal`,
+      const node = dishTile(food, { on: qty > 0, mark: mark(food), small: tab === YOU && !query && works.has(food.id) ? h('span', { class: 'why' }, WHY[food.id] || goodFor(kindOf(who))) : [`${much(food, amount)}, ${nice(calories(food, amount))} cal`, h('span', { class: 'weight' }, weighs(food, amount))],
         note: works.has(food.id) && h('span', { class: 'for-work' }, pic(JOBS[who.job].art), 'For your work'), act: (e) => tap(food, e),
         amount: qty > 0 && amountStepper(food, qty, (v) => put(food.id, v), () => put(food.id, 0)) });
       drawn.set(food.id, { food, qty, node });
       return node;
     };
     const menu = () => {
-      const o = optionsFor(slot, whole, who, foods);
-      const list = [...o.bread, ...o.main.map((x) => x.food), ...o.light.map((x) => x.food), ...o.along];
+      const list = fullMenu(who, foods);
       const mine = list.filter((f) => f.mine);
-      const groups = groupsOf(slot, list.filter((f) => !f.mine));
-      // First roti and rice, then food that suits the person's work, then from every part of the menu what helps the goal most.
-      const first = [...new Set([...bread, 'roti', 'rice'])].filter((id) => o.bread.some((f) => f.id === id)).slice(0, 2).map((id) => foods[id]);
-      const rest = groups.filter(([name]) => name !== 'Roti and rice');
+      const groups = tabsOf(list.filter((f) => !f.mine), slot);
+      // First what goes with this meal: juice, laddus and fruits, or roti and rice. Then food that suits the person's work, then from every part of the menu what helps the goal most.
+      const start = { breakfast: ['abcjuice', 'palakjuice', 'cucumberjuice'], snack: ['coconutladdu', 'dryfruitladdu', 'guava', 'apple'] }[slot] || [...bread, 'roti', 'rice'];
+      const first = [...new Set(start)].filter((id) => list.some((f) => f.id === id)).slice(0, slot === 'snack' ? 4 : 2).map((id) => foods[id]);
+      const rest = groups.filter(([name]) => !['Roti and rice', 'Teas', 'Juices', 'Have with it', ...CHEAT_TABS].includes(name)).map(([name, l]) => [name, l.filter((f) => suggestable(f, who))]);
       const helps = (l) => { const top = (who.conditions || []).includes('kidney') ? [] : bestFor(who.goal, l); return top.length ? [...top, ...l.filter((f) => !top.includes(f))] : l; };
       const sorted = rest.map(([, l]) => helps(l));
       const best = [0, 1, 2, 3].flatMap((n) => sorted.map((l) => l[n])).filter(Boolean);
@@ -207,7 +219,9 @@ export function openMeal(slot, day = S.today(), done) {
     const drawMenu = () => {
       drawn.clear();
       const list = query ? T.searchFoods(query, Object.values(foods).filter((f) => allowed(f, who) && !(who.dislikes || []).includes(f.id))).slice(0, 40) : tabs.find(([name]) => name === tab)?.[1] || [];
-      grid.replaceChildren(...list.map(tile));
+      // The juices stand under what they are good for.
+      const heads = !query && tab === 'Juices' ? JUICE_GOALS : [];
+      grid.replaceChildren(...(heads.length ? heads.flatMap(([id, name, art]) => { const some = list.filter((f) => f.good === id); return some.length ? [h('h3', { class: 'serves-head' }, pic(art), name), ...some.map(tile)] : []; }) : list.map(tile)));
       const text = !list.length ? (query ? 'Not found. You can add it as your own food.' : 'Nothing here.') : '';
       line.textContent = text;
       line.hidden = !text;

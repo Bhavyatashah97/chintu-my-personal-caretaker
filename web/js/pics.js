@@ -3,6 +3,12 @@
 import { POSES, poseFile } from './helper.js';
 
 const FOODS = new Set(`
+  coconutladdu peanutladdu ragiladdu oatsladdu gondladdu methiladdu alsiladdu moongladdu sattuladdu makhanaladdu rajgiraladdu attaladdu
+  murmuraladdu chanaladdu seedsladdu besangudladdu bajraladdu uradladdu anjeerladdu soyaladdu abcjuice carrotjuice carrotorangejuice papayaorangejuice
+  tomatojuice anarjuice beetjuice beetanarjuice applejuice grapejuice mixfruitjuice palakjuice greenjuice laukijuice pethajuice pearjuice
+  karelajuice amlajuice amlabeetjuice mosambijuice guavajuice kiwijuice pineappleorangejuice strawberryjuice cucumberjuice watermelonjuice muskmelonjuice pineapplejuice
+  litchijuice jamunjuice blackgrapes kinnow phalsa shahtoot tadgola khubani japaniphal loquat kacchaaam passionfruit
+  ravaladdu boondiladdu churmaladdu mawacoconutladdu
   adai ajwainwater almonds aloocurry aloogobi aloomatar aloomethi aloopalak alooparatha alooshimla amla arbisabzi baingan bajrakhichdi bajraroti
   beansaloo besanchilla besanshimla bhelpuri bhindi blackcoffee bluepeatea brownrice butterchicken buttermilk chai chainosugar chamomiletea chanadaltadka chia chickenbiryani
   chickencurry chickenpulao chickentikka chocbanana chole cinnamonwater coconutchutney coconutwater coffee corncup curd curdrice daldhokli daliyakhichdi
@@ -20,6 +26,20 @@ const FOODS = new Set(`
   grapes kokumsharbat lemoncoriandersoup makhanabadamshake makkiroti mangocurdsmoothie oatsbananashake palakbananasmoothie paneerroll
   papayacurdsmoothie pbbananashake pear pesarattu pomegranate ragiidli rajmarice ravaidli sarsonsaag sattubananashake soyabananashake soyaroll
   sunflowerseeds tomatosoup vegappe vegseviyan
+  achar akkiroti aloobaingan alootikki anjeer appam arbipatta avial babycornmasala badammilk barfi bathuasaag beansporiyal beetsalad ber bhakri
+  bharwabaingan bharwabhindi bhujia bisibele boondiraita breadjam breadomelette breadpakora breadupma brownie cabbageporiyal cashews chanajor
+  chicken65 chickenkeema chickenkorma chickensoup chikoo chillichicken chillipaneer chillipotato chokha cholebhature coconutrice cornflakes dabeli
+  dahipuri dahivada dalbaati dalmethi dalparatha dragonfruit dumaloo eggbiryani falooda fishfry freshfig friedegg friedmomos friedrice gajarhalwa
+  garlicbread gawarphali gheespoon ghevar ghugni gobimasala gobiparatha gudpiece gujiya hakkahome hakkanoodles haleem handvo homeburger homepasta
+  hotsoursoup idiyappam imlichutney jamun jeeraaloo kachakela kachori kachumber kadhipakora kajukatli kalachanacurry kamalkakdi kamrakh kelakofta
+  khakhra khandvi kulcha kulfi kulthidal lachhaparatha lalsaag laukikofta laukiraita litchi littichokha macaroni malaikofta malpua manchurian marie
+  masalapapad matarpulao mathri matkiusal methimalai methimuthia methiparatha misalpav mishtidoi mixednuts mooliparatha moolisabzi moonghalwa muesli
+  murmurachivda mushroommasala mushroomsoup muttonkeema mysorepak nachos namkeen navratankorma nuggets onionparatha palakchicken palaksoup
+  paneerbutter paneerdosa paneerpulao paneertikkamasala papad papdichaat pastawhite pav peda phirni pista plum pohachivda pongal prawncoconut
+  pudinachutney puranpoli puttu rabri ragiroti rajgiraroti rasam rasgulla rasmalai ravadosa ripejackfruit roganjosh rosemilk rumaliroti rusk
+  sabudanakhichdi sabudanavada sabutmoong sahjan samakrice sandesh sattuparatha seekhkebab semsabzi seviyankheer sevpuri shahipaneer sheera shrikhand
+  singhara sitaphal soanpapdi soyakeema springroll sugarcanejuice sujichilla suransabzi sweetcornsoup tamarindrice tandooriroti tehri thalipeeth
+  thandai tomatochutney tomatorice undhiyu vegcutlet vegkolhapuri vegpuff vegstew
 `.trim().split(/\s+/));
 const THINGS = new Set('bottle scale water'.split(' '));
 const EMOJI = new Set(`
@@ -34,6 +54,7 @@ const EMOJI = new Set(`
   1f9f0 1f9f4 1f9fa 1fa78 1fa7a 1fa91 1fa9c 1faa2 1faab 1fab6 1fad1 1fad3 1fad8 1fadb 1fae7 1faf6 2600-fe0f 2615 2696-fe0f 26a1 26aa 270f-fe0f 2728
   2764-fe0f 2b50 1f380 1f451 1f452 1f45c 1f484 1f485 1f490 1f576-fe0f 1f9f8 1faa5 1f50a 1f514 23f0
   1f3e5 1f3e6 1f4ca 1f69c 1f6e1-fe0f
+  1f32d 1f32e 1f32f 1f34d 1f351 1f352 1f353 1f35d 1f366 1f370 1f951 1f9c1 1f9cb 1fad0
 `.trim().split(/\s+/));
 
 const codeOf = (text, keep) => [...text].filter((c) => keep || c !== '\uFE0F').map((c) => c.codePointAt(0).toString(16)).join('-');

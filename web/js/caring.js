@@ -1,5 +1,6 @@
 // What the helper says by himself, and when. `dayNow` looks at the day of the person, `nextNudge` gives the one message
 // that is needed now, or null. Nothing here draws anything. Moods and the period stay on the person's own devices, or in their account after a login.
+import { findings } from './insight.js';
 import { remindText } from './moments.mjs';
 import * as S from './store.js';
 import * as T from './state.js';
@@ -105,13 +106,14 @@ export function dayNow(memory = {}, now = Date.now()) {
     get workout() {
       const all = S.list('workout');
       const mine = all.filter((r) => r.day === day);
-      return { open: T.planOn(day).list.length > 0 && !mine.some((r) => r.data.plan), planned: T.planOn(day).list.length > 0, ago: since(lastOf(mine)), full: mine.some((r) => r.data.plan), idle: Math.min(daysAgo(all.at(-1)?.day), daysAgo(T.weights()[0]?.day)) };
+      return { open: T.planOn(day).list.length > 0 && !mine.some((r) => r.data.plan) && !T.isSkipped('workout', day), planned: T.planOn(day).list.length > 0, ago: since(lastOf(mine)), full: mine.some((r) => r.data.plan), idle: Math.min(daysAgo(all.at(-1)?.day), daysAgo(T.weights()[0]?.day)) };
     },
     mood: mood && { ...mood, ago: since(mood.at) },
     moodAgo: daysAgo(S.list('mood').at(-1)?.day),
     counts: S.list('steps').length > 0,
     get lows() { return S.list('mood').filter((r) => r.data.id === 'low' && daysAgo(r.day) < 14).length; },
     period: info && { day: info.bleeding ? info.cycleDay : 0, soon: !info.bleeding && info.daysToNext > 0 && info.daysToNext <= 2 },
+    get finding() { return findings()[0]; },
     weightAgo: daysAgo(T.weights().at(-1)?.day),
   };
 }
@@ -252,6 +254,8 @@ const RULES = [
   { id: 'chai', group: 'sleep', when: (s) => (s.slept < 6 || s.mood?.id === 'tired') && between(s, clock(16), clock(18)) && { pose: 'think', text: 'No more chai or coffee today, so you sleep well tonight. Deal?', do: [['Deal', 'bye']] } },
   { id: 'omega', group: 'food', days: 4, when: (s) => between(s, clock(10), clock(20)) && !s.has('kidney') && !s.has('eating') && s.omega.known >= 4 && !s.omega.had && { pose: 'think', text: s.omega.id === 'walnuts' ? 'I saw no omega 3 this week! Your body cannot make enough of it. A few walnuts bring it.' : s.omega.id === 'flax' ? 'I saw no omega 3 this week! Mix 1 spoon of alsi powder in your dal or atta.' : 'I saw no omega 3 this week! Your body cannot make enough of it, so let us find some.', do: [s.omega.id === 'walnuts' ? ['Add walnuts', 'food', 'snack', 'walnuts'] : ['Show me food', 'omega'], LATER] } },
   { id: 'protein', group: 'food', days: 2, when: (s) => between(s, clock(16, 30), clock(20)) && !s.has('kidney') && !s.has('eating') && s.meal('dinner').left > 0 && s.protein.full && s.protein.got < s.protein.goal * 0.7 && { pose: 'strong', text: `Today has only ${s.protein.got} g protein, and you need ${s.protein.goal} g. A protein dish for dinner?`, do: [['Choose dinner', 'meal', 'dinner'], LATER] } },
+  // Once in a few days the one thing that slows the person down most, with what helps.
+  { id: 'insight', group: 'tips', hush: true, days: 4, when: (s) => { const f = between(s, clock(17), clock(21)) && !s.has('eating') && s.finding; return f && { pose: 'think', text: `I looked at your last days. ${f.title}. ${f.fix}`, do: [['Tell me more', 'insight'], LATER] }; } },
   { id: 'weight', group: 'move', hush: true, days: 3, when: (s) => between(s, clock(6), clock(11)) && s.weightAgo >= 7 && !s.has('eating') && !s.has('pregnant') && { pose: 'plan', text: 'One week is over. Shall we write down your weight? Any number is okay.', do: [['Add my weight', 'weight'], LATER] } },
   { id: 'love', group: 'mood', when: (s) => between(s, clock(9), s.bed) && (!s.log.length || s.now - s.log.at(-1).at > 90 * MIN) && { pose: 'love', text: LOVE[s.dayNo % LOVE.length] } },
 ];
@@ -330,7 +334,7 @@ export function readReminder(said, now = new Date()) {
     } else if (part) hour = /morning|subah|savere/.test(part) ? 8 : /afternoon|dopahar/.test(part) ? 14 : part === 'noon' ? 12 : /evening|shaam|sham/.test(part) ? 18 : 21;
     if (hour !== null) { at = new Date(now); at.setHours(hour, min, 0, 0); if (next || at <= now) at.setDate(at.getDate() + 1); }
   }
-  const text = rest.replace(/\b(please|pls|plz|hey|hi|chintu|can you|could you|will you|mujhe|zara)\b/gi, ' ').replace(/\b(set|add|make|create)? ?(a|an|my|the)? ?reminders? ?(for|to|that|about)?\b/i, ' ').replace(/\bremind me\b ?(to|that|about|of|for)?/i, ' ').replace(/\b(ka |ki |ke liye |ko |karna |karne ka )?yaad (dila|kara|karwa)\w*( do| dena| dijiye| dijiyega)?\b/i, ' ')
+  const text = rest.replace(/\b(please|pls|plz|hey|hi|chintu|can you|could you|will you|mujhe|zara)\b/gi, ' ').replace(/\b(set|add|make|create)? ?(a|an|my|the)? ?reminders? ?(for|to|that|about)?\b/i, ' ').replace(/\bremind me\b ?(to|that|about|of|for)?/i, ' ').replace(/\b(set|laga|lagana|lagao|add|bana) ?(kar ?do|karo|kar|do|dena)?\s*$/i, ' ').replace(/\b(ka |ki |ke liye |ko |karna |karne ka )?yaad (dila|kara|karwa)\w*( do| dena| dijiye| dijiyega)?\b/i, ' ')
     .replace(/[,;]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(to|that|about|ki|for) /i, '').replace(/ (at|ko|by)$/i, '');
   return { text: text && big(text).slice(0, 80), every, ...(at && { time: `${two(at.getHours())}:${two(at.getMinutes())}`, day: careDay(at.getTime()) }) };
 }

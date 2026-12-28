@@ -365,12 +365,9 @@ export function companion(node, room, free) {
   return {
     start,
     home,
-    get away() { return alive() && mode === 'play' && hypot(me.x, me.y) > 30; },
     // He says something: he comes back and shows the pose of the message
     say(pose) { if (!alive()) return; run++; clear(); rest(); mode = 'say'; be(PLAYS[pose] || 'stand'); me.k.push('sy', -3).push('belly', 1.6); me.k.talk = 1.6; },
     quiet() { if (alive() && mode === 'say') rest(); },
-    // Gives false when he cannot move
-    tickle() { if (!alive()) return false; const [name, ms, kind, say] = nextTickle(); const id = ++run; mode = 'play'; clear(); be(name); me.k.push('belly', 2.4).push('sy', -3); spray(kind, 8); word(say); go(id, 240, (k) => { if (me.y <= 0 && hypot(me.x, me.y) < 40) me.y = -sin(k * PI) * 14; }).then(() => go(id, ms)).then(() => back(id)).catch((e) => { if (e !== STOP) throw e; }); return true; },
     held() { if (!alive()) return; run++; clear(); rest(); mode = 'held'; be('held'); word('Wheee!'); },
     // Let go in the air: he falls straight down under his umbrella, then he walks to his place. `x`, `y` is the way from there.
     drop(x, y) {

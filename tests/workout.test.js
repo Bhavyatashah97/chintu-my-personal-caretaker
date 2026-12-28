@@ -139,3 +139,19 @@ test('a little more is a small step and never changes the list itself', () => {
   assert.deepEqual(waysHarder([{ id: 'squat', sets: 6, amount: 20, part: 'legs', block: 0 }]), [], 'there is an end');
   for (const c of ['heart', 'pregnant']) assert.deepEqual(waysHarder(list, [c]), [], c);
 });
+
+test('every part and kind has at least 15 exercises, with every equipment', async () => {
+  const { PARTS, GEAR, CARDIO, allFor, aroundChoices, AROUND, EXERCISES } = await import('../web/js/exercises.js');
+  const { MOVES } = await import('../web/js/poses.js');
+  for (const gear of Object.keys(GEAR)) for (const part of [...Object.keys(PARTS), 'hiit']) {
+    const ids = allFor(part, [gear]).map((e) => e.id);
+    assert.ok(ids.length >= 15, `${part} ${gear} ${ids.length}`);
+    assert.equal(new Set(ids).size, ids.length);
+  }
+  for (const group of ['poses', 'stretches', 'pilates', 'balance']) assert.ok(calmChoices(group).length >= 15, group);
+  for (const kind of Object.keys(AROUND)) assert.ok(aroundChoices(kind).length >= 15, kind);
+  assert.ok(CARDIO.filter((c) => !c.calm && c.place !== 'machine').length >= 15);
+  for (const e of [...EXERCISES, ...CALM_MOVES]) assert.ok(MOVES[e.anim], e.id);
+  // A pose has the same kind of points at both ends, otherwise the person disappears.
+  for (const [name, m] of Object.entries(MOVES)) for (const k of ['fa', 'fb', 'ha', 'hb']) assert.equal(m.a[k].length, m.b[k].length, `${name} ${k}`);
+});

@@ -1,18 +1,23 @@
 // Progress: the weight line, the goal, and what a normal day looks like.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, icon, pic, button, segment, sheet, field, numberInput, toast, nice, dateText, band, page, count, bar, fold, linkRow } from './ui.js';
+import { h, icon, pic, button, segment, sheet, field, numberInput, toast, nice, dateText, band, page, count, bar, fold, linkRow, quick, showBad, lastSheet } from './ui.js';
 import { chart } from './charts.js';
-import { learnFromProgress, weightTrend } from './health.js';
-import { openWeight, daily } from './today.js';
-import { dayTable, daysToGoal, openTrial, showGap } from './goal.js';
+import { weightTrend, bmi, weightAtBmi } from './health.js';
+import { openWeight } from './today.js';
+import { dayTable, daysToGoal, showGap } from './goal.js';
+import { openSteps, stepsOn } from './steps.js';
 import { outlook, outlookCard } from './outlook.js';
 import { editStep } from './settings.js';
+import { findings, knownFor, wayText } from './insight.js';
 
 const PARTS = { waist: 'Waist', hips: 'Hips', chest: 'Chest', arm: 'Arm', thigh: 'Thigh' };
 const average = (list) => { const known = list.filter((v) => v !== null); return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null; };
 // "↓ 1.1 kg" in green when it goes the right way
 const change = (diff, unit, good = true) => h('b', { class: `pill ${good ? 'good' : ''}` }, icon(diff < 0 ? 'down' : 'up'), `${Math.abs(diff)} ${unit}`);
+
+// Each finding: what he saw, and the one thing that helps
+const slowCard = (list) => (list.length ? h('div', { class: 'slows' }, list.slice(0, 4).map((f) => h('div', { class: 'slow' }, h('b', {}, f.title), h('p', {}, f.say), h('p', { class: 'note' }, f.fix)))) : h('p', { class: 'center' }, knownFor() < 4 ? 'Write down your food, water and weight for some days. Then I tell you what helps.' : wayText()));
 
 function openBody() {
   const list = S.list('body');
@@ -37,38 +42,57 @@ export function openTarget() {
     button('Save', () => { if (own && !(own >= 500 && own <= 6000)) { toast('Please check the number'); return; } T.saveProfile({ ownTarget: own || null }); close(); }, { kind: 'primary wide tall', icon: 'check' })]);
 }
 
-// What the body really uses, learned from the food and weight that were added.
-function learning(redraw) {
+// ---------- is my weight healthy ----------
+// The colours change at the BMI numbers for Asian adults. People see kilos, because nobody thinks in BMI.
+const [LOW, HIGH] = [15, 35];
+const ZONES = [['under', 18.5, 'Low'], ['healthy', 23, 'Healthy'], ['over', 27.5, 'High'], ['obese', HIGH, 'Very high']];
+const zoneOf = (value) => ZONES.find(([, to]) => value < to) || ZONES.at(-1);
+const one = (n) => Math.round(n * 10) / 10;
+function bmiCard() {
   const p = T.profile();
-  const since = T.lastDays(35)[0];
-  const eaten = Object.fromEntries(T.lastDays(35).map((d) => [d, T.eatenTotal(d).kcal]));
-  const out = learnFromProgress(p, T.weightNow(), T.weights().filter((w) => w.day >= since), eaten);
-  const box = (...children) => h('section', { class: 'card' }, h('h2', {}, 'What your body really uses'), ...children);
-  if (!out.ready) return box(h('p', { class: 'muted' }, `${{ weight: 'Add your weight at least 6 times', days: 'Keep going for 2 weeks', food: 'Add your food on most days' }[out.need]}. Then the app can count it.`));
-  const old = p.tdeeShift || 0;
-  return box(h('div', { class: 'goal-days' }, h('strong', {}, nice(out.real)), h('span', {}, ' cal a day')), h('p', { class: 'muted' }, `You ate about ${nice(out.eaten)} a day and your weight went ${out.perWeek < 0 ? 'down' : 'up'} ${Math.abs(out.perWeek).toFixed(1)} kg a week.`),
-    Math.abs(out.shift - old) >= 50 && !p.ownTarget ? button('Use this for my plan', () => { T.saveProfile({ tdeeShift: out.shift }); redraw(); }, { kind: 'primary wide', icon: 'check' }) : h('p', { class: 'ok' }, icon('check'), 'Your plan already fits.'));
+  const now = T.weightNow();
+  const own = one(bmi(now, p.height));
+  const { range: [low, high] } = T.plan();
+  const at = (v) => ((Math.min(HIGH, Math.max(LOW, v)) - LOW) / (HIGH - LOW)) * 100;
+  let shown = own;
+  const top = h('div', { class: 'row between' });
+  const say = h('p', { class: 'bmi-say', role: 'status' });
+  const pin = h('u', { class: 'pin' }, h('b', {}));
+  const track = h('div', { class: 'scale big', role: 'slider', tabindex: '0', 'aria-label': 'Weight and BMI', 'aria-valuemin': LOW, 'aria-valuemax': HIGH },
+    ZONES.map(([id, to, name], i) => h('i', { class: id, style: `flex:${to - (ZONES[i - 1]?.[1] ?? LOW)}` }, name)), h('u', { class: 'you', style: `left:${at(own)}%` }, h('b', {}, 'You')), pin);
+  const draw = () => {
+    const mine = Math.abs(shown - own) < 0.35;
+    const kg = mine ? now : one(weightAtBmi(shown, p.height));
+    const [id, , name] = zoneOf(mine ? own : shown);
+    const by = one(Math.abs(now - kg));
+    top.replaceChildren(h('div', { class: 'goal-days' }, h('strong', {}, String(kg)), h('span', {}, ` kg, BMI ${(mine ? own : shown).toFixed(1)}`)), h('b', { class: `pill zone ${id}` }, name));
+    // Nobody is sent to a weight that is too low.
+    say.replaceChildren(...(!mine && id === 'under' ? ['This is too low for you'] : !mine ? [h('b', {}, `${by} kg ${kg < now ? 'less' : 'more'}`), ' than now'] : ['Healthy for you: ', h('b', {}, `${low} to ${high} kg`)]));
+    pin.hidden = mine;
+    pin.style.left = `${at(shown)}%`;
+    track.setAttribute('aria-valuenow', shown);
+    track.setAttribute('aria-valuetext', `${kg} kg, BMI ${shown}, ${name}`);
+  };
+  const touch = (e) => { const { left, width } = track.getBoundingClientRect(); shown = one(LOW + Math.min(1, Math.max(0, (e.clientX - left) / width)) * (HIGH - LOW)); draw(); };
+  track.addEventListener('pointerdown', (e) => { track.setPointerCapture?.(e.pointerId); touch(e); });
+  track.addEventListener('pointermove', (e) => (e.buttons || e.pointerType === 'touch') && touch(e));
+  track.addEventListener('keydown', (e) => { const way = { ArrowLeft: -0.5, ArrowRight: 0.5 }[e.key]; if (way) { e.preventDefault(); shown = one(Math.min(HIGH, Math.max(LOW, shown + way))); draw(); } });
+  draw();
+  return h('section', { class: 'card bmi' }, top, track,
+    h('div', { class: 'scale-text' }, [18.5, 23, 27.5].map((v) => h('small', { style: `left:${at(v)}%` }, `${Math.round(weightAtBmi(v, p.height))} kg`))), say, h('small', { class: 'center' }, 'Tap the colours to see other weights'));
 }
-
-// BMI on a coloured line. The colours change at the numbers for Asian adults.
-function bmiLine(bmi, label) {
-  const [lo, hi] = [15, 35];
-  const at = (v) => ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100;
-  return h('section', { class: 'card bmi' }, h('div', { class: 'row between' }, h('div', { class: 'goal-days' }, h('strong', {}, String(bmi)), h('span', {}, ' BMI')), h('b', { class: 'pill' }, label)),
-    h('div', { class: 'scale', 'aria-hidden': 'true' }, [['under', lo, 18.5], ['healthy', 18.5, 23], ['over', 23, 27.5], ['obese', 27.5, hi]].map(([id, a, b]) => h('i', { class: id, style: `flex:${b - a}` })), h('u', { style: `left:${at(bmi)}%` })),
-    h('div', { class: 'scale-text' }, [18.5, 23, 27.5].map((v) => h('small', { style: `left:${at(v)}%` }, String(v)))));
-}
-export const openNumbers = () => sheet('My numbers', ({ close, redraw }) => {
+// Three bars of one day: lying still, the whole day, and what to eat
+function calorieBars() {
   const plan = T.plan();
-  const box = (art, value, name) => h('div', { class: 'card num-box' }, pic(art), h('strong', {}, nice(value)), h('small', {}, name));
-  return [
-    h('div', { class: 'three' }, box('😴', plan.bmr, 'at rest (BMR)'), box('🔥', plan.tdee, 'used in a day'), box('🍽️', plan.target, T.profile().ownTarget ? 'your own number' : 'to eat')),
-    bmiLine(plan.bmi, plan.band.label),
-    [...plan.doctor, ...plan.notes].map((t) => h('p', { class: 'note warn' }, t)),
-    learning(redraw),
-    button('Change calories for one day', () => { close(); openTarget(); }, { kind: 'wide', icon: 'edit' }),
-  ];
-}, { full: true, hint: 'Calories in one day' });
+  const most = Math.max(plan.tdee, plan.target);
+  const line = (art, name, value, key) => h('div', { class: `use ${key}` }, pic(art), h('div', { class: 'grow' }, h('div', { class: 'row between' }, h('span', {}, name), h('b', {}, `${nice(value)} cal`)), bar(`need-${key}`, value / most, 'big')));
+  return h('section', { class: 'card' }, h('h2', {}, 'Calories in one day'), line('😴', 'My body burns at rest', plan.bmr, 'rest'), line('🔥', 'My body burns in a full day', plan.tdee, 'used'),
+    line('🍽️', T.profile().ownTarget ? 'I eat (my own number)' : 'I should eat', plan.target, 'eaten'), button('Change what I eat', openTarget, { icon: 'edit', kind: 'small' }));
+}
+export const NUMBERS_NAME = 'My BMI and calories';
+// Someone who should not lose or gain now (pregnant, breastfeeding, eating disorder) does not get the scale.
+const numbers = () => (T.hasWeight() ? [showGap() && bmiCard(), calorieBars()] : [button('Add my weight', openWeight, { icon: 'plus', kind: 'primary wide' })]);
+export const openNumbers = () => sheet(NUMBERS_NAME, () => [...numbers(), ...T.warnings().map((t) => h('p', { class: 'note warn' }, t))], { full: true, color: 'slim' });
 
 const openCharts = (days) => sheet('More charts', () => {
   const of = (get) => days.map((d) => get(d) || null);
@@ -79,16 +103,35 @@ const openCharts = (days) => sheet('More charts', () => {
     chart({ title: 'Calories burned in exercise', days, values: of(T.exerciseBurn), unit: 'cal', series: 'burn', format: nice, empty: 'Your workouts will show here.' }));
 }, { full: true, hint: `Last ${days.length} days` });
 
-// What the body uses and what was eaten, as two bars
-function normalDay(days, slope) {
-  const full = days.map(T.dayBalance).filter((r) => r.full && r.day !== S.today());
-  if (!full.length) return h('section', { class: 'card normal' }, h('h2', {}, 'A normal day'), h('div', { class: 'row' }, pic('🍽️', 'l'), h('p', { class: 'muted grow' }, 'Tick the food you eat for one full day. Your numbers show here the next day.')));
-  const [used, eaten] = [average(full.map((r) => r.used)), average(full.map((r) => r.eaten))];
-  const most = Math.max(used, eaten);
-  const line = (art, name, value, key) => h('div', { class: `use ${key}` }, pic(art), h('div', { class: 'grow' }, h('div', { class: 'row between' }, h('span', {}, name), count(`day-${key}`, value, (v) => `${nice(v)} cal`, 'b')), bar(`day-bar-${key}`, value / most, 'big')));
-  return h('section', { class: 'card normal' }, h('header', {}, h('h2', {}, 'A normal day'), showGap() && h('b', { class: 'pill good' }, `${nice(Math.abs(used - eaten))} ${used >= eaten ? 'less' : 'more'}`)),
-    showGap() && line('🔥', 'You use', used, 'used'), line('🍽️', 'You eat', eaten, 'eaten'),
-    slope !== null && h('p', { class: 'muted' }, `You ${slope <= 0 ? 'lose' : 'gain'} ${Math.abs(slope).toFixed(2)} kg in a week.`));
+// ---------- do I eat enough ----------
+// The last 7 full days against the plan. Up to a tenth more or less is just right.
+const NEAR = 0.1;
+const judge = (part) => (part < 1 - NEAR ? 'low' : part > 1 + NEAR ? 'high' : 'ok');
+const WORDS = { low: 'Eat a little more', ok: 'Yes, just right', high: 'A little over your plan' };
+function eating() {
+  const target = T.plan().target;
+  const days = T.lastDays(8).slice(0, 7).map(T.dayBalance);
+  const eat = average(days.filter((r) => r.full).map((r) => r.eaten));
+  return { target, days, eat, how: eat && judge(eat / target) };
+}
+function eatCard(allDays) {
+  const { target, days, eat, how } = eating();
+  if (!eat) return h('div', { class: 'row' }, pic('🍽️', 'l'), h('p', { class: 'muted grow' }, 'Tick the food you eat. The answer comes tomorrow.'));
+  if (!showGap()) return h('div', { class: 'goal-days' }, h('strong', {}, nice(eat)), h('span', {}, ' cal a day')); // no plan to compare with
+  const mark = { low: ['down', 'Too little'], ok: ['check', 'Just right'], high: ['up', 'Too much'] };
+  const place = Math.min(97, Math.max(3, (eat / target - 0.5) * 100));
+  return h('section', { class: 'card eat-card' }, h('b', { class: `eat-say ${how}` }, WORDS[how]),
+    h('div', { class: 'scale big', role: 'img', 'aria-label': mark[how][1] }, h('i', { class: 'low', style: 'flex:40' }, 'Too little'), h('i', { class: 'healthy', style: 'flex:20' }, 'Right'), h('i', { class: 'over', style: 'flex:40' }, 'Too much'), h('u', { class: 'you', style: `left:${place}%` }, h('b', {}, 'You'))),
+    h('div', { class: 'eat-two' }, h('div', {}, h('small', {}, 'I eat in a day'), h('b', {}, `${nice(eat)} cal`)), h('div', {}, h('small', {}, 'My plan'), h('b', {}, `${nice(target)} cal`))),
+    h('div', { class: 'eat-week' }, days.map((r) => { const id = r.full && judge(r.eaten / target); const name = dateText(r.day, { weekday: 'short' }); return h('span', { role: 'img', 'aria-label': `${name}: ${id ? `${mark[id][1]}, ${nice(r.eaten)} calories` : 'not ticked'}` }, h('i', { class: id || '' }, id && icon(mark[id][0])), h('small', {}, name)); })),
+    button('See every day', () => sheet('Every day', () => dayTable(allDays), { full: true, hint: `Last ${allDays.length} days` }), { icon: 'calendar', kind: 'small' }));
+}
+
+function openSleep() {
+  const id = `sleep:${S.today()}`;
+  let n = S.get(id)?.n ?? null;
+  sheet('Sleep', ({ close }) => [h('div', { class: 'center' }, pic('😴', 'xl')), h('label', { class: 'big-input' }, numberInput(n, (v) => { n = v; }, { 'aria-label': 'Sleep', autofocus: true, limits: [0, 24, 1, 'hours'] }), h('span', {}, 'hours')), h('p', { class: 'muted center' }, 'Most adults need 7 hours or more.'),
+    button('Save', () => { if (!(n >= 0 && n <= 24)) { showBad(lastSheet()); return; } S.put('sleep', { n }, { id }); close(); }, { kind: 'primary wide tall', icon: 'check' })]);
 }
 
 export function progressPage() {
@@ -104,22 +147,29 @@ export function progressPage() {
   const goal = daysToGoal();
   const from = p.startWeight ?? T.weightNow();
   const way = p.goalWeight && from !== p.goalWeight ? Math.min(1, Math.max(0.03, (from - T.weightNow()) / (from - p.goalWeight))) : 0;
-  const out = showGap() && outlook(28);
-  const out4 = out && Math.abs(out.kg) >= 0.1 ? `About ${(T.weightNow() - out.kg).toFixed(1)} kg in 4 weeks` : 'Your weight in the coming weeks';
-  const eat = average(days.map(T.dayBalance).filter((r) => r.full && r.day !== S.today()).map((r) => r.eaten)); // the same days as in the card
+  const has = T.hasWeight();
+  const ahead = has && showGap();
+  const slows = findings();
+  const { eat, how } = eating();
+  const [steps, sleep] = [stepsOn(), S.get(`sleep:${S.today()}`)?.n];
   const row = (id, art, title, small, inside) => fold(`progress:${id}`, { art, title, small }, inside);
+  const later = ahead && outlook(28);
+  const goalNow = T.plan().goalKg;
+  const soon = later && (goalNow && (later.days.at(-1).kg - goalNow) * Math.sign(T.weightNow() - goalNow) <= 0 ? goalNow : later.days.at(-1).kg);
   // First where the person stands, then one closed row for each question.
   return page(band('Progress'), h('div', { class: 'halves progress' },
     h('div', { class: 'stack' },
       h('section', { class: 'card stand' },
-        h('div', { class: 'stand-top' }, h('div', { class: 'weight-now' }, h('small', {}, 'My weight'), h('div', {}, count('progress-kg', T.weightNow(), (v) => v.toFixed(1)), h('span', {}, ' kg'), diff !== 0 && change(diff, 'kg', right))), button('Add weight', openWeight, { icon: 'plus', kind: 'primary small' })),
-        p.goalWeight ? [bar('goal', way, 'big'), h('div', { class: 'row between' }, h('button', { type: 'button', class: 'plain-link', onclick: () => editStep('goal') }, `Goal ${p.goalWeight} kg`, icon('edit')), goal?.days > 0 && h('small', {}, `${nice(goal.days)} days left`))] : button('Set my goal', () => editStep('goal'), { icon: 'target', kind: 'small' })),
+        h('div', { class: 'stand-top' }, h('div', { class: 'weight-now' }, h('small', {}, 'My weight'), h('div', {}, has ? [count('progress-kg', T.weightNow(), (v) => v.toFixed(1)), h('span', {}, ' kg'), diff !== 0 && change(diff, 'kg', right)] : h('b', { class: 'title' }, 'A fresh start'))), button('Add weight', openWeight, { icon: 'plus', kind: 'primary small' })),
+        p.goalWeight ? [has && bar('goal', way, 'big'), h('div', { class: 'row between' }, h('button', { type: 'button', class: 'plain-link', onclick: () => editStep('goal') }, `Goal ${p.goalWeight} kg`, icon('edit')), goal?.days > 0 && h('small', {}, `${nice(goal.days)} days left`))] : button('Set my goal', () => editStep('goal'), { icon: 'target', kind: 'small' })),
       slope !== null && slope < -1 && h('p', { class: 'note warn' }, 'You are losing more than 1 kg a week. That is fast. Please eat all the calories of your plan, and see a doctor if you are not trying to lose this much.'),
       chart({ title: 'My weight line', days, values: days.map((d) => byDay.get(d) ?? null), kind: 'line', unit: 'kg', series: 'weight', mark: p.goalWeight && { name: 'Goal', value: p.goalWeight }, empty: 'Add your weight to see the line.',
         below: segment([[7, '7 days'], [30, '30 days'], [90, '90 days']], range, (v) => { T.ui.range = v; T.ui.draw(); }, 'Time') })),
     h('div', { class: 'stack folds' },
-      showGap() && row('next', '✨', 'What will I weigh?', out4, () => outlookCard()),
-      row('day', '🍽️', 'Do I eat enough?', eat ? `You eat about ${nice(eat)} cal a day` : 'Your normal day', () => [normalDay(days, slope), showGap() && button('See every day', () => sheet('Every day', () => dayTable(days), { full: true, hint: `Last ${range} days` }), { icon: 'calendar', kind: 'small' })]),
-      row('sleep', '😴', 'Sleep and steps', 'Write down today', () => h('div', { class: 'pair-cards' }, daily('sleep', 'Sleep', '😴', 'hours', [0, 24], 'Most adults need 7 hours or more.'), daily('steps', 'Steps', '👟', 'steps', [0, 100000], 'From your phone or watch.'))),
-      h('div', { class: 'card rows' }, linkRow('📏', 'c-cor', 'My body size', null, openBody), linkRow('🔥', 'c-yel', 'My numbers', null, openNumbers), linkRow('progress', 'c-sky', 'Food, water and exercise charts', null, () => openCharts(days)), goal?.days > 0 && linkRow('🎯', 'c-mint', 'What if I eat less or move more?', null, openTrial)))));
+      quick(['👟', steps ? `${nice(steps)} steps` : 'My steps', 'c-mint', openSteps], ['😴', sleep === undefined ? 'My sleep' : `${sleep} hours`, 'c-lav', openSleep], ['📏', 'My body size', 'c-cor', openBody]),
+      fold('progress:slow', { art: '🎯', title: 'What slows me down?', small: slows.length ? slows[0].title : knownFor() < 4 ? 'After a few days here' : 'Nothing, go on like this', open: !!T.ui.slows }, () => slowCard(slows)),
+      ahead && row('next', '✨', 'What will I weigh?', `${soon.toFixed(1)} kg in 1 month`, outlookCard),
+      row('day', '🍽️', 'Do I eat enough?', eat ? (showGap() ? WORDS[how] : `${nice(eat)} cal a day`) : 'My food and my plan', () => eatCard(days)),
+      row('numbers', '⚖️', NUMBERS_NAME, has ? `${showGap() ? `${zoneOf(bmi(T.weightNow(), p.height))[2]}, eat` : 'Eat'} ${nice(T.plan().target)} cal` : 'Add your weight first', numbers),
+      h('div', { class: 'card rows' }, linkRow('progress', 'c-sky', 'Food, water and exercise charts', null, () => openCharts(days))))));
 }

@@ -1,12 +1,13 @@
 // Food: what to eat on each day, to plan, tick and copy. The whole week and the recipes open from here.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, howMuch, icon, button, stepper, sheet, segment, vegMark, chip, nice, pic, rowPic, picStack, dateText, band, page, pickRow, days, weekNav, bar, count, factBoxes, tickBox, askHelper, dishTile, party, quick, fold } from './ui.js';
+import { h, howMuch, weighs, rawCooked, icon, button, stepper, sheet, segment, vegMark, chip, nice, pic, rowPic, picStack, dateText, band, page, pickRow, days, weekNav, bar, count, factBoxes, tickBox, askHelper, dishTile, party, quick, fold } from './ui.js';
 import { SLOTS, PARTS, recipesFor } from './mealplan.js';
 import { INGREDIENTS, MORNING_DRINKS, scaled, calories, isNonVeg, recipeFor, oilFor, freshNote } from './foods.js';
 import { openMeal, amountStepper, riceIn, usualFor } from './dishes.js';
 import { addFoods, openRoom, applyWay } from './limit.js';
 import { openAvoid } from './avoid.js';
+import { cheatRow, openCheat } from './cheat.js';
 import { previewTab } from './planner.js';
 import { making } from './making.js';
 import { NAME } from './helper.js';
@@ -26,7 +27,7 @@ function amount(food, label, act) {
   let qty = 1;
   sheet(food.name, ({ close }) => {
     const info = h('div', {});
-    const show = () => info.replaceChildren(factBoxes(scaled(food, qty)));
+    const show = () => info.replaceChildren(...[rawCooked(food, qty), factBoxes(scaled(food, qty))].filter(Boolean));
     show();
     return [h('div', { class: 'center' }, pic(food, 'xxl')), stepper(qty, (v) => { qty = v; show(); }, { min: 0.5, max: 20, step: 0.5, label: 'Amount', text: (v) => howMuch(food, v) }), info,
       button(label, () => { act(qty); close(); }, { kind: 'primary wide tall', icon: 'check' }), food.recipe && button(['glass', 'cup'].includes(food.unit) ? 'How to make it' : 'How to cook it', () => openRecipe(food), { kind: 'wide', icon: 'book' })];
@@ -43,7 +44,7 @@ export function openRecipe(food) {
     const oil = oilFor(food, people);
     return [
       h('div', { class: 'recipe-top' }, pic(food, 'xxl'), h('div', { class: 'facts three' }, [['fire', nice(food.kcal), 'cal'], ['bolt', `${Math.round(food.protein)} g`, 'protein'], ['timer', food.mins, 'min']].map(([sign, n, what]) => h('div', { class: sign }, icon(sign, 'fill'), h('b', {}, String(n)), h('small', {}, what))))),
-      h('section', { class: 'card' }, h('header', {}, h('h2', {}, food.need ? `For 1 ${food.unit}` : 'You need'), !food.need && stepper(people, (v) => { people = v; redraw(); }, { min: 1, max: 10, unit: people === 1 ? 'person' : 'people', label: 'People' })),
+      h('section', { class: 'card' }, h('header', {}, h('h2', {}, food.need ? `For 1 ${food.unit}` : drink ? 'You need' : 'Raw, before cooking'), !food.need && stepper(people, (v) => { people = v; redraw(); }, { min: 1, max: 10, unit: people === 1 ? 'person' : 'people', label: 'People' })),
         h('ul', { class: 'list' }, food.need?.map(([what, much]) => h('li', {}, h('span', { class: 'grow' }, what), h('b', {}, much))), r.ing.map(([key, grams]) => h('li', {}, h('span', { class: 'grow' }, INGREDIENTS[key][0]), h('b', {}, key === 'egg' ? `${(grams / 50) * people}` : `${nice(grams * people)} ${['milk'].includes(key) ? 'ml' : 'g'}`))), r.spice && h('li', { class: 'muted' }, r.spice)),
         !drink && h('p', { class: 'note oil' }, icon('water', 'fill'), h('span', { class: 'grow' }, oil ? [h('b', {}, oil.text.replace(/^./, (c) => c.toUpperCase())), ` (${nice(oil.grams)} g). Measure it with a spoon.`] : h('b', {}, 'No oil needed')))),
       food.tip && h('p', { class: 'note heed' }, food.tip),
@@ -53,7 +54,7 @@ export function openRecipe(food) {
       h('div', { class: 'foot pair' }, button('I do not want this', () => { T.saveDislikes([...(p.dislikes || []), food.id]); close(); }, { icon: 'no', kind: 'danger' }),
         button(drink ? 'I had this' : 'I ate this', () => amount(food, 'Add', (qty) => addFoods([{ food, qty }], T.mealNow(), S.today(), { done: () => { eaten = true; redraw(); } })), { kind: 'primary', icon: 'check' })),
     ];
-  }, { full: true, hint: `For 1 ${food.unit}`.replace(/1 (\d)/, '$1') });
+  }, { full: true, hint: `${`1 ${food.unit}`.replace(/1 (\d)/, '$1')}${weighs(food, 1) && `, ${weighs(food, 1).replace(/^Raw.*?, /, '')}`}` });
 }
 
 // Detox water, before breakfast. It has almost no calories, so it can be added on a full day too.
@@ -90,7 +91,7 @@ function openItem(slot, day, index) {
     const body = h('div', { class: 'stack' });
     const draw = () => {
       const oil = oilFor(food, qty);
-      body.replaceChildren(...[food && h('div', { class: 'big-amount' }, amountStepper(food, qty, (v) => { qty = v; draw(); }), riceIn(food, draw)), factBoxes(food ? scaled(food, qty) : row.data),
+      body.replaceChildren(...[food && h('div', { class: 'big-amount' }, amountStepper(food, qty, (v) => { qty = v; draw(); }), riceIn(food, draw)), food && rawCooked(food, qty), factBoxes(food ? scaled(food, qty) : row.data),
         oil && h('p', { class: 'note oil' }, icon('water', 'fill'), h('span', { class: 'grow' }, `${oil.text} (${nice(oil.grams)} g) to cook this much`))].filter(Boolean));
     };
     draw();
@@ -178,17 +179,18 @@ const eat = (slot, day) => (e) => { const card = e.currentTarget.closest('.card'
 const SHOW = { morning: 'lemonwater', breakfast: 'pohabowl', lunch: 'thali', snack: 'makhana', dinner: 'khichdi', bed: 'haldimilk' };
 const ATE = { morning: ['I drank this', 'You drank this'], bed: ['I had this', 'You had this'] };
 const ate = (slot) => ATE[slot] || ['I ate this', 'You ate this'];
-const pick = (slot, day) => () => (slot === 'morning' ? openDrinks(day) : slot === 'bed' ? openNight(day) : openMeal(slot, day));
+const pick = (slot, day) => () => (T.isCheat(slot, day) && day >= S.today() ? openCheat({ day, slot }) : slot === 'morning' ? openDrinks(day) : slot === 'bed' ? openNight(day) : openMeal(slot, day));
 const pickName = (slot, day) => (day < S.today() ? 'Add' : 'Choose');
 const canPick = (slot) => (slot === 'bed' ? T.forNight().length > 0 : slot !== 'morning' || T.drinksFor().length > 0);
 
 // The food of today on Home. It only invites: everything about food is on the Food page.
 export function foodCard(slot, day, act) {
   const meals = Object.keys(PARTS).filter((s) => canPick(s) || T.mealOn(s, day).rows.length).map((s) => ({ slot: s, ...T.mealOn(s, day) }));
-  const any = meals.some((m) => m.rows.length);
+  const off = meals.some((m) => m.skipped);
+  const any = off || meals.some((m) => m.rows.length);
   const { rows, left } = T.mealOn(slot, day);
   const done = any && meals.every((m) => !m.left.length) && !left.length && slot === 'dinner';
-  const [title, small] = done ? ['You ate well today', 'See your whole day'] : rows.length && left.length ? [PARTS[slot].title, names(rows)] : any ? ['What comes next?', `${PARTS[slot].title} is still open`] : ['What will you eat today?', `${meals.length} yummy meals`];
+  const [title, small] = done ? [off ? 'Done for today' : 'You ate well today', 'See your whole day'] : rows.length && left.length ? [PARTS[slot].title, names(rows)] : any ? ['What comes next?', `${PARTS[slot].title} is still open`] : ['What will you eat today?', `${meals.length} yummy meals`];
   return h('button', { type: 'button', class: 'card explore food-card', onclick: act }, rows.length ? plate(rows) : h('div', { class: 'plate n1', 'aria-hidden': 'true' }, pic('thali')),
     ...inviting('food', 'Food', title, small));
 }
@@ -202,18 +204,21 @@ const foodLine = (slot, day, r, n, some) => h('button', { type: 'button', class:
 // One of the six meals of a day. An empty one waits for the person.
 function mealCard(slot, day) {
   const meal = T.mealOn(slot, day);
-  const { title: name } = PARTS[slot];
+  const name = T.isCheat(slot, day) ? 'Cheat meal' : PARTS[slot].title;
   const cap = slot === 'morning' ? 0 : T.capOf(slot, day);
+  if (meal.skipped) return h('section', { class: 'card six empty skipped', 'data-slot': slot }, rowPic(meal.planned[0]), h('span', { class: 'six-name' }, h('b', {}, name), h('small', {}, 'Skipped')),
+    button('Undo', () => T.skip(slot, day, false), { kind: 'small', icon: 'undo', 'aria-label': `${name} is not skipped` }));
   if (!meal.rows.length) {
     if (!canPick(slot)) return null;
     return h('button', { type: 'button', class: 'card six empty', 'data-slot': slot, 'aria-label': `Meal ${T.mealNo(slot)}, ${name}, ${pickName(slot, day).toLowerCase()}`, onclick: pick(slot, day) },
-      pic(SHOW[slot]), h('span', { class: 'six-name' }, h('b', {}, name), h('small', {}, cap > 0 ? `${nice(cap)} cal` : 'One warm glass')), h('span', { class: 'btn small' }, icon('plus'), h('span', {}, pickName(slot, day))));
+      pic(T.isCheat(slot, day) ? '🍕' : SHOW[slot]), h('span', { class: 'six-name' }, h('b', {}, name), h('small', {}, cap > 0 ? `${nice(cap)} cal` : 'One warm glass')), h('span', { class: 'btn small' }, icon('plus'), h('span', {}, pickName(slot, day))));
   }
   const open = meal.left.length > 0;
+  const past = day <= S.today();
   const more = button(open ? 'Change' : 'Add more', pick(slot, day), { icon: open ? 'swap' : 'plus' });
   return fold(`meal:${slot}`, { art: meal.rows.length > 1 ? picStack(meal.rows.slice(0, 2).map((r) => ({ id: r.id, icon: r.data.icon }))) : rowPic(meal.rows[0]), title: name, small: slot === 'morning' ? meal.rows[0].data.name : `${nice(meal.kcal)}${T.limited() ? ` of ${nice(cap)}` : ''} cal`, right: !open && h('span', { class: 'okmark', title: ate(slot)[1] }, icon('check')), class: `six ${open ? '' : 'done'}`, 'data-slot': slot }, () => [
     h('div', { class: 'lines' }, meal.rows.map((r, n) => foodLine(slot, day, r, n, open))),
-    h('div', { class: 'six-end' }, !open && okLine(ate(slot)[1]), h('div', { class: 'row pair' }, open && day <= S.today() && button(ate(slot)[0], eat(slot, day), { icon: 'check', kind: 'primary' }), (open || !['morning', 'bed'].includes(slot)) && more))]);
+    h('div', { class: 'six-end' }, !open && okLine(ate(slot)[1]), open && past && button(ate(slot)[0], eat(slot, day), { icon: 'check', kind: 'primary wide' }), h('div', { class: 'row pair' }, (open || !['morning', 'bed'].includes(slot)) && more, open && past && button('Skip', () => T.skip(slot, day), { icon: 'skip', 'aria-label': `Skip ${name}` })))]);
 }
 
 const open = (tab) => { T.ui.foodTab = tab; T.ui.draw(); scrollTo(0, 0); };
@@ -257,6 +262,7 @@ function dayTab() {
       h('div', { class: 'stack' }, daySum(food, T.plan(), day), !isPast && makeButton(day))),
     quick(food.rows.length > 0 && ['📋', 'Copy day', 'c-sky', () => openRepeat(day)], ['🗓️', 'Whole week', 'c-lav', () => open('week')], ['🧑\u200d🍳', 'Recipes', 'c-yel', () => open('recipes')], ['🚫', 'I do not want', 'c-pnk', () => openAvoid()],
       !isPast && food.rows.some((r) => !r.rec) && ['🗑️', 'Clear', 'c-cor', () => openClear(day)]),
+    !isPast && cheatRow(),
     T.twoSides() && segment(sides().map(([id, label, sign]) => [id, id === 'veg' ? 'Only veg food' : 'Non-veg too', sign]), T.dietPlan().side, (id) => T.saveSide(id), 'Which food'),
     repeats && h('div', { class: 'note' }, h('span', { class: 'grow' }, `This food comes every ${longDay(day)}`), button('Stop it', () => T.stopRepeat(T.weekday(day)), { icon: 'x', kind: 'small' })),
     h('div', { class: 'sixes' }, Object.keys(PARTS).map((slot) => mealCard(slot, day))));

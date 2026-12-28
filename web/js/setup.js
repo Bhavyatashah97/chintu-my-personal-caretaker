@@ -1,6 +1,6 @@
 // The questions at the start. The same screens are used later in More to change an answer.
 import * as S from './store.js';
-import { h, button, chip, segment, field, numberInput, vegMark, nice, pic, band, pickRow, tickBox, stepBar, ring, count, party, helper, showBad } from './ui.js';
+import { h, icon, ask, button, chip, segment, field, numberInput, vegMark, nice, pic, band, pickRow, tickBox, stepBar, ring, count, party, helper, showBad } from './ui.js';
 import { ACTIVITY, CONDITIONS, healthyRange, dailyPlan, bmi } from './health.js';
 import { GOALS, WAIST, wayOf } from './goals.js';
 import { CARE } from './care.js';
@@ -20,11 +20,26 @@ const feet = (cm) => { const inches = Math.round(cm / 2.54); return [Math.floor(
 const number = (art, title, inputs, right) => h('section', { class: 'card num-card' }, h('header', {}, pic(art), h('h2', {}, title), right),
   h('div', { class: 'big-input' }, inputs.map(([input, unit]) => [input, h('span', { 'aria-hidden': 'true' }, unit)])));
 
+// Age, height and weight as three closed rows in one card. A press on a row opens it, one more press closes it.
+const openOf = new WeakMap(); // the open row, for each time the questions are shown
+function bodyRow(d, id, art, title, value, inputs, right) {
+  const small = h('small', {});
+  const body = h('div', { class: 'body-in' }, h('div', { class: 'big-input' }, inputs.map(([input, unit]) => [input, h('span', { 'aria-hidden': 'true' }, unit)])), right || '');
+  const head = h('button', { type: 'button', class: 'fold-head', onclick: () => { const on = !row.classList.contains('open'); openOf.set(d, on ? id : ''); row.parentNode.childNodes.forEach((r) => r.show(on && r === row)); if (on) body.querySelector('input').focus(); } },
+    pic(art), h('b', { class: 'grow' }, title), small, h('i', { class: 'fold-sign', 'aria-hidden': 'true' }, icon('down')));
+  const row = h('div', { class: 'body-row', oninput: () => tell() }, head, body);
+  const tell = () => { small.textContent = value() || 'Add'; small.classList.toggle('none', !value()); };
+  row.show = (on) => { row.classList.toggle('open', on); head.setAttribute('aria-expanded', String(on)); body.hidden = !on; };
+  row.openRow = () => { openOf.set(d, id); row.parentNode.childNodes.forEach((r) => r.show(r === row)); };
+  tell();
+  row.show(openOf.get(d) === id);
+  return row;
+}
 function height(d, redraw) {
   const unit = d.heightUnit || 'cm';
   const [ft, inch] = feet(d.height || 160);
   const pick = (cm) => { d.height = Math.round(cm * 10) / 10; };
-  return number('📏', 'Height', unit === 'cm' ? [[numberInput(d.height, (v) => { d.height = v; }, { 'aria-label': 'Height in centimetres', placeholder: '160', limits: LIMITS.height }), 'cm']]
+  return bodyRow(d, 'height', '📏', 'Height', () => { if (!d.height) return ''; const [f, i] = feet(d.height); return unit === 'cm' ? `${d.height} cm` : `${f} ft ${i} in`; }, unit === 'cm' ? [[numberInput(d.height, (v) => { d.height = v; }, { 'aria-label': 'Height in centimetres', placeholder: '160', limits: LIMITS.height }), 'cm']]
     : [[numberInput(d.height ? ft : null, (v) => pick((v * 12 + feet(d.height || 152.4)[1]) * 2.54), { 'aria-label': 'Feet', placeholder: '5', class: 'slim', limits: [4, 7, 0, 'feet'] }), 'ft'], [numberInput(d.height ? inch : null, (v) => pick((feet(d.height || 152.4)[0] * 12 + v) * 2.54), { 'aria-label': 'Inches', placeholder: '3', class: 'slim', limits: [0, 11, 0, 'inches'] }), 'in']],
   segment([['cm', 'cm'], ['ft', 'ft in']], unit, (v) => { d.heightUnit = v; redraw(); }, 'Height unit'));
 }
@@ -60,11 +75,18 @@ export const STEPS = {
   body: {
     title: 'Your body',
     done: (d) => (!d.age ? 'Please write your age.' : d.age < 18 ? 'This app is only for people of 18 or older. Growing bodies need a doctor\'s advice.' : ['age', 'height', 'weight'].filter((what) => !inside(d[what], LIMITS[what])).map((what) => range(what, LIMITS[what]))[0] || ''),
-    show: (d, redraw) => [
-      number('🎂', 'Age', [[numberInput(d.age, (v) => { d.age = v; }, { 'aria-label': 'Age in years', placeholder: '30', limits: LIMITS.age }), 'years']]),
-      height(d, redraw),
-      number('scale', 'Weight', [[numberInput(d.weight, (v) => { d.weight = v; }, { 'aria-label': 'Weight in kg', placeholder: '65', limits: LIMITS.weight }), 'kg']]),
-    ],
+    show: (d, redraw) => {
+      if (!openOf.has(d)) openOf.set(d, ['age', 'height', 'weight'].find((what) => !d[what]) || '');
+      // During the first questions nothing is saved yet, so only the number goes away.
+      const clear = () => {
+        const empty = () => { d.weight = null; openOf.set(d, 'weight'); redraw(); };
+        if (!T.profile() || !T.hasWeight()) empty(); else ask('Clear your weight? Progress starts again.', 'Yes, clear it', () => { T.clearWeight(); d.startWeight = null; d.tdeeShift = 0; empty(); });
+      };
+      return h('section', { class: 'card body-rows' },
+        bodyRow(d, 'age', '🎂', 'Age', () => d.age && `${d.age} years`, [[numberInput(d.age, (v) => { d.age = v; }, { 'aria-label': 'Age in years', placeholder: '30', limits: LIMITS.age }), 'years']]),
+        height(d, redraw),
+        bodyRow(d, 'weight', 'scale', 'Weight', () => d.weight && `${d.weight} kg`, [[numberInput(d.weight, (v) => { d.weight = v; }, { 'aria-label': 'Weight in kg', placeholder: '65', limits: LIMITS.weight }), 'kg']], d.weight && button('Clear', clear, { kind: 'small', icon: 'trash' })));
+    },
   },
   goal: {
     title: 'Your goal',
@@ -74,7 +96,7 @@ export const STEPS = {
       const way = wayOf(d.goal);
       if (way === 'maintain' || !d.goalWeight) return '';
       const low = healthyRange(d.height)[0];
-      if (way === 'lose' && d.goalWeight >= d.weight) return 'Your goal weight should be lower than your weight now.';
+      if (way === 'lose' && d.weight && d.goalWeight >= d.weight) return 'Your goal weight should be lower than your weight now.';
       if (way === 'lose' && d.goalWeight < low) return `Below ${low} kg is not healthy for your height.`;
       if (way === 'gain' && d.goalWeight <= d.weight) return 'Your goal weight should be higher than your weight now.';
       return d.goalWeight > 250 ? 'Please check your goal weight.' : '';
@@ -86,7 +108,7 @@ export const STEPS = {
       return [
         h('div', { class: 'choices goals' }, Object.entries(GOALS).map(([id, g]) => card(d.goal === id, () => choose(id), g.art, g.name, g.hint))),
         way && way !== 'maintain' && [
-          number('🎯', 'Weight you want', [[numberInput(d.goalWeight, (v) => { d.goalWeight = v; }, { 'aria-label': 'Goal weight in kg', placeholder: String(Math.round(way === 'lose' ? Math.max(high, d.weight - 5) : d.weight + 3)), limits: LIMITS.weight }), 'kg']]),
+          number('🎯', 'Weight you want', [[numberInput(d.goalWeight, (v) => { d.goalWeight = v; }, { 'aria-label': 'Goal weight in kg', placeholder: String(Math.round(way === 'lose' ? Math.max(high, (d.weight || high) - 5) : (d.weight || low) + 3)), limits: LIMITS.weight }), 'kg']]),
           d.goal === 'tone' && [number('📏', 'Waist you want', [[numberInput(d.goalWaist, (v) => { d.goalWaist = v; }, { 'aria-label': 'Goal waist in cm', placeholder: String(WAIST[d.sex] || 80), limits: [50, 180, 1, 'cm'] }), 'cm']]),
             h('p', { class: 'note' }, pic('💡', 's'), h('span', { class: 'grow' }, `Try to stay below ${WAIST[d.sex] || 80} cm. No exercise takes fat only from the belly, it goes from the whole body.`))],
           GOALS[d.goal].pace ? null : h('section', { class: 'card' }, h('h2', {}, 'How fast?'), segment([[0.25, 'Slow'], [0.5, 'Normal']], d.pace, (v) => { d.pace = v; redraw(); }, 'Speed'), h('small', {}, d.pace === 0.25 ? '¼ kg a week' : '½ kg a week. This is the safe limit.')),
@@ -162,7 +184,7 @@ export function save(d) {
   if (weight && weight !== T.weights().at(-1)?.kg) T.saveWeight(weight);
 }
 
-export const draft = () => ({ ...blank(), ...structuredClone(T.profile()), weight: T.weightNow() });
+export const draft = () => ({ ...blank(), ...structuredClone(T.profile()), weight: T.hasWeight() ? T.weightNow() : null });
 
 // What the body needs, in one big number
 function result(d) {

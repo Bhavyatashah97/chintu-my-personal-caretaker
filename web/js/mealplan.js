@@ -1,5 +1,7 @@
 // Builds the weekly diet plan only from foods the person said they like.
+import { JUICE_GOALS } from './juices.js';
 import { MORNING_DRINKS, HERB_TEAS, SMOOTHIES, FOOD, FOODS, allowed, suggestable, addUp, scaled, calories, isRice, SPOONS } from './foods.js';
+import { MORE_DISHES, MORE_SIMPLE } from './morefoods.js';
 import { clash } from './care.js';
 
 // The four meals the person picks food for. They share what is left of the day after the fixed meal before bed.
@@ -46,21 +48,21 @@ const BREAKFAST = [
   ['eggsandwich'], ['chickensandwich'], ['omelette', 'bread'], ['eggbhurji', 'roti'], ['boiledegg', 'bread'], ['paneerbhurji', 'roti'], ['tofubhurji', 'roti'],
   ['tofubhurji', 'bread'], ['paneerparatha', 'curd'], ['alooparatha', 'curd'], ['sproutschaat', 'bread'],
   ['thepla', 'curd'], ['thepla'], ['missiroti', 'curd'], ['missiroti', 'greekcurd'], ['sattudrink', 'banana'], ['uttapam', 'sambar'], ['uttapam', 'coconutchutney'], ['paratha', 'curd'],
-  ['pesarattu', 'coconutchutney'], ['pesarattu'], ['ravaidli', 'sambar'], ['ravaidli', 'coconutchutney'], ['ragiidli', 'sambar'], ['ragiidli', 'coconutchutney'], ['vegseviyan'], ['vegappe', 'coconutchutney'], ['eggparatha', 'curd'], ['eggparatha'],
+  ['pesarattu', 'coconutchutney'], ['pesarattu'], ['sujichilla', 'curd'], ['gobiparatha', 'curd'], ['mooliparatha', 'curd'], ['methiparatha', 'curd'], ['sattuparatha', 'curd'], ['dalparatha', 'curd'], ['pongal', 'sambar'], ['ravadosa', 'coconutchutney'], ['paneerdosa', 'sambar'], ['appam', 'vegstew'], ['thalipeeth', 'curd'], ['sabudanakhichdi'], ['breadupma'], ['breadomelette'], ['ravaidli', 'sambar'], ['ravaidli', 'coconutchutney'], ['ragiidli', 'sambar'], ['ragiidli', 'coconutchutney'], ['vegseviyan'], ['vegappe', 'coconutchutney'], ['eggparatha', 'curd'], ['eggparatha'],
   ['sattubananashake', 'sproutschaat'], ['oatsbananashake', 'sproutschaat'], ['soyabananashake', 'sproutschaat'], ['sattubananashake', 'boiledegg'], ['oatsbananashake', 'boiledegg'],
 ];
 const BREAKFAST_SIDES = ['milk', 'soymilk', 'boiledegg', 'banana', 'papaya', 'apple', 'guava', 'orange', 'almonds', 'greekcurd'];
 // Lunch is the bigger meal, dinner the lighter one. They have different dishes.
 const MAINS = {
-  lunch: ['toordal', 'chanadaltadka', 'uraddal', 'rajmacurry', 'chole', 'lobiacurry', 'panchmel', 'kadhi', 'gattecurry', 'besanshimla', 'matarpaneer', 'kadaipaneer', 'soyacurry', 'soyamatar', 'soyasaute', 'soyaboiled', 'eggcurry', 'chickencurry', 'fishcurry', 'prawnmasala', 'muttoncurry'],
-  dinner: ['moongdalbowl', 'masoordal', 'dalpalak', 'laukichana', 'paneerbhurji', 'palakpaneer', 'paneertikka', 'palaksoya', 'soyabhurji', 'soyasaute', 'soyaboiled', 'tofusabzi', 'tofubhurji', 'pitla', 'eggbhurji', 'chickentikka', 'grilledchicken', 'fishtawa'],
+  lunch: ['toordal', 'chanadaltadka', 'uraddal', 'rajmacurry', 'chole', 'lobiacurry', 'panchmel', 'kulthidal', 'matkiusal', 'kalachanacurry', 'ghugni', 'kadhi', 'gattecurry', 'besanshimla', 'matarpaneer', 'kadaipaneer', 'soyacurry', 'soyamatar', 'soyasaute', 'soyaboiled', 'eggcurry', 'chickencurry', 'fishcurry', 'prawnmasala', 'muttoncurry'],
+  dinner: ['moongdalbowl', 'masoordal', 'dalpalak', 'laukichana', 'sabutmoong', 'dalmethi', 'soyakeema', 'paneerbhurji', 'palakpaneer', 'paneertikka', 'palaksoya', 'soyabhurji', 'soyasaute', 'soyaboiled', 'tofusabzi', 'tofubhurji', 'pitla', 'eggbhurji', 'chickentikka', 'grilledchicken', 'fishtawa'],
 };
 const SABZI = {
-  lunch: ['aloomatar', 'bhindi', 'aloogobi', 'gobimatar', 'baingan', 'alooshimla', 'gajarmatar', 'beansaloo', 'matarmushroom', 'aloopalak', 'karela', 'kathalsabzi', 'arbisabzi', 'sevtamatar', 'aloocurry', 'sarsonsaag'],
-  dinner: ['laukisabzi', 'torisabzi', 'mixsabzi', 'palaksabzi', 'methisabzi', 'pattagobi', 'tindasabzi', 'kaddusabzi', 'parwalsabzi', 'aloomethi'],
+  lunch: ['aloomatar', 'bhindi', 'aloogobi', 'gobimatar', 'baingan', 'alooshimla', 'gajarmatar', 'beansaloo', 'matarmushroom', 'aloopalak', 'karela', 'kathalsabzi', 'arbisabzi', 'sevtamatar', 'aloocurry', 'sarsonsaag', 'kachakela', 'gobimasala', 'jeeraaloo', 'aloobaingan', 'gawarphali', 'semsabzi', 'kamalkakdi', 'suransabzi', 'beansporiyal', 'mushroommasala', 'sahjan'],
+  dinner: ['laukisabzi', 'torisabzi', 'mixsabzi', 'palaksabzi', 'methisabzi', 'pattagobi', 'tindasabzi', 'kaddusabzi', 'parwalsabzi', 'aloomethi', 'moolisabzi', 'lalsaag', 'bathuasaag', 'cabbageporiyal', 'babycornmasala'],
 };
 const WHOLE = {
-  lunch: ['khichdi', 'palakkhichdi', 'masalakhichdi', 'soyakhichdi', 'bajrakhichdi', 'daliyakhichdi', 'daliyaveg', 'vegpulao', 'soyapulao', 'curdrice', 'lemonrice', 'daldhokli', 'rajmarice', 'chickenpulao'],
+  lunch: ['khichdi', 'palakkhichdi', 'masalakhichdi', 'soyakhichdi', 'bajrakhichdi', 'daliyakhichdi', 'daliyaveg', 'vegpulao', 'soyapulao', 'curdrice', 'lemonrice', 'daldhokli', 'rajmarice', 'chickenpulao', 'matarpulao', 'bisibele', 'tomatorice', 'tehri'],
   dinner: ['khichdi', 'palakkhichdi', 'masalakhichdi', 'soyakhichdi', 'bajrakhichdi', 'daliyakhichdi', 'daliyaveg'],
 };
 // A roll is a whole meal by itself, without roti or rice.
@@ -83,11 +85,14 @@ const PLAIN_SOYA = ['soyaboiled', 'soyasaute'];
 // Only a very big meal, `kcal` over 700, gets larger portions.
 export function usual(food, kcal = 0) {
   const big = kcal > 700;
+  if (food.usual) return food.usual;
   if (['roti', 'rotighee', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'idli', 'ragiidli'].includes(food.id)) return big ? 6 : 4;
   if (['sattudrink', 'milk', 'soymilk', 'greekcurd', 'buttermilk', 'almonds', 'peanuts', 'walnuts', 'coconutchutney', ...SMOOTHIES, ...COOLERS].includes(food.id)) return 1;
-  const [, hi, step] = range(food);
+  const [lo, hi, step] = range(food);
+  // A heavy piece or plate, like a stuffed paratha or a biryani: about 450 calories of it
+  if (food.kcal > 205 && (food.portion || (step < 1 && !needsBread(food.id) && !WITH.includes(food.id)))) return Math.max(lo, Math.min(step === 1 ? hi : 1.5, Math.round(450 / food.kcal / (step === 1 ? 1 : 0.5)) * (step === 1 ? 1 : 0.5)));
   if (step === 1) return Math.min(hi, 3);
-  return (NEEDS_BREAD.includes(food.id) || WITH.includes(food.id) ? 1 : 1.5) + (big ? 0.5 : 0);
+  return (needsBread(food.id) || WITH.includes(food.id) ? 1 : 1.5) + (big ? 0.5 : 0);
 }
 // How much of a food the app's own plans use: smallest, largest, step.
 function limits(food, kcal) {
@@ -95,6 +100,7 @@ function limits(food, kcal) {
   return [lo, Math.max(lo, Math.min(hi, usual(food, kcal))), step];
 }
 function range(food) {
+  if (food.portion) return food.portion;
   if (PLAIN_SOYA.includes(food.id)) return [0.5, 1.25, 0.25];
   if (['roti', 'rotighee', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'thepla'].includes(food.id)) return [1, 5, 1];
   if (['idli', 'ragiidli'].includes(food.id)) return [2, 6, 1];
@@ -262,9 +268,9 @@ function balance(day, plan) {
 }
 
 // Picking a meal: the person sees what fits the calories of that meal, picks, and gets the amount of each food.
-const WITH = ['curd', 'raita', 'salad', 'buttermilk', 'milk', 'soymilk', 'greekcurd', 'sambar', 'coconutchutney', 'chai', 'chainosugar', 'coffee', 'blackcoffee', 'greentea', 'chamomiletea', 'banana', 'apple', 'orange', 'papaya', 'guava', 'mango', 'watermelon', 'pomegranate', 'pear', 'grapes', 'almonds', 'peanuts', 'walnuts', 'dates', 'lassi', 'coconutwater', 'nimbupani', 'boiledegg', 'eggwhite', 'whey', ...COOLERS, ...EXTRAS];
+const WITH = ['curd', 'raita', 'salad', 'buttermilk', 'milk', 'soymilk', 'greekcurd', 'sambar', 'coconutchutney', 'chai', 'chainosugar', 'coffee', 'blackcoffee', 'greentea', 'chamomiletea', 'banana', 'apple', 'orange', 'papaya', 'guava', 'mango', 'watermelon', 'pomegranate', 'pear', 'grapes', 'almonds', 'peanuts', 'walnuts', 'dates', 'lassi', 'coconutwater', 'nimbupani', 'boiledegg', 'eggwhite', 'whey', ...COOLERS, ...EXTRAS, ...[...MORE_DISHES, ...MORE_SIMPLE].filter((f) => f.side).map((f) => f.id)];
 const NEEDS_BREAD = [...LIGHT.dinner, ...Object.values(MAINS).flat(), ...Object.values(SABZI).flat(), 'dalmakhani', 'butterchicken', 'tandoorichicken'];
-export const isBread = (id) => GRAINS.includes(id) || id === 'bread';
+export const isBread = (id) => GRAINS.includes(id) || id === 'bread' || !!FOOD[id]?.bread;
 export const MOST = 6; // foods in one meal
 
 // What each meal offers. The person can add or take away dishes in every meal.
@@ -298,6 +304,7 @@ function share(slot, plan) {
 
 // Pieces are counted whole. Bowls, plates and glasses go in quarters.
 export function amounts(food) {
+  if (food.portion) return food.portion;
   if (food.id === 'salad') return [1, 1, 1];
   if (DRINKS.includes(food.id)) return [1, 1, 1];
   if (['almonds', 'walnuts'].includes(food.id)) return [0.5, 2, 0.5];
@@ -450,7 +457,30 @@ export function groupsOf(slot, foods) {
   return ORDER.map((title) => [title, foods.filter((f) => kind(f) === title)]).filter(([, list]) => list.length)
     .map(([title, list]) => [title === 'Egg, chicken and fish' && list.every((f) => f.type === 'e') ? 'Egg' : title, list]);
 }
-export const needsBread = (id) => NEEDS_BREAD.includes(id);
+// The menu is the same for every meal, because nobody knows what a person eats in the morning or at night. The app shows everything the person may eat.
+const TABS = ['Roti and rice', 'Dal and curry', 'Sabzi', 'Paneer, soya and tofu', 'Egg, chicken and fish', 'Khichdi, daliya and pulao', 'Breakfast dishes', 'Snacks', 'Fruits', 'Juices', 'Smoothies', 'Laddus', 'Junk food', 'Sweets', 'Drinks', 'Soups', 'Teas', 'Milk and dry fruits', 'Have with it'];
+export const CHEAT_TABS = ['Junk food', 'Sweets', 'Drinks'];
+const tabOf = (f) => (isBread(f.id) ? 'Roti and rice' : f.group || (HERB_TEAS.includes(f.id) ? 'Teas' : LIGHT.dinner.includes(f.id) ? 'Soups' : KINDS.find(([, is]) => is(f))[0]));
+export function fullMenu(profile, all = FOOD) {
+  const no = profile.dislikes || [];
+  const herbal = (f) => MORNING_DRINKS.includes(f.id) && !HERB_TEAS.includes(f.id);
+  return Object.values(all).filter((f) => !herbal(f) && f.id !== 'icecup' && allowed(f, profile) && !no.includes(f.id) && (f.mine || !clash(f.id, profile.conditions || [])));
+}
+// The foods of the menu in their tabs. In Junk food the best loved come first and the homemade ones last.
+const LOVED = ['pizza', 'burgerveg', 'pastared', 'noodles', 'momosveg', 'fries', 'pavbhaji', 'panipuri', 'samosa'];
+const goalNo = (f) => JUICE_GOALS.findIndex(([id]) => id === f.good);
+const loved = (f) => (f.home ? 99 : LOVED.includes(f.id) ? LOVED.indexOf(f.id) : 50);
+// Every meal has the same menu. What people often eat in that meal only comes first.
+const COMES_FIRST = { breakfast: ['Breakfast dishes', 'Juices', 'Fruits'], snack: ['Snacks', 'Laddus', 'Fruits'] };
+export function tabsOf(foods, slot) {
+  const tabs = new Map(TABS.map((name) => [name, []]));
+  for (const f of foods) tabs.get(tabOf(f)).push(f);
+  tabs.get('Junk food').sort((a, b) => loved(a) - loved(b));
+  tabs.get('Juices').sort((a, b) => goalNo(a) - goalNo(b));
+  const first = COMES_FIRST[slot] || [];
+  return [...first.map((name) => [name, tabs.get(name)]), ...[...tabs].filter(([name]) => !first.includes(name))].filter(([, list]) => list.length).map(([name, list]) => [name === 'Egg, chicken and fish' && list.every((f) => f.type === 'e') ? 'Egg' : name, list]);
+}
+export const needsBread = (id) => NEEDS_BREAD.includes(id) || !!FOOD[id]?.curry;
 
 // What to offer for a meal. `main` foods nearly fill the calories, `light` ones leave room.
 // A dal or sabzi is counted with the roti or rice the person picked in `eatWith`.

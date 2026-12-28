@@ -1,58 +1,114 @@
 // The page where the person talks to the helper.
 import * as S from './store.js';
 import * as T from './state.js';
-import { person, ticket } from './cloud.js';
-import { h, icon, button, nice, band, pic, helper, askHelper, chip } from './ui.js';
+import { person, sync, ticket } from './cloud.js';
+import { h, icon, button, band, pic, helper, askHelper, chip, calm } from './ui.js';
 import { NAME } from './helper.js';
-import { answer, facts } from './coach.js';
-import { PARTS } from './mealplan.js';
+import { answer, facts, isUrgent } from './coach.js';
 import { addFoods } from './limit.js';
-import { askDiet } from './food.js';
+import { askDiet, openRecipe } from './food.js';
 import { askWorkout } from './askworkout.js';
-import { ACTS } from './careacts.js';
+import { ACTS, openCaring, openReminders } from './careacts.js';
+import { checked, doAll, isNow, isOpen, lineOf, rings } from './doings.js';
+import { dayNow, moodReply, readMood } from './caring.js';
+import { ringHere } from './bells.js';
+import { openGame } from './play.js';
+import { openCalm, toggleRain } from './calm.js';
+import { endTalk, leaveTalk, openTalk, readTalk, saveTalk } from './talks.js';
+import { recall } from './recall.js';
+
 import { living } from './alive.js';
 
-const KEY = 'inshapedaily-chat';
-const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch { return []; } };
-let chat = load();
+let chat = [];
+let round = 0; // goes up when the talk is closed, so a late answer does not land in the next one
 let waiting = false;
 let typed = '';
-let fresh = false; // the last answer is new, so its words come in one after another
-const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(chat.slice(-40))); } catch { /* private window */ } };
-export const clearChat = () => { chat = []; keep(); };
+let fresh = false; // the last answer is new, so its words come letter by letter
+// Saving draws the page again, and the new answer still has to come letter by letter after that.
+const keep = () => { const was = fresh; saveTalk(chat); fresh = was; };
+const empty = () => { chat = []; round++; waiting = false; };
+export const clearChat = () => { empty(); leaveTalk(); }; // everything was deleted, or another person starts
+const newChat = () => { empty(); endTalk(); };
+// Takes in what is saved: after opening the app, or when another device wrote something.
+function look() {
+  const saved = readTalk();
+  if (!saved) return;
+  if (saved.length) chat = saved; else empty();
+}
 
-const IDEAS = [['🍽️', 'What should I eat now?'], ['😴', 'I am tired today'], ['greentea', 'Which tea helps my goal?'], ['roti', 'Maine 2 roti aur dal khayi']];
+const IDEAS = [['🍽️', 'What should I eat now?'], ['😴', 'I am tired today'], ['🔔', 'Remind me to drink water at 5 pm'], ['roti', 'Maine 2 roti aur dal khayi'], ['🎯', 'What slows me down?']];
 // Bigger jobs the helper can do from here
 const MAKE = { diet: ['Make my diet', () => askDiet()], workout: ['Make my workout', () => askWorkout()] };
 
-function run(action) {
-  if (action.type === 'water') return T.logWater(action.ml);
-  if (action.type === 'weight') return T.saveWeight(action.kg);
-  return null;
+// What only opens something
+const OPEN = { reminders: openReminders, care: openCaring, brush: () => ACTS.brush(), breathe: () => openCalm(['breathe']), yoga: () => openCalm(['yoga']), rain: toggleRain, jump: () => openGame('jump'), feed: () => openGame('feed'), adventure: () => openGame('adventure') };
+const show = (a) => (a.type === 'recipe' ? openRecipe(T.allFoods()[a.food]) : OPEN[a.page] ? OPEN[a.page]() : T.ui.go(a.page));
+
+const backs = new WeakMap(); // how to take back what a message did, as long as the app stays open
+// Does entries at once. What still has to be said comes as the next answer.
+function doNow(message, list) {
+  const { undo, said } = doAll(list);
+  const before = backs.get(message);
+  backs.set(message, () => { undo(); before?.(); });
+  said.forEach((next) => { chat.push({ role: 'assistant', reply: next.text, does: next.does, own: true }); fresh = true; });
+  return said.filter((next) => !next.fine);
 }
 const toFood = (a) => (a.food ? { food: T.allFoods()[a.food], qty: a.qty } : { food: { id: '', name: a.name, icon: '🍽️', type: 'v', unit: 'serving', kcal: a.kcal, protein: a.protein || 0, carbs: 0, fat: 0, fibre: 0 }, qty: 1 });
 // Food goes in one meal at a time, so a full meal only holds back its own food.
 function addAll(message) {
+  const all = message.actions;
+  const foods = all.filter((a) => a.type === 'food');
+  const rest = all.filter((a) => a.type !== 'food');
   const mark = () => { message.saved = true; keep(); T.ui.draw(); };
-  const foods = message.actions.filter((a) => !['water', 'weight'].includes(a.type));
-  message.actions.filter((a) => ['water', 'weight'].includes(a.type)).forEach(run);
-  message.actions = foods.length ? foods : message.actions;
-  if (!foods.length) { mark(); return; }
-  const meals = [...new Set(foods.map((a) => a.meal))];
+  const failed = rest.length ? doNow(message, rest).length : 0;
+  if (!foods.length) { if (failed && failed === rest.length) { message.actions = []; keep(); T.ui.draw(); } else mark(); return; }
+  message.actions = foods;
+  const placeOf = (a) => `${a.day || S.today()} ${a.meal}`;
+  const places = [...new Set(foods.map(placeOf))];
   const next = () => {
-    const meal = meals.shift();
-    if (!meal) { mark(); return; }
-    addFoods(foods.filter((a) => a.meal === meal).map(toFood), meal, S.today(), { done: () => { message.actions = foods.filter((a) => a.meal === meal || meals.includes(a.meal)); next(); } });
+    const place = places.shift();
+    if (!place) { message.actions = all; mark(); return; }
+    const [day, meal] = place.split(' ');
+    addFoods(foods.filter((a) => placeOf(a) === place).map(toFood), meal, day, { done: () => { message.actions = foods.filter((a) => placeOf(a) === place || places.includes(placeOf(a))); next(); } });
   };
   next();
 }
+function takeBack(message) {
+  backs.get(message)?.();
+  backs.delete(message);
+  Object.assign(message, { actions: [], saved: false, kept: null });
+  chat.push({ role: 'assistant', reply: 'Okay, it is as before.' });
+  fresh = true;
+  keep();
+  T.ui.draw();
+}
 // What the app will write down, as a row with a picture
-const line = (a) => { const [art, name, note] = a.type === 'water' ? ['water', `${a.ml} ml`, 'Water'] : a.type === 'weight' ? ['scale', `${a.kg} kg`, 'Weight today'] : [{ id: a.food, icon: T.allFoods()[a.food]?.icon || '🍽️' }, a.label || a.name, `${nice(a.kcal)} cal, ${PARTS[a.meal].name.toLowerCase()}`]; return h('div', { class: 'line' }, pic(art), h('span', { class: 'grow' }, h('b', {}, name), h('small', {}, note))); };
+const line = (a) => { const [art, name, note] = lineOf(a); return h('div', { class: 'line' }, pic(art), h('span', { class: 'grow' }, h('b', {}, name), note && h('small', {}, note))); };
+// Takes a new answer in: checks what he wants to do, and does at once what needs no yes.
+function take(message) {
+  const make = message.actions?.find((a) => a.type === 'make' && MAKE[a.what]);
+  const { list, bad } = checked((message.actions || []).filter((a) => a.type !== 'make'));
+  if (make) message.make = make.what;
+  const opens = list.filter(isOpen).slice(0, 1);
+  const now = list.filter((a) => isNow(a) && !isOpen(a));
+  const later = list.filter((a) => !isNow(a));
+  message.actions = later.length ? later : now;
+  chat.push(message);
+  // He never says that something is done when it is not.
+  if (bad && !list.length && !make) message.reply = `${message.reply}\n\nHm, this one did not work. Can you say it in other words?`;
+  if (now.length) { doNow(message, now); if (later.length) message.did = now; else message.saved = true; if (now.some(rings)) ringHere(); }
+  if (opens.length) setTimeout(() => { if (T.ui.page === 'chat' && !document.querySelector('dialog[open]')) show(opens[0]); }, 900);
+}
 
 // Who answers: the laptop's own service, or the website for people who are logged in.
 const canAsk = () => !!S.link.ai || !!person();
+const knowsAll = () => S.link.ai === 'ollama' || T.shares();
 async function askFar(question, history) {
-  const about = facts(S.link.ai === 'ollama' || !!T.profile().shareWithAi);
+  // What another device wrote just now belongs to it too, but he does not wait long for it.
+  if (person()) await Promise.race([sync(), wait(1500)]);
+  const share = knowsAll();
+  const before = chat.slice(0, -1).findLast((m) => m.role === 'user' && !m.own)?.text;
+  const about = `${facts(share).slice(0, 4500)}\n${recall(question, { share, before, fresh: chat.length < 4, open: openTalk() })}`;
   if (S.link.ai) return { ai: S.link.ai, ...(await S.post('/api/ask', { question, facts: about, history })) };
   const quiet = (words) => { throw new Error(words); };
   let reply;
@@ -63,54 +119,136 @@ async function askFar(question, history) {
   const { by, ...out } = await reply.json();
   return { ai: by, ...out };
 }
+// What was said before, so he can go on from there. Of an answer with numbers of the body only `told` goes out, a line without them.
+const talkSoFar = () => chat.slice(0, -1).filter((m) => !m.own || m.told || (m.body && knowsAll())).map((m) => ({ role: m.role, text: m.text || (m.told && !knowsAll() ? m.told : m.reply) })).slice(-12);
+// He thinks for a moment before he answers, never the same time. Somebody in danger does not wait.
+const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+const pause = () => 1000 + Math.random() * 3000;
 export async function send(text) {
   text = text.trim();
   if (!text || waiting) return;
+  look();
   typed = '';
   chat.push({ role: 'user', text });
-  const own = answer(text, canAsk());
-  // Feelings and the period stay on this device, also when a language model answers a later question.
-  if (own?.own) chat.at(-1).own = true;
-  if (own) chat.push({ role: 'assistant', ...own });
-  else if (canAsk()) {
+  const mine = round;
+  const left = () => mine !== round; // the talk was closed in the meantime
+  const urgent = isUrgent(text);
+  const full = urgent ? 0 : pause();
+  if (!urgent) {
     waiting = true;
+    keep();
     T.ui.draw();
+    await wait(1000);
+    if (left()) return;
+  }
+  const last = chat.at(-2)?.role === 'assistant' ? chat.at(-2) : null;
+  waiting = false;
+  if (last && reacted(last, text)) return;
+  waiting = !urgent;
+  // The time that was missing for a reminder
+  const about = last?.about && (last.asks === 'what' ? text.split(/\s+/).length < 16 && !/\?$/.test(text) : /\d|morning|subah|noon|evening|shaam|night|raat/i.test(text) && text.split(/\s+/).length < 10) ? `${last.about} ${/^\d{1,2}([:.]\d\d)?$/.test(text) ? `at ${text}` : text}` : text;
+  const own = answer(about, canAsk());
+  // Words about danger are not sent to a language model, also when it answers a later question. The period (`body`) only when he may know it.
+  if (own?.own && !own.told) Object.assign(chat.at(-1), { own: true, ...(own.body && { body: true }) });
+  let next = own && { role: 'assistant', ...own };
+  if (!own && canAsk()) {
     try {
-      const history = chat.slice(0, -1).filter((m) => !m.own).map(({ role, text: t, reply }) => ({ role, text: t || reply }));
-      chat.push({ role: 'assistant', ...(await askFar(text, history)) });
-    } catch (error) { chat.push({ role: 'assistant', reply: error.message, own: true, again: text }); }
-    waiting = false;
-  } else chat.push({ role: 'assistant', reply: 'I do not know that yet. I can make your diet and workout, write down food, water and weight, and answer questions about your plan.' });
+      const history = talkSoFar();
+      const mood = readMood(text);
+      const comfort = mood && mood !== 'good' && moodReply(mood, dayNow()).do.filter(([, what]) => what !== 'bye');
+      const [got] = await Promise.all([askFar(text, history), wait(full - 1000)]);
+      next = { role: 'assistant', ...(comfort?.length && !got.actions?.length && { does: comfort }), ...got };
+    } catch (error) { next = { role: 'assistant', reply: error.message, own: true, again: text }; }
+  } else if (!urgent) await wait(full - 1000);
+  if (left()) return;
+  waiting = false;
+  take(next || { role: 'assistant', reply: person() || !S.link.server ? 'I am still learning this one. But tell me more, I listen. I can also write down your food, water and sleep, set reminders, and open anything for you.' : 'I am still learning this one. I can write down your food, water and sleep, set reminders, and open anything for you.' });
+  fresh = !urgent;
   keep();
-  fresh = true;
   T.ui.draw();
+}
+// "Yes" and "no" typed instead of pressed. Also the words of a button.
+function reacted(last, text) {
+  const t = text.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
+  const open = last.actions?.length && !last.saved;
+  const done = () => { keep(); fresh = true; T.ui.draw(); return true; };
+  const yes = /^(yes|yeah|yep|yup|haan|han|ha|ji|ok|okay|sure|do it|kar do|please do|add it|theek hai|done)( please| ji| do it| add it| kar do)?$/.test(t);
+  const no = /^(no|nope|nahi|nahin|na|cancel|leave it|rehne do|mat karo|dont)( thanks| please)?$/.test(t);
+  if (open && yes) { addAll(last); return done(); }
+  if (open && no) { last.actions = []; chat.push({ role: 'assistant', reply: 'Okay, I leave it as it is.' }); return done(); }
+  if (/^(undo|take (it|that) back|wapas( karo)?)$/.test(t)) { const m = [...chat].reverse().find((x) => backs.has(x)); if (m) { takeBack(m); return true; } }
+  const press = last.does?.find(([label]) => label.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '') === t) || (yes && last.does?.length === 1 && last.does[0]) || (last.does?.[0][1] === 'remind' && last.does[/every|daily|roz/.test(t) ? 1 : /once|ek baar/.test(t) ? 0 : 9]);
+  if (press) { act(last, press); return done(); }
+  return false;
 }
 // The buttons under an answer. What the helper says then comes as the next answer.
 function act(message, [, name, ...rest]) {
+  if (name === 'joke') { send('One more joke'); return; }
   const next = ACTS[name](...rest);
-  if (name === 'remind') { message.does = null; message.kept = message.keeps; }
-  if (next) { chat.push({ role: 'assistant', reply: next.text, does: next.do, own: true }); fresh = true; }
+  if (name === 'remind') { message.reply = message.reply.replace(/ Only once, or every day\?$/, ''); if (!rest[0].day) message.reply = message.reply.replace(/ (today|tomorrow) at /, ', every day at '); message.does = null; message.kept = message.keeps; }
+  const say = () => { if (next) { chat.push({ role: 'assistant', reply: next.text, does: next.do, own: true }); fresh = true; } keep(); if (T.ui.page === 'chat') T.ui.draw(); };
+  if (!next || waiting) { say(); return; }
+  waiting = true;
   keep();
   if (T.ui.page === 'chat') T.ui.draw();
+  const mine = round;
+  wait(pause() / 2).then(() => { if (mine === round) { waiting = false; say(); } });
 }
-const words = (text, on) => (on ? text.split(/(?<=\s)/).map((w, i) => h('span', { style: `--i:${Math.min(i, 60)}` }, w)) : text);
+const doneLine = (m) => h('div', { class: 'done-line' }, h('p', { class: 'ok' }, h('span', { class: 'okmark' }, icon('check')), 'Done'), backs.has(m) && !m.actions.some((a) => a.type === 'food') && button('Undo', () => takeBack(m), { kind: 'small', icon: 'restart' }));
+
+// ---------- his words come letter by letter ----------
+let writing = null; // { message, all, at, ms }: goes on at the right place when the page is drawn again
+const letters = (text) => ('Segmenter' in Intl ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((x) => x.segment) : [...text]);
+function startWriting(message) {
+  if (message?.role !== 'assistant' || !message.reply || calm()) return;
+  const all = letters(message.reply);
+  writing = { message, all, at: performance.now(), ms: Math.min(28, 7000 / all.length) }; // a long answer comes faster
+}
+// The buttons under the words come when he is done. A tap shows everything at once.
+function written(bubble) {
+  const now = writing;
+  const place = bubble.querySelector('.letters');
+  let shown = -1;
+  let height = 0;
+  let follow = true;
+  const stay = () => { follow = false; };
+  const done = () => { if (writing === now) writing = null; bubble.classList.remove('writing'); place.textContent = now.message.reply; ['wheel', 'touchmove'].forEach((name) => removeEventListener(name, stay)); if (follow) bubble.scrollIntoView({ block: 'nearest' }); };
+  const step = () => {
+    if (!bubble.isConnected || writing !== now) { ['wheel', 'touchmove'].forEach((name) => removeEventListener(name, stay)); return; }
+    const count = Math.floor((performance.now() - now.at) / now.ms);
+    if (count >= now.all.length) { done(); return; }
+    if (count !== shown) { shown = count; place.textContent = now.all.slice(0, count).join(''); }
+    if (follow && bubble.offsetHeight !== height) { height = bubble.offsetHeight; bubble.scrollIntoView({ block: 'nearest' }); }
+    requestAnimationFrame(step);
+  };
+  bubble.classList.add('writing');
+  bubble.addEventListener('click', () => { if (writing === now) done(); });
+  ['wheel', 'touchmove'].forEach((name) => addEventListener(name, stay, { passive: true }));
+  requestAnimationFrame(step);
+  return bubble;
+}
+const words = (m) => (writing?.message === m ? h('p', {}, h('span', { class: 'heard' }, m.reply), h('span', { class: 'letters', 'aria-hidden': 'true' })) : h('p', {}, m.reply || ''));
+const thinking = () => h('div', { class: 'bubble assistant new thinks', role: 'status' }, living('think'), h('div', { class: 'thinking' }, h('b', {}, `${NAME} is thinking`), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}))));
 
 export function chatPage(go) {
+  look();
   const input = h('input', { type: 'text', placeholder: 'Write to me', 'aria-label': 'Your message', value: typed, maxlength: '1500', oninput: (e) => { typed = e.target.value; } });
   const last = fresh ? chat.length - 1 : -1;
+  if (fresh) startWriting(chat.at(-1));
   fresh = false;
   const place = { food: 'Food', move: 'Exercise', progress: 'Progress', health: 'Health', cycle: 'Period', settings: 'More' };
   const said = (m, i) => (m.role === 'user' ? h('p', { class: `bubble user ${i === last - 1 ? 'new' : ''}` }, m.text)
-    : h('div', { class: `bubble assistant ${i === last ? 'new' : ''}` }, helper(), h('div', {}, h('p', {}, words(m.reply || '', i === last)),
-      m.actions?.length > 0 && [h('div', { class: 'lines' }, m.actions.map(line)), m.saved ? h('p', { class: 'ok' }, h('span', { class: 'okmark' }, icon('check')), 'Added') : button('Yes, add it', () => addAll(m), { kind: 'primary wide', icon: 'check' })],
+    : h('div', { class: `bubble assistant ${i === last ? 'new' : ''}` }, helper(), h('div', {}, words(m),
+      m.did && h('div', { class: 'lines' }, m.did.map(line)),
+      m.actions?.length > 0 && [h('div', { class: 'lines' }, m.actions.map(line)), m.saved ? doneLine(m) : button(m.actions.every((a) => a.type === 'food' || a.type === 'weight' || a.type === 'plan') ? 'Yes, add it' : 'Yes, do it', () => addAll(m), { kind: 'primary wide', icon: 'check' })],
       m.does && h('div', { class: 'do' }, m.does.map((d, n) => button(d[0], () => act(m, d), { kind: n ? 'small' : 'small primary' }))), m.kept && h('p', { class: 'ok' }, h('span', { class: 'okmark' }, icon('check')), m.kept),
       MAKE[m.make] && askHelper(MAKE[m.make][1], '', MAKE[m.make][0]),
       m.open && button(`Open ${place[m.open] || 'it'}`, () => go(m.open), { kind: 'small', after: 'right' }), m.again && i === chat.length - 1 && button('Ask again', () => { chat.splice(-2); send(m.again); }, { kind: 'small', icon: 'restart' }))));
   const started = chat.length > 0;
   const hello = h('div', { class: 'hello' }, living('hi'), h('p', { class: 'title' }, `Hi${T.profile().name ? ` ${T.profile().name}` : ''}, I am `, h('b', {}, NAME)));
-  const main = h('main', { class: 'page chat' }, band(`Ask ${NAME}`, null, { phoneBack: () => go(T.ui.before || 'today'), right: started && button('New chat', () => { clearChat(); T.ui.enter(); T.ui.draw(); }, { kind: 'small', icon: 'plus' }) }),
+  const main = h('main', { class: 'page chat' }, band(`Ask ${NAME}`, null, { phoneBack: () => go(T.ui.before || 'today'), right: started && button('New chat', () => { newChat(); T.ui.enter(); T.ui.draw(); }, { kind: 'small', icon: 'plus' }) }),
     h('div', { class: 'body' }, !started && [hello, h('div', { class: 'ideas' }, IDEAS.map(([art, t]) => h('button', { type: 'button', class: 'idea', onclick: () => send(t) }, pic(art), h('span', {}, t))))],
-      h('div', { class: 'talk', 'aria-live': 'polite' }, chat.map(said), waiting && h('div', { class: 'bubble assistant new' }, helper(), h('div', { class: 'thinking', role: 'status', 'aria-label': 'Thinking' }, h('i', {}), h('i', {}), h('i', {}))))),
+      h('div', { class: 'talk', 'aria-live': 'polite' }, chat.map((m, i) => (writing?.message === m ? written(said(m, i)) : said(m, i))), waiting && thinking())),
     h('div', { class: 'ask-bar' }, started && !waiting && h('div', { class: 'strip' }, IDEAS.map(([art, t]) => chip(t, false, () => send(t), pic(art)))),
       h('form', { onsubmit: (e) => { e.preventDefault(); send(input.value); } }, input, h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send', disabled: waiting }, icon('send', 'fill')))));
   queueMicrotask(() => { if (started) main.querySelector('.talk').lastChild?.scrollIntoView({ block: 'center' }); if (matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true }); });

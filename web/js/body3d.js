@@ -204,6 +204,9 @@ function gearOf(p) {
     case 'kb': bell(mid); break;
     case 'kbB': bell(palms[1]); break;
     case 'bottle': solid.push({ mesh: 'bottle', at: mid, axis: UP, size: 1, shade: 2.4 }); break;
+    case 'bottles': palms.forEach((h) => solid.push({ mesh: 'bottle', at: h, axis: UP, size: 0.9, shade: 2 })); break;
+    case 'bottleA': solid.push({ mesh: 'bottle', at: palms[0], axis: UP, size: 1, shade: 2.4 }); break;
+    case 'bagB': solid.push({ mesh: 'bag', at: add(palms[1], UP, -9), axis: UP, size: 1, shade: 5.4 }); break;
     case 'bag': solid.push({ mesh: 'bag', at: add(mid, UP, -9), axis: UP, size: 1, shade: 5.4 }); break;
     case 'bandfoot': palms.forEach((h, i) => { const end = add(feet[i], UP, -2); const m = aside(p, h, end, sides[i].g); if (m) bands.push([h, m], [m, end]); else bands.push([h, end]); }); break;
     case 'bandahead': palms.forEach((h) => bands.push([h, point(98, 40, h[1] * 0.3)])); break;

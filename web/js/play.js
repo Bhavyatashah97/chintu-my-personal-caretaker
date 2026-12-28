@@ -1,5 +1,6 @@
-// The two games of the Period page: Chintu Jump and Feed Chintu. Nobody can lose, the level reached stays in this browser.
-import { calm, h, helper, pic } from './ui.js';
+// Play with Chintu: the page with his games. Nobody can lose, the level reached stays in this browser.
+// Chintu Jump and Feed Chintu run in here, Chintu's Adventure has its own files (adventure.js) and loads when it is opened.
+import { band, calm, h, helper, page, pic } from './ui.js';
 import { ready } from './alive.js';
 import { NAME } from './helper.js';
 import { cloud, goldStar, hero, isQuiet, pinkHeart, setQuiet, sin, stage, tune, wakeSound } from './gamestage.js';
@@ -16,9 +17,14 @@ const drawing = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 const round = (name, label, onclick) => h('button', { type: 'button', 'aria-label': label, title: label, onclick, html: drawing(name) });
 const small = (sprite, on = true) => { sprite.c.className = `game-small ${on ? '' : 'off'}`; return sprite.c; };
 
-// A game fills the whole screen. The phone's back button closes it.
+// A game fills the whole screen. The phone's back button closes it. The sound must be asked for in the tap itself.
+let opening = false; // one tap opens one game
+export async function openGame(id) {
+  if (opening || document.querySelector('dialog.game')) return;
+  opening = true;
+  try { wakeSound(); await (id === 'adventure' ? (await import('./adventure.js')).openAdventure() : open(id)); } finally { opening = false; }
+}
 async function open(id) {
-  wakeSound(); // must be asked for in the tap itself
   await ready();
   let live = null;
   const box = h('dialog', { class: 'game', 'aria-label': GAMES[id][0] });
@@ -83,6 +89,22 @@ function feedPicture() {
     pink.put(ctx, -100, -6 + sin(t * 2) * 4, 0.9); pink.put(ctx, 104, 10 + sin(t * 2 + 1) * 4, 0.8);
   };
 }
+// He runs over the hills, with stars on the way and a naughty burger behind him.
+const picture = (name) => { const i = new Image(); i.src = `img/e/${name}.webp`; return (ctx, x, y, w, turn = 0) => { if (!i.naturalWidth) return; ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.drawImage(i, -w / 2, -w / 2, w, w); ctx.restore(); }; };
+function adventurePicture() {
+  const [him, gold, burger, mango, palm] = [hero(112), goldStar(), picture('1f354'), picture('1f96d'), picture('1f334')];
+  const hill = (ctx, colour, y, high, wide, move) => { ctx.fillStyle = colour; ctx.beginPath(); ctx.moveTo(-600, 400); for (let x = -600; x <= 600; x += 12) ctx.lineTo(x, y + sin((x + move) / wide) * high); ctx.lineTo(600, 400); ctx.fill(); };
+  return (ctx, dt, t) => {
+    hill(ctx, '#3fb79f', 26, 16, 90, t * 14);
+    for (let i = 0; i < 4; i += 1) palm(ctx, ((((i * 260 - t * 30) % 1040) + 1040) % 1040) - 520, -4, 96);
+    hill(ctx, '#7ed063', 72, 0, 1, 0);
+    ctx.fillStyle = '#5cb14a'; ctx.fillRect(-600, 82, 1200, 400);
+    him.do('walk', 1, 1.5); him.draw(ctx, -6, 78 - Math.abs(sin(t * 7)) * 5, dt);
+    burger(ctx, -112, 54 - Math.abs(sin(t * 6)) * 12, 52, sin(t * 6) * 0.14);
+    mango(ctx, 104, -4 + sin(t * 2) * 5, 42);
+    gold.put(ctx, 66, -44 + sin(t * 2.4) * 4, 0.9); gold.put(ctx, 112, -66 + sin(t * 2.4 + 1) * 4, 0.9);
+  };
+}
 // Draws only while the button is in sight and somebody uses the app
 async function bringAlive(canvas, make) {
   await ready();
@@ -109,14 +131,16 @@ async function bringAlive(canvas, make) {
 }
 
 const GAMES = {
+  adventure: [`${NAME}'s Adventure`, adventurePicture, () => pic('🍔')],
   jump: [`${NAME} Jump`, jumpPicture, () => helper('cheer')],
   feed: [`Feed ${NAME}`, feedPicture, () => pic('🍫')],
 };
-export const gameTiles = () => h('div', { class: 'games' }, Object.entries(GAMES).map(([id, [name, picture]]) => {
+const gameTiles = () => h('div', { class: 'games' }, Object.entries(GAMES).map(([id, [name, picture]]) => {
   const canvas = h('canvas', { 'aria-hidden': 'true' });
   bringAlive(canvas, picture);
   const at = levelOf(id);
-  return h('button', { type: 'button', class: `game-pick ${id}`, 'data-id': id, onclick: () => { wakeSound(); tune([5, 7, 9]); open(id); } }, canvas, h('span', {}, h('b', {}, name), h('small', {}, at > 1 ? `Level ${at}` : ''), h('i', { html: drawing('play') })));
+  return h('button', { type: 'button', class: `game-pick ${id}`, 'data-id': id, onclick: () => { wakeSound(); tune([5, 7, 9]); openGame(id); } }, canvas, h('span', {}, h('b', {}, name), h('small', {}, at > 1 ? `Level ${at}` : ''), h('i', { html: drawing('play') })));
 }));
 // The same games as small buttons, for a feeling (cyclecare.js)
-export const gameButton = (id) => GAMES[id] && h('button', { type: 'button', class: `ease to-${id}`, onclick: () => open(id) }, GAMES[id][2](), h('b', {}, GAMES[id][0]));
+export const gameButton = (id) => GAMES[id] && h('button', { type: 'button', class: `ease to-${id}`, onclick: () => openGame(id) }, GAMES[id][2](), h('b', {}, GAMES[id][0]));
+export const playPage = (go) => page(band(`Play with ${NAME}`, null, { phoneBack: () => go('settings') }), gameTiles());

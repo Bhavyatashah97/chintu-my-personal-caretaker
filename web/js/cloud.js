@@ -78,6 +78,13 @@ export async function dropBell(id) {
   await k.D.updateDoc(bellOf(k), new k.D.FieldPath('devices', id), k.D.deleteField());
 }
 
+// Nothing old may ring any more, on no device. The addresses of the devices stay, for a new start.
+export async function emptyBell() {
+  const k = await prepare();
+  if (!(await k.D.getDoc(bellOf(k))).exists()) return;
+  await k.D.updateDoc(bellOf(k), { name: '', goal: '', own: [], plan: {}, meals: {}, mins: {}, today: {}, answers: {}, next: null, spot: null, again: [] });
+}
+
 export async function readAnswers() {
   const k = await prepare();
   return (await k.D.getDoc(bellOf(k))).data()?.answers || {};
@@ -119,7 +126,7 @@ export function start(redraw) {
   setInterval(() => document.visibilityState === 'visible' && sync(), 60000);
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
   addEventListener('online', () => sync());
-  sync();
+  setTimeout(sync, 1200); // the page and its pictures come first, the login code is big
 }
 
 // ---------- the account ----------
@@ -162,6 +169,17 @@ export async function logout(sure = false) {
   await k.L.signOut(k.auth);
   await leave();
   return true;
+}
+// Deletes all entries of this person, and only of this person. Every device with the same login empties itself when it is open.
+export async function removeEverything() {
+  if (!person()) { S.together(S.removeAll); return; }
+  while (state.busy) await new Promise((done) => setTimeout(done, 100));
+  await sync(); // what another device saved comes first, so it goes too
+  if (!state.ok) throw stop('No internet. Please check it and try again.');
+  await emptyBell();
+  S.together(S.removeAll);
+  while (state.busy) await new Promise((done) => setTimeout(done, 100));
+  await sync(); // when this one does not arrive, the entries wait here and go with the next one
 }
 // Deletes everything that is saved online, and the login itself. Google asks once more who it is.
 export async function removeAccount() {

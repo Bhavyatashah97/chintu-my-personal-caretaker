@@ -1,13 +1,15 @@
 // The first screen: today's calories, a card for food and one for exercise, water and weight.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, icon, button, iconButton, stepper, sheet, numberInput, field, nice, dateText, pic, band, bar, ring, count, glide, linkRow, party, pop, showBad, lastSheet } from './ui.js';
+import { h, helper, icon, button, iconButton, stepper, sheet, numberInput, field, nice, dateText, pic, band, bar, ring, count, glide, linkRow, party, pop, showBad, lastSheet } from './ui.js';
 import { kcalAll, minutesOf, picture } from './swap.js';
 import { scene, activeLook, LOOKS, lookFor, wishFor } from './theme.js';
 import { foodCard, inviting } from './food.js';
 import { dayDone } from './move.js';
 import { titleOf } from './build.js';
 import { mainOf } from './exercises.js';
+
+import { afterWeight, oddWeight } from './insight.js';
 
 // A ring that fills with the calories eaten
 function calories(total, plan) {
@@ -20,16 +22,24 @@ function calories(total, plan) {
 }
 
 export function openWeight() {
-  let kg = T.weightNow();
-  sheet('Weight today', ({ close }) => [
+  let kg = T.hasWeight() ? T.weightNow() : null;
+  let sure = false; // the number was far from the last one, and the person is asked once more
+  let said = '';
+  sheet('Weight today', ({ close, redraw }) => (said ? [h('div', { class: 'center' }, helper('cheer')), h('p', { class: 'center title', role: 'status' }, said), button('Okay', close, { kind: 'primary wide tall', icon: 'check' })] : [
     h('div', { class: 'center' }, pic('scale', 'xxl')),
     h('label', { class: 'big-input' }, numberInput(kg, (v) => { kg = v; }, { 'aria-label': 'Weight in kg', autofocus: true, limits: [30, 250, 1, 'kg'] }), h('span', {}, 'kg')),
-    button('Save', () => {
+    sure && h('p', { class: 'note warn', role: 'alert' }, `Last time it was ${T.weights().at(-1).kg} kg. Is ${kg} kg right?`),
+    button(sure ? 'Yes, save it' : 'Save', () => {
       if (!(kg >= 30 && kg <= 250)) return showBad(lastSheet());
-      T.saveWeight(Math.round(kg * 10) / 10);
-      return close();
+      kg = Math.round(kg * 10) / 10;
+      const last = !sure && oddWeight(kg);
+      if (last) { sure = true; return redraw(); }
+      const before = T.weights().at(-1)?.kg;
+      T.saveWeight(kg);
+      said = afterWeight(kg, before);
+      return redraw();
     }, { kind: 'primary wide tall', icon: 'check' }),
-  ]);
+  ]));
 }
 
 export function addWater(ml, from) {
@@ -51,17 +61,6 @@ function openWater() {
   });
 }
 
-// One number a day, like sleep or steps
-export function daily(kind, title, art, unit, limits, hint) {
-  const id = `${kind}:${S.today()}`;
-  const saved = S.get(id)?.n;
-  return h('button', { type: 'button', class: 'card mini', onclick: () => {
-    let n = saved ?? null;
-    sheet(title, ({ close }) => [h('div', { class: 'center' }, pic(art, 'xl')), h('label', { class: 'big-input' }, numberInput(n, (v) => { n = v; }, { 'aria-label': title, autofocus: true, limits: [...limits, kind === 'sleep' ? 1 : 0, unit] }), h('span', {}, unit)), h('p', { class: 'muted center' }, hint),
-      button('Save', () => { if (!(n >= limits[0] && n <= limits[1])) { showBad(lastSheet()); return; } S.put(kind, { n }, { id }); close(); }, { kind: 'primary wide tall', icon: 'check' })]);
-  } }, h('span', { class: `go ${saved === undefined ? 'plus' : ''}` }, icon(saved === undefined ? 'plus' : 'right')), pic(art), h('small', {}, title), saved === undefined ? h('b', { class: 'title' }, 'Add') : h('strong', {}, saved.toLocaleString('en-IN'), h('small', {}, ` ${unit}`)));
-}
-
 // The water goes up like a small sea
 function waterCard(day) {
   const ml = T.water(day);
@@ -81,8 +80,8 @@ function weightCard(go) {
   const goal = p.goalWeight;
   const from = p.startWeight ?? now;
   const way = goal && from !== goal ? Math.min(1, Math.max(0.03, (from - now) / (from - goal))) : 0;
-  return h('section', { class: 'card weight-card' }, h('button', { type: 'button', class: 'whole', 'aria-label': 'My progress', onclick: () => go('progress') }), h('div', {}, h('small', {}, 'Weight'), h('div', { class: 'weight-now' }, count('home-kg', now, (v) => v.toFixed(1)), h('span', {}, ' kg'))),
-    goal && h('div', { class: 'way-to' }, bar('home-goal', way), h('small', {}, `Goal ${goal} kg`)),
+  return h('section', { class: 'card weight-card' }, h('button', { type: 'button', class: 'whole', 'aria-label': 'My progress', onclick: () => go('progress') }), h('div', {}, h('small', {}, 'Weight'), h('div', { class: 'weight-now' }, T.hasWeight() ? [count('home-kg', now, (v) => v.toFixed(1)), h('span', {}, ' kg')] : h('b', { class: 'title' }, 'Add'))),
+    goal && T.hasWeight() && h('div', { class: 'way-to' }, bar('home-goal', way), h('small', {}, `Goal ${goal} kg`)),
     h('button', { type: 'button', class: 'add-one', 'aria-label': 'Add my weight', title: 'Add my weight', onclick: openWeight }, icon('plus')));
 }
 
@@ -92,7 +91,7 @@ function nextMeal(day) {
   const waits = (slot) => T.mealOn(slot, day).left.length > 0;
   if (now === 'breakfast' && waits('morning')) return 'morning';
   const order = ['breakfast', 'lunch', 'snack', 'dinner'];
-  const eaten = (slot) => { const meal = T.mealOn(slot, day); return meal.rows.length > 0 && !meal.left.length; };
+  const eaten = (slot) => { const meal = T.mealOn(slot, day); return meal.skipped || meal.rows.length > 0 && !meal.left.length; };
   return order.slice(order.indexOf(now)).find((slot) => !eaten(slot)) || (waits('bed') ? 'bed' : 'dinner');
 }
 
@@ -100,7 +99,7 @@ function nextMeal(day) {
 function moveCard(day, act) {
   const { list } = T.planOn(day);
   const some = list?.length > 0;
-  const [title, small] = !some ? ['Let us get moving', 'Yoga, dance, weights'] : dayDone(day) ? ['You did it today', titleOf(list)] : [titleOf(list), `${minutesOf(list)} min, ${nice(kcalAll(list))} cal`];
+  const [title, small] = !some ? ['Let us get moving', 'Yoga, dance, weights'] : dayDone(day) ? ['You did it today', titleOf(list)] : T.isSkipped('workout', day) ? ['Skipped today', titleOf(list)] : [titleOf(list), `${minutesOf(list)} min, ${nice(kcalAll(list))} cal`];
   return h('button', { type: 'button', class: 'card explore move-card', onclick: act }, picture(some ? mainOf(list)[0] || list[0] : { id: 'jacks' }, false), ...inviting('move', 'Exercise', title, small));
 }
 

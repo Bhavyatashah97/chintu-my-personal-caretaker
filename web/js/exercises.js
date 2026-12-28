@@ -52,9 +52,9 @@ export const PARTS = {
 
 export const EXERCISES = [
   // No equipment
-  E('squat', 'Squat', 'none', 'squat', 'squat', 1, 5, 'reps', 12, ['Feet as wide as your shoulders.', 'Sit back like on a chair.', 'Push the floor to stand up.']),
+  E('squat', 'Squat', 'none', 'squat', 'squat', 1, 3.8, 'reps', 12, ['Feet as wide as your shoulders.', 'Sit back like on a chair.', 'Push the floor to stand up.']),
   E('chairsquat', 'Chair squat', 'none', 'squat', 'squat', 1, 3.8, 'reps', 10, ['Stand in front of a chair.', 'Sit down slowly.', 'Stand up without using your hands.']),
-  E('splitsquat', 'Split squat', 'none', 'squat', 'lunge', 2, 5, 'reps', 10, ['One foot in front, one behind.', 'Drop the back knee towards the floor.', 'Push up. Do both sides.'], ['joints']),
+  E('splitsquat', 'Split squat', 'none', 'squat', 'lunge', 2, 3.8, 'reps', 10, ['One foot in front, one behind.', 'Drop the back knee towards the floor.', 'Push up. Do both sides.'], ['joints']),
   E('jumpsquat', 'Jump squat', 'none', 'squat', 'jumpsquat', 3, 7.5, 'reps', 10, ['Squat down.', 'Jump up tall.', 'Land softly with bent knees.'], ['joints', 'pregnant', 'heart']),
   E('calfraise', 'Calf raise', 'none', 'squat', 'calf', 1, 3, 'reps', 15, ['Stand tall near a wall.', 'Rise up on your toes.', 'Come down slowly.']),
   E('bridge', 'Glute bridge', 'none', 'hinge', 'bridge', 1, 3, 'reps', 12, ['Lie on your back, knees bent.', 'Lift your hips and squeeze.', 'Lower slowly.'], ['pregnant']),
@@ -215,6 +215,9 @@ export function choicesFor(part, gear, conditions = []) {
   const main = isMain(part);
   return EXERCISES.filter((e) => fits(e) && gear.includes(e.equip) && canDo(e, conditions)).sort((a, b) => main(b) - main(a) || a.level - b.level);
 }
+
+// The same, and after them the ones without equipment, because everyone can do those. So there are always enough to pick from.
+export const allFor = (part, gear, conditions = []) => [...choicesFor(part, gear, conditions), ...(gear.includes('none') ? [] : choicesFor(part, ['none'], conditions))];
 
 // Picks exercises for a part: main ones first, every picked equipment gets a turn, none twice.
 export function suggestFor(part, gear, minutes, prefs, conditions = [], used = [], random = Math.random) {

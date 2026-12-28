@@ -1,7 +1,7 @@
 // The food a person does not want in their diet. The app never picks or shows it again.
 import * as T from './state.js';
 import { h, button, sheet, toast, vegMark, icon, pic } from './ui.js';
-import { SLOTS, menuFor, groupsOf, optionsFor, mealCalories } from './mealplan.js';
+import { SLOTS, fullMenu, tabsOf, optionsFor, mealCalories } from './mealplan.js';
 
 // `text` is on the button. `after` runs when it is saved.
 export function openAvoid({ text = 'Save', after } = {}) {
@@ -11,8 +11,7 @@ export function openAvoid({ text = 'Save', after } = {}) {
   const everything = { ...p, dislikes: [] };
   const seen = new Set();
   const fresh = (list) => list.filter((f) => !seen.has(f.id) && seen.add(f.id));
-  const of = (...slots) => fresh(slots.flatMap((slot) => menuFor(slot, everything, foods)));
-  const groups = [['You do not want these', fresh([...no].map((id) => foods[id]))], ...groupsOf('dinner', of('lunch', 'dinner')), ['Breakfast', of('breakfast')], ['Snacks and fruits', of('snack')]].filter(([, list]) => list.length);
+  const groups = [['You do not want these', fresh([...no].map((id) => foods[id]))], ...tabsOf(fresh(fullMenu(everything, foods)))].filter(([, list]) => list.length);
   let query = '';
   sheet('Food I do not want', ({ close }) => {
     const list = h('div', { class: 'stack' });

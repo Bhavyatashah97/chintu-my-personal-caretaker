@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-MAX_RECORD = 20_000
+MAX_RECORD = 200_000
 FILE = "inshapedaily.db"
 OLD_FILE = "sehatstack.db"  # the app's first name
 

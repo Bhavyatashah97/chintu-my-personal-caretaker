@@ -153,6 +153,25 @@ export const waterGoal = (profile) => profile.waterGoal || (profile.sex === 'm' 
 // Calories burned on top of what the body would have used at rest.
 export const burned = (met, weight, minutes) => round(((met - 1) * weight * minutes) / 60);
 
+// A walk or run from its distance and time: steps and calories for this height and weight. One of the two is enough, then it is a
+// normal walk of 5 km an hour. MET values for each speed: 2024 Adult Compendium. null when nobody can go that far in that time.
+const SPEEDS = [[2, 2.1], [3.5, 2.8], [5, 3.8], [6, 4.8], [6.8, 5.5], [7.4, 7.5], [8, 8.5], [9.7, 9.3], [11.3, 11], [12.9, 12], [16, 14.8]];
+export const NORMAL_SPEED = 5;
+export const strideKm = (height) => height * 0.00000414;
+export function walkOf({ km, mins }, height, weight) {
+  if (!(km > 0) && !(mins > 0)) return null;
+  const far = km > 0 ? km : (mins / 60) * NORMAL_SPEED;
+  const time = mins > 0 ? mins : (km / NORMAL_SPEED) * 60;
+  const speed = far / (time / 60);
+  if (speed > 16 || speed < 1 || far > 100 || time > 1200) return null;
+  const at = SPEEDS.findIndex(([v]) => v >= speed);
+  const [[v1, m1], [v2, m2]] = at > 0 ? [SPEEDS[at - 1], SPEEDS[at]] : [SPEEDS[0], SPEEDS[1]];
+  const met = at > 0 ? m1 + ((m2 - m1) * (speed - v1)) / (v2 - v1) : m1;
+  // A runner takes longer steps, not more than about 170 in a minute.
+  const steps = Math.min(far / strideKm(height), time * 170);
+  return { km: Math.round(far * 100) / 100, mins: Math.max(1, Math.round(time)), speed, run: speed >= 7, steps: Math.round(steps / 10) * 10, kcal: burned(met, weight, time) };
+}
+
 // The activity level already holds some exercise. Only what goes beyond it is extra, so nothing is counted twice.
 export const countedExercise = (profile, weight) => round((ACTIVITY[profile.activity].factor - ACTIVITY.sitting.factor) * bmr(profile, weight), 5);
 export const extraBurn = (profile, weight, kcal) => Math.max(0, kcal - countedExercise(profile, weight));
@@ -192,22 +211,6 @@ export function weightTrend(points) {
   return xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / bottom;
 }
 
-// Compares what was eaten with what the weight did, and works out the real daily need.
-// Needs two weeks or more of steady logging, and never moves more than 15% from the formula.
-export function learnFromProgress(profile, weight, weights, eatenByDay) {
-  const formula = bmr(profile, weight) * ACTIVITY[profile.activity].factor;
-  if (weights.length < 6) return { ready: false, need: 'weight' };
-  const first = weights[0].day;
-  const last = weights[weights.length - 1].day;
-  const span = dayNumber(last) - dayNumber(first);
-  if (span < 14) return { ready: false, need: 'days' };
-  const days = Object.entries(eatenByDay).filter(([day, kcal]) => day >= first && day <= last && kcal > 600);
-  if (days.length < span * 0.7) return { ready: false, need: 'food' };
-  const eaten = days.reduce((sum, [, kcal]) => sum + kcal, 0) / days.length;
-  const real = clamp(eaten - weightTrend(weights) * KCAL_PER_KG, formula * 0.85, formula * 1.15);
-  return { ready: true, real: round(real, 10), shift: round(real - formula, 10), eaten: round(eaten), perWeek: weightTrend(weights) * 7 };
-}
-
 // What following the plan does to the weight, day by day. Each row is { day, food, ready, exercise }, from today on.
 // - A day without a finished food plan counts as an average planned day. No finished day at all gives null.
 // - After the last planned workout the workouts of the first week come again.
@@ -215,7 +218,8 @@ export function learnFromProgress(profile, weight, weights, eatenByDay) {
 // - A lighter body burns less: about 24 calories a day for each kilo (Hall 2011), so the loss slows down.
 // - `low` and `high`: the formula for what a body burns is right within about 10% for most people (Frankenfield 2005).
 export const LESS_PER_KG = 24;
-export function planOutlook(rows, { tdee, weight, counted = 0 }) {
+// - `extra`: calories more each day, eaten less or walked off on top of the plan.
+export function planOutlook(rows, { tdee, weight, counted = 0, extra = 0 }) {
   const ready = rows.filter((r) => r.ready);
   if (!ready.length) return null;
   const usual = ready.reduce((sum, r) => sum + r.food, 0) / ready.length;
@@ -227,7 +231,7 @@ export function planOutlook(rows, { tdee, weight, counted = 0 }) {
     return rows.map((r, i) => {
       const eat = r.ready ? r.food : usual;
       const body = (tdee - inside) * part - (weight - kg) * LESS_PER_KG;
-      const gap = body + moves[i] - eat;
+      const gap = body + moves[i] + extra - eat;
       kg -= gap / KCAL_PER_KG;
       return { day: r.day, own: r.ready && moves[i] === r.exercise, eat, body, exercise: moves[i], burn: body + moves[i], gap, kg };
     });

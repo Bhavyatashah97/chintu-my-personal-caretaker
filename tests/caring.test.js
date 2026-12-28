@@ -164,7 +164,7 @@ test('reminders are read from English and Hinglish', () => {
   assert.equal(read('remind me to drink water in 30 minutes').time, '14:50');
   assert.equal(read('I ate 2 roti'), null);
   begin();
-  assert.equal(answer('remind me to take my medicine at 9 pm').does[0][1], 'remind');
+  assert.equal(answer('remind me to take my vitamin tablet at 9 pm').does[0][1], 'remind');
 });
 
 test('feelings are heard, questions about food are not feelings, and an emergency always comes first', () => {

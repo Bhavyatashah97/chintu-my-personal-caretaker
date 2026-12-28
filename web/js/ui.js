@@ -1,6 +1,6 @@
 // Small building blocks used by every screen. Text always goes in as text, never as HTML.
 import { BOLD, FILL } from './icons.js';
-import { SPOONS } from './foods.js';
+import { SPOONS, INGREDIENTS, rawOf } from './foods.js';
 import { pictureOf } from './pics.js';
 import { NAME, poseFile } from './helper.js';
 
@@ -316,6 +316,7 @@ export function numberInput(value, change, { limits, ...props } = {}) {
 // Marks every number that is missing or too small, and shows the first one.
 export function showBad(root) {
   root.querySelectorAll('input[type=number]').forEach((i) => i.check?.());
+  root.querySelector('.bad')?.closest('.body-row')?.openRow(); // it can be inside a closed row
   root.querySelector('.bad input')?.focus({ preventScroll: true });
   root.querySelector('.bad')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
@@ -349,5 +350,20 @@ export function portion(food, qty) {
   return same ? qtyText(qty) : `${qtyText(qty)} ${unit}`;
 }
 export const howMuch = (food, qty) => { const text = portion(food, qty); return /^[\d¼½¾]+$/.test(text) ? `${text} ${qty > 1 ? 'pieces' : 'piece'}` : text; };
-export const portionName = (food, qty) => (/^\d/.test(food.unit) ? `${food.name}, ${portion(food, qty)}` : `${portion(food, qty)} ${food.name}`);
+// "Raw 55 g, cooked 150 g" for food from the pot, only the weight for the rest. Nothing when the unit says it already.
+export const weighs = (food, qty) => {
+  if (!food?.grams || / g$/.test(food.unit)) return '';
+  const raw = rawOf(food).reduce((sum, [, g]) => sum + g, 0);
+  const own = `${nice(food.grams * qty)} ${['glass', 'cup'].includes(food.unit) ? 'ml' : 'g'}`;
+  return raw ? `Raw\u00a0${nice(raw * qty)}\u00a0g, cooked\u00a0${own.replace(' ', '\u00a0')}` : own; // breaks only after the comma
+};
+const rawName = (key) => ({ atta: 'atta', gourd: 'vegetables', veg: 'vegetables' })[key] || INGREDIENTS[key][0].replace(/ \(.*|,.*/, '').toLowerCase();
+// Two boxes, raw and cooked, with the name of what goes into the pot
+export const rawCooked = (food, qty) => {
+  const raw = rawOf(food);
+  if (!raw.length) return weighs(food, qty) ? h('p', { class: 'center muted' }, weighs(food, qty)) : null;
+  const box = (name, ...lines) => h('div', {}, h('small', {}, name), lines.map((line) => h('b', {}, line)));
+  return h('div', { class: 'raw-cooked' }, box('Raw', ...(raw.length > 3 ? [`${nice(raw.reduce((sum, [, g]) => sum + g, 0) * qty)} g`] : raw.map(([key, g]) => `${nice(g * qty)} g ${rawName(key)}`))), icon('right'), box('Cooked', `${nice(food.grams * qty)} g`));
+};
+export const portionName = (food, qty) => { const much = portion(food, qty); return food.unit === 'roti' && / roti$/i.test(food.name) && /^\d+ roti$/.test(much) ? `${parseInt(much, 10)} ${food.name}` : /^\d/.test(food.unit) ? `${food.name}, ${much}` : much.toLowerCase().endsWith(` ${food.name.toLowerCase()}`) ? much : `${much} ${food.name}`; };
 export const dateText = (day, options = { day: 'numeric', month: 'short' }) => new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', options);

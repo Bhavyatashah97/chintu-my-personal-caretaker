@@ -141,9 +141,30 @@ def test_a_plain_answer_still_works():
     assert assistant.parse("Drink water.") == {"reply": "Drink water.", "actions": []}
 
 
+def test_a_cut_answer_ends_with_a_full_sentence():
+    assert assistant.parse('{"reply": "Eat dal. Then take a wal')["reply"] == "Eat dal."
+
+
 def test_a_missing_key_is_explained():
     with pytest.raises(assistant.AssistantError, match="key"):
         assistant.ask({"provider": "gemini"}, "hi", "", [])
+
+
+def test_gemini_answers_when_groq_cannot(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("AI_PROVIDER=groq\nAI_KEY=a\nGEMINI_KEY=b\n")
+    config = assistant.chosen({}, env)
+    assert config["provider"] == "groq"
+    asked = []
+
+    def opener(request, timeout):
+        asked.append(request.full_url)
+        if "groq" in request.full_url:
+            raise urllib.error.HTTPError(request.full_url, 429, "", {}, None)
+        return Reply("Drink water.")
+
+    assert assistant.ask(config, "hi", "", [], opener)["reply"] == "Drink water."
+    assert ["groq" in url for url in asked] == [True, False]
 
 
 def test_entries_from_before_the_new_name_are_kept(tmp_path):
@@ -174,3 +195,11 @@ def test_a_phone_connected_before_the_new_name_stays_connected(server, phone):
     token = server.store.add_phone()
     reply = call(server, "/api/hello", headers={"Cookie": f"{app.OLD_COOKIE}={token}"})
     assert json.loads(reply[1])["trusted"] is True
+
+
+def test_a_file_that_did_not_change_is_not_sent_again(server):
+    status, body, headers = call(server, "/js/ui.js")
+    assert status == 200 and body
+    again = call(server, "/js/ui.js", headers={"If-None-Match": headers["ETag"]})
+    assert again[0] == 304 and not again[1]
+    assert call(server, "/js/ui.js", headers={"If-None-Match": '"old"'})[0] == 200

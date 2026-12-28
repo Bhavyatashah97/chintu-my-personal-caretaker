@@ -40,7 +40,7 @@ function shoot(fig) {
   small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
   shots[key] = small.toDataURL('image/webp', 0.8);
   const names = Object.keys(shots);
-  if (names.length > 40) delete shots[names[0]];
+  if (names.length > 80) delete shots[names[0]];
   clearTimeout(saving);
   saving = setTimeout(() => { try { localStorage.setItem(SHOTS, JSON.stringify(shots)); } catch { /* no room, then without */ } }, 1500);
 }

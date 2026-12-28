@@ -1,7 +1,11 @@
 // Health problems: what to eat more, what to eat less, what else helps, and when to see a doctor.
 // Every text here follows the sources at the bottom. Food supports treatment, it does not replace it.
 
+import { SWEET_IDS, SWEET_DRINK_IDS } from './morefoods.js';
+import { FRUIT_JUICE_IDS, JUICE_IDS, LADDU_IDS, SHOP_LADDUS } from './juices.js';
+
 // Milk, curd, soya milk, banana, dates, papaya, mango and palak all have a lot of potassium, so a kidney problem hides every smoothie.
+const SUGARY = [...SWEET_IDS, ...SWEET_DRINK_IDS, ...FRUIT_JUICE_IDS, ...LADDU_IDS, ...SHOP_LADDUS.map((f) => f.id)];
 const SMOOTHIE_IDS = ['pbbananashake', 'sattubananashake', 'oatsbananashake', 'datealmondshake', 'makhanabadamshake', 'chocobananashake', 'soyabananashake', 'appleoatssmoothie', 'papayacurdsmoothie', 'mangocurdsmoothie', 'palakbananasmoothie'];
 
 // `foods` are [food id, why]. Foods that break the person's diet or allergies are never shown.
@@ -71,7 +75,16 @@ export const CARE = {
     less: ['Fried food and very spicy food.', 'Tea, coffee, chocolate and mint.', 'Sour fruits and a lot of tomato, if they trouble you.', 'Alcohol.'],
     also: ['Eat dinner 3 hours before you lie down.', 'Eat smaller meals.', 'If you have extra weight, losing some helps.'],
     doctor: 'See a doctor if it comes often, if food gets stuck, or if you vomit. Chest pain with sweating is an emergency.',
-    from: ['gerd'], avoid: ['amla', 'orange', 'lemonwater', 'gingerwater', 'nimbupani', 'milkwalnut', 'pudinatea', 'greentea', 'tomatosoup', 'lemoncoriandersoup', 'kokumsharbat', 'aampanna', 'chocobananashake'],
+    from: ['gerd'], avoid: ['amla', 'orange', 'lemonwater', 'gingerwater', 'nimbupani', 'milkwalnut', 'pudinatea', 'greentea', 'tomatosoup', 'lemoncoriandersoup', 'kokumsharbat', 'aampanna', 'chocobananashake', 'pineapple', 'mosambi', 'orangejuice', 'kinnow', 'kacchaaam', 'passionfruit', 'carrotorangejuice', 'papayaorangejuice', 'tomatojuice', 'mosambijuice', 'pineapplejuice', 'pineappleorangejuice', 'strawberryjuice', 'amlajuice', 'amlabeetjuice', 'kiwijuice', 'mixfruitjuice', 'lemonsoda', 'rasam', 'hotsoursoup', 'tamarindrice'],
+  },
+  omega: {
+    name: 'Low omega 3', icon: 'walnuts',
+    about: 'Your body cannot make enough of it. Women need about 1.1 g a day, men about 1.6 g.',
+    foods: [['milkwalnut', '1.1 g omega 3. Good every night.'], ['walnuts', '1.1 g omega 3. Eat them plain, or soaked in the morning.'], ['flax', '2.3 g omega 3. Mix it in curd, atta or dal.'], ['chia', '0.9 g omega 3. Soak 1 teaspoon in a full glass of water.'], ['fishcurry', 'Pick an oily fish like bangda, rawas or pedve'], ['fishtawa', 'Pick an oily fish like bangda, rawas or pedve']],
+    less: ['Fried and packet food in place of nuts and seeds.'],
+    also: ['One handful of walnuts or 1 spoon of alsi a day is enough.', 'Grind the alsi. Whole seeds go through the body.', 'Eat oily fish 2 times a week, if you eat fish.'],
+    doctor: 'Really low omega 3 is rare. Ask a doctor before you take omega 3 capsules, above all with blood thinner tablets.',
+    from: ['omega'],
   },
   constipation: {
     name: 'Constipation', icon: '🚽',
@@ -116,7 +129,7 @@ export const CARE = {
     less: ['Cold drinks, juice, sweets and sweet tea.', 'Alcohol.', 'Fried food, butter and too much white rice or bread.'],
     also: ['Lose weight slowly. The app keeps you at half a kilo a week or less.', 'Exercise on most days.'],
     doctor: 'Go for the liver tests your doctor asks for. Do not take herbal liver tablets without asking.',
-    from: ['liver'], avoid: ['cinnamonwater', 'beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna', 'datealmondshake', 'chikki'],
+    from: ['liver'], avoid: ['cinnamonwater', 'beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna', 'datealmondshake', 'chikki', ...SUGARY],
   },
   uric: {
     name: 'High uric acid, gout', icon: '🦶', short: 'High uric acid',
@@ -125,7 +138,7 @@ export const CARE = {
     less: ['Alcohol, above all beer.', 'Liver, kidney and a lot of red meat.', 'Prawns and some fish, like sardines.', 'Cold drinks, sweets and fruit juice.'],
     also: ['Drink enough water.', 'If you have extra weight, lose it slowly. Fasting can start an attack.'],
     doctor: 'A hot, red and very painful joint needs a doctor. With fever, go the same day.',
-    from: ['gout'], avoid: ['prawnmasala', 'muttoncurry'],
+    from: ['gout'], avoid: ['prawnmasala', 'muttoncurry', 'prawncoconut', 'roganjosh', 'muttonkeema', 'haleem', 'muttonbiryani'],
   },
 
   diabetes: {
@@ -135,7 +148,7 @@ export const CARE = {
     less: ['Sweets, cold drinks and fruit juice.', 'White rice, white bread and maida. Keep the bowl small.'],
     also: ['Eat at the same times every day.', 'Walk after meals.'],
     doctor: 'If you take insulin or tablets, ask your doctor before you eat less or exercise more. Your sugar can fall too low.',
-    from: ['diabetes'], avoid: ['dates', 'raisins', 'nimbupani', 'datealmondshake', 'mangocurdsmoothie', 'beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna', 'chikki', 'dryfruitladdu'],
+    from: ['diabetes'], avoid: ['dates', 'raisins', 'nimbupani', 'datealmondshake', 'mangocurdsmoothie', 'beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna', 'chikki', 'dryfruitladdu', 'anjeer', 'gudpiece', 'breadjam', 'imlichutney', ...SUGARY],
   },
   heart: {
     name: 'Heart or blood pressure', icon: '❤️', short: 'Heart or BP',
@@ -144,7 +157,7 @@ export const CARE = {
     less: ['Achar, papad, namkeen, chips and packet food. They hold a lot of salt.', 'Ghee, butter and fatty meat.', 'Alcohol.'],
     also: ['Check your blood pressure at home and write it down.', 'Do not smoke.'],
     doctor: 'Take your tablets every day. Chest pain, or sudden weakness on one side, is an emergency.',
-    from: ['heart', 'potassium', 'coconutwater'], avoid: ['gurhaltea', 'coconutwater'],
+    from: ['heart', 'potassium', 'coconutwater'], avoid: ['gurhaltea', 'coconutwater', 'achar', 'papad', 'masalapapad', 'namkeen', 'bhujia', 'chips', 'noodles'],
   },
   thyroid: {
     name: 'Thyroid problem', icon: '🦋', short: 'Thyroid',
@@ -182,7 +195,7 @@ export const CARE = {
     less: ['No alcohol.', 'Tea and coffee: about 2 cups a day at most.', 'Herbal teas. Ask your doctor first.', 'Raw or half-cooked egg, meat and fish. No liver.', 'Milk that was not boiled or pasteurised.'],
     also: ['Take the folic acid, iron and calcium tablets your doctor gives.'],
     doctor: 'Ask your doctor how much weight to gain. Go at once for bleeding, strong pain, or if the baby moves less.',
-    from: ['pregnancy', 'chamomile', 'lemongrass'], avoid: ['gurhaltea', 'chamomiletea', 'lemongrasstea', 'bluepeatea', 'ajwainwater', 'methiwater', 'cinnamonwater', 'belsharbat'],
+    from: ['pregnancy', 'chamomile', 'lemongrass'], avoid: ['gurhaltea', 'chamomiletea', 'lemongrasstea', 'bluepeatea', 'ajwainwater', 'methiwater', 'cinnamonwater', 'belsharbat', 'laukijuice', 'karelajuice', 'methiladdu'],
   },
   breastfeeding: {
     name: 'Breastfeeding', short: 'Breast\u00adfeeding', icon: '🤱', sex: 'f',
@@ -200,7 +213,7 @@ export const CARE = {
     less: ['Salt, achar, papad and packet food.', 'Salt made from potassium ("low sodium" salt), unless your doctor says yes.'],
     also: ['Ask your doctor to send you to a dietitian.', 'Ask how much water, protein and fruit is right for you.'],
     doctor: 'Show your doctor any new food or tablet before you start it, also herbal ones.',
-    from: ['kidney', 'potassium', 'lemongrass'], avoid: ['gurhaltea', 'chamomiletea', 'lemongrasstea', 'bluepeatea', 'coconutwater', 'beetcarrotjuice', 'belsharbat', 'tomatosoup', ...SMOOTHIE_IDS],
+    from: ['kidney', 'potassium', 'lemongrass'], avoid: ['gurhaltea', 'chamomiletea', 'lemongrasstea', 'bluepeatea', 'coconutwater', 'beetcarrotjuice', 'belsharbat', 'tomatosoup', 'kamrakh', ...SMOOTHIE_IDS, ...JUICE_IDS],
   },
   eating: {
     name: 'Eating disorder, now or before', icon: '🫶', short: 'Eating disorder',

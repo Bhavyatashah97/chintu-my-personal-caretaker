@@ -4,7 +4,7 @@ import * as T from './state.js';
 import { h, icon, pic, button, iconButton, stepper, sheet, toast, ask, segment, chip, field, numberInput, nice, dateText, band, page, quick, days as dayRow, weekNav, count, bar, tickBox, pop, joined, linkRow, askHelper, fold } from './ui.js';
 import { NAME } from './helper.js';
 import { askWorkout } from './askworkout.js';
-import { EXERCISES, EXERCISE, CALM_MOVES, CARDIO_BY_ID, CALM, cardioFor, DAYS, PARTS, GEAR, PACES, paceOf, kcalFor, kcalIn, planItem, canDo, restOf, isAround, mainOf, withAround } from './exercises.js';
+import { EXERCISE, CALM_MOVES, KINDS, allFor, CARDIO_BY_ID, CALM, cardioFor, DAYS, PARTS, GEAR, PACES, paceOf, kcalFor, kcalIn, planItem, canDo, restOf, isAround, mainOf, withAround } from './exercises.js';
 import { openBuilder, blockName, titleOf, openRepeat, aroundCard } from './build.js';
 import { OFTEN, workoutKey, timesDone, waysHarder } from './workplan.js';
 import { figure } from './figure.js';
@@ -45,8 +45,8 @@ function openCardio(day) {
 
 function openOther(day) {
   const o = {};
-  sheet('My own exercise', ({ close }) => [field('Name', h('input', { type: 'text', maxlength: '40', oninput: (e) => { o.name = e.target.value.trim(); } })), field('Minutes', numberInput(null, (v) => { o.mins = v; })), field('Calories', numberInput(null, (v) => { o.kcal = v; }), 'From your watch. You can leave this empty.'),
-    button('Save', () => { if (!o.name || !(o.mins > 0 && o.mins <= 600)) { toast('Add a name and the minutes'); return; } S.put('workout', { name: o.name, icon: '⭐', mins: Math.round(o.mins), kcal: Math.min(5000, Math.max(0, Math.round(o.kcal || 0))), plan: false, items: [] }, { day }); close(); }, { kind: 'primary wide tall', icon: 'check' })]);
+  sheet('My own exercise', ({ close }) => [field('Name', h('input', { type: 'text', maxlength: '40', oninput: (e) => { o.name = e.target.value.trim(); } })), field('Minutes', numberInput(null, (v) => { o.mins = v; })), field('Calories', numberInput(null, (v) => { o.kcal = v; }), 'From your watch. Empty: I count it like walking, for your weight.'),
+    button('Save', () => { if (!o.name || !(o.mins > 0 && o.mins <= 600)) { toast('Add a name and the minutes'); return; } S.put('workout', { name: o.name, icon: '⭐', mins: Math.round(o.mins), kcal: Math.min(5000, Math.max(0, Math.round(o.kcal ?? kcalIn('walk', Math.round(o.mins), T.weightNow())))), plan: false, items: [] }, { day }); close(); }, { kind: 'primary wide tall', icon: 'check' })]);
 }
 
 function openExercise(e, foot) {
@@ -95,16 +95,20 @@ function editItem(day, at) {
   }, { full: true });
 }
 
-// All exercises for one kind of equipment, by body part, with the calories for some minutes
+// All exercises for one kind of equipment, by body part, with the calories for some minutes. Each body part opens with a press.
 function library(pick) {
   const p = T.profile();
   let gear = p.move.styles.find((s) => GEAR[s]) || 'none';
   let mins = 30;
   const calOf = (id) => `${nice(kcalIn(id, mins, T.weightNow()))} cal`;
   return (redraw) => {
-    const show = gear === 'cardio' ? cardioFor(p.move) : EXERCISES.filter((e) => e.equip === gear);
-    const groups = gear === 'cardio' ? [['', show]] : gear === 'calm' ? Object.entries(CALM).map(([id, { name }]) => [name, CALM_MOVES.filter((e) => e.group === id)]) : Object.entries(PARTS).map(([id, part]) => [part.name, show.filter((e) => e.parts[0] === id)]).filter(([, l]) => l.length);
-    const box = h('div', { class: 'stack wide-gap' }, groups.map(([name, list]) => h('section', { class: 'stack' }, name && h('h2', {}, name), h('div', { class: 'tiles many' }, list.map((e) => h('button', { type: 'button', class: 'tile', onclick: () => pick(e) }, picture({ id: e.id }), h('b', {}, joined(e.name)), h('small', { 'data-burn': e.id }, calOf(e.id))))))));
+    const tiles = (list) => h('div', { class: 'tiles many' }, list.map((e) => h('button', { type: 'button', class: 'tile', onclick: () => pick(e) }, picture({ id: e.id }), h('b', {}, joined(e.name)), h('small', { 'data-burn': e.id }, calOf(e.id)))));
+    const part = (id, { name, anim }, list) => fold(`lib:${id}`, { art: h('span', { class: 'shot' }, figure(anim, { still: true, label: '' })), title: name, small: `${list.length} exercises`, class: 'lib' }, () => {
+      const [own, free] = [list.filter((e) => e.group || e.equip === gear), list.filter((e) => !e.group && e.equip !== gear)];
+      return [tiles(own), free.length > 0 && [h('h3', {}, 'Without equipment'), tiles(free)]];
+    });
+    const box = h('div', { class: 'stack' }, gear === 'cardio' ? tiles(cardioFor(p.move)) : (gear === 'calm' ? Object.entries(CALM).map(([id, look]) => part(id, look, CALM_MOVES.filter((e) => e.group === id)))
+      : [...Object.entries(PARTS), ['hiit', KINDS.hiit]].map(([id, look]) => part(id, look, allFor(id, [gear])))));
     return [h('div', { class: 'chips' }, [...Object.entries(GEAR), ['cardio', 'Cardio'], ['calm', 'Yoga and stretching']].map(([id, name]) => chip(name, gear === id, () => { gear = id; redraw(); }))),
       h('div', { class: 'card hard' }, stepper(mins, (v) => { mins = v; box.querySelectorAll('[data-burn]').forEach((n) => { n.textContent = calOf(n.dataset.burn); }); }, { min: 5, max: 120, step: 5, label: 'Minutes', text: (v) => `Calories in ${v} min` })), box];
   };
@@ -183,14 +187,15 @@ function dayTab() {
   const around = (kind) => aroundCard(kind, list.filter((i) => i.part === kind), isPast ? {} : { open: (i) => editItem(day, list.indexOf(list.filter((x) => x.part === kind)[i])), drop: () => T.saveOn(day, list.filter((i) => i.part !== kind)), add: () => T.saveOn(day, withAround(list, p, [kind])), head: false });
   const isToday = day === today;
   const done = isToday && dayDone(today);
+  const skipped = !done && !T.workouts(day).some((r) => !r.data.pause) && T.isSkipped('workout', day);
   const minutes = minutesOf(list);
 
   const week = h('div', { class: 'card week' }, weekNav(weekText(dates), { act: () => shift(-1), off: away <= -8 }, { act: () => shift(1), off: away >= 12 }),
-    dayRow(dates.map((date, i) => { const did = T.workouts(date).some((r) => !r.data.pause); const free = !plans[i].list.length; return { top: DAYS[i], main: did ? icon('check') : String(Number(date.slice(8))), on: i === index, now: date === today, dot: !free && !did, label: `${dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${did ? 'done' : free ? 'rest day' : 'workout'}`, onclick: () => { T.ui.moveDay = i; T.ui.draw(); } }; })));
+    dayRow(dates.map((date, i) => { const did = T.workouts(date).some((r) => !r.data.pause); const free = !plans[i].list.length; return { top: DAYS[i], main: did ? icon('check') : String(Number(date.slice(8))), on: i === index, now: date === today, dot: !free && !did, label: `${dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${did ? 'done' : T.isSkipped('workout', date) ? 'skipped' : free ? 'rest day' : 'workout'}`, onclick: () => { T.ui.moveDay = i; T.ui.draw(); } }; })));
 
   const hero = list.length ? h('section', { class: 'card move-hero' }, picture(main[0] || list[0], false), h('b', { class: 'title' }, titleOf(list)),
     h('p', { class: 'hero-facts' }, h('span', {}, icon('timer', 'fill'), `${minutes} min`), h('span', {}, icon('fire', 'fill'), `${nice(kcalAll(list))} cal`)),
-    done && h('p', { class: 'ok' }, h('i', { class: 'okmark' }, icon('check')), 'Done today'), isToday && !done && button('I did it', () => logDone(list, today, true), { kind: 'primary', icon: 'check' }))
+    done && h('p', { class: 'ok' }, h('i', { class: 'okmark' }, icon('check')), 'Done today'), skipped ? h('div', { class: 'row pair' }, h('span', { class: 'skip-word' }, 'Skipped'), button('Undo', () => T.skip('workout', day, false), { icon: 'undo', 'aria-label': 'This workout is not skipped' })) : isToday && !done && h('div', { class: 'row pair' }, button('I did it', () => logDone(list, today, true), { kind: 'primary', icon: 'check' }), button('Skip', () => T.skip('workout', day), { icon: 'skip', 'aria-label': 'Skip this workout' })))
     : h('section', { class: 'card move-hero empty-hero' }, picture({ id: 'dance' }, false), h('b', { class: 'title' }, isPast ? 'No workout on this day' : 'No workout yet'), !isPast && h('div', { class: 'row pair make-it' }, myself('Choose', 'primary'), askHelper(() => askWorkout(day), '', undefined, { 'aria-label': `Ask ${NAME} to make my workout` })));
 
   // Every part is one closed row with its picture, minutes and calories.
