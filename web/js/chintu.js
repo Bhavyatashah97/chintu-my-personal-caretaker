@@ -83,6 +83,7 @@ export class Chintu {
     const [L, R] = arms.map((a) => a.palm); const s = clamp(q.prop, 0, 1.2);
     if (this.hold === 'bowl') this.part('bowl', q.lx * 0.5, L[1] + 0.02, 0, s, s);
     if (this.hold === 'pillow') this.part('pillow', 0.03, 0.62, sin(this.t) * 0.03, s, s);
+    if (this.hold === 'keys') this.keyboard(s);
     if (this.hold === 'heart') { const b = s * (1 + 0.07 * max(0, sin(this.t * 7))); this.part('heart', (L[0] + R[0]) / 2, (L[1] + R[1]) / 2 - 0.06, 0, b, b); }
     if (this.hold === 'glass') this.part('glass', R[0] - 0.1, R[1] - 0.08, q.rt, s, s);
     if (this.hold === 'bell') this.part('bell', R[0], R[1], q.rt, s, s);
@@ -173,6 +174,16 @@ export class Chintu {
     ctx.restore();
   }
 
+  // A small keyboard in front of him. The key under the hand that is down lights up.
+  keyboard(s) {
+    const { ctx, now: q } = this; const wide = 0.62 * s; const [top, low] = [0.56, 0.92]; const lit = [q.ly > q.ry + 0.03, q.ry > q.ly + 0.03];
+    const spot = (a, b) => [0.03 + a * wide * (0.86 + 0.14 * b), top + (low - top) * b];
+    const shape = (a0, b0, a1, b1) => { ctx.beginPath(); for (const [a, b] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) ctx.lineTo(...spot(a, b)); ctx.closePath(); };
+    ctx.save(); ctx.shadowColor = 'rgb(84 44 110 / .35)'; ctx.shadowBlur = 0.1 * this.u; ctx.shadowOffsetY = 0.04 * this.u; ctx.fillStyle = ctx.strokeStyle = '#5b3be0'; ctx.lineWidth = 0.09; shape(-1, 0, 1, 1); ctx.stroke(); ctx.fill(); ctx.restore();
+    ctx.lineWidth = 0.03;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { const on = r === 1 && ((lit[0] && c === 1) || (lit[1] && c === 4)); ctx.fillStyle = ctx.strokeStyle = on ? '#ffc62e' : '#efe9ff'; const a = -0.94 + c * 0.318; const b = 0.06 + r * 0.31; shape(a + 0.03, b + 0.04, a + 0.26, b + 0.22); ctx.stroke(); ctx.fill(); }
+  }
+
   headband() { const { ctx } = this; const x = this.sway(-0.52); for (const [c, w] of [['#ff4f8b', 0.1], ['#fff', 0.026]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(-0.13 + x, -0.56); ctx.quadraticCurveTo(0.03 + x, -0.485, 0.2 + x, -0.56); ctx.stroke(); } ctx.lineCap = 'round'; }
 }
 
@@ -193,6 +204,7 @@ export const ACTS = {
   yawn: () => [{}, { act: (a, s) => { const k = sin(min(1, s / 1.9) * PI); a.mo = 0.12 + k * 1.15; a.mw = 0.1 + k * 0.05; a.mr = 1; a.eye = k > 0.25 ? 0 : 0.5; a.arc = -0.7; a.lx = -0.8 - k * 0.12; a.ly = 0.63 - k * 1.0; a.rx = 0.86 + k * 0.1; a.ry = 0.63 - k * 0.98; a.sy = 1 + k * 0.07; a.sx = 1 - k * 0.03; a.bend = k * 0.12; a.bl = k * 0.07; a.br = k * 0.07; a.pitch = -k * 0.35; } }],
   sleep: () => [{ eye: 0, arc: -0.75, mo: 0.16, mw: 0.05, mr: 1, lx: -0.36, ly: 0.6, rx: 0.42, ry: 0.6, front: true, pitch: 0.35, tilt: 0.05, still: 0, bl: -0.03, br: -0.03 }, { hold: 'pillow', act: (a, s) => { const b = sin(s * 1.9); a.belly = b * 0.055; a.sy = 1 + b * 0.022; a.mo = 0.14 + 0.13 * b; a.bend = 0.12 + b * 0.03; a.tilt = 0.06 + sin(s * 0.95) * 0.02; } }],
   think: () => [{ rx: 0.42, ry: 0.5, front: true, dx: 0.7, dy: -0.8, yaw: 0.18, mo: 0.05, ms: 0.35, mw: 0.08, br: 0.09, bl: -0.01, tilt: 0.05 }, { fists: true, act: (a, s) => { a.ry += sin(s * 5) * 0.03; a.dx = sin(s * 0.9) * 0.8; a.mx = sin(s * 2) * 0.02; } }],
+  type: () => [{ lx: -0.34, ly: 0.6, rx: 0.4, ry: 0.6, front: true, dy: 0.75, pitch: 0.3, mo: 0.12, mw: 0.12, ms: 0.9, br: 0.03, still: 0.5 }, { hold: 'keys', act: (a, s) => { const w = sin(s * 17); a.ly = 0.58 - max(0, w) * 0.17; a.ry = 0.58 - max(0, -w) * 0.17; a.lx += sin(s * 3.1) * 0.07; a.rx += sin(s * 2.6 + 1) * 0.07; a.dx = sin(s * 2.8) * 0.45; a.tilt = sin(s * 3.4) * 0.03; a.leaf += w * 0.05; a.sy = 1 + abs(w) * 0.008; } }],
   glasses: () => [{ rx: 0.72, ry: -0.0, front: true, mo: 0.2 }, { act: (a, s) => { if (s < 0.5) a.glasses = 0.7; else { a.glasses = 0; a.ry = -0.06; a.br = 0.06; a.wink = s > 0.8 && s < 1.15 ? 0 : 1; a.tilt = -0.05; } } }],
   scratch: () => [{ lx: -0.52, ly: -0.42, front: true, dx: 0.7, dy: -0.4, mo: 0.06, ms: 0.2, mw: 0.09, bl: 0.05, tilt: -0.06 }, { act: (a, s) => { a.lx += sin(s * 19) * 0.045; a.leaf += sin(s * 19) * 0.12; a.bend += sin(s * 19) * 0.012; } }],
   sneeze: () => [{}, { act: (a, s) => { if (s < 1) { a.pitch = -0.5 * s; a.mo = 0.2 + 0.55 * s; a.mr = 1; a.mw = 0.09; a.eye = 1 - s * 0.8; a.bend = 0.14 * s; a.bl = a.br = 0.07 * s; a.rx = 0.4; a.ry = 0.5; } else if (s < 1.3) { a.pitch = 0.75; a.mo = 0.9; a.mw = 0.18; a.eye = 0; a.arc = -0.3; a.bend = -0.34; a.sy = 0.88; a.sx = 1.08; } else { a.mo = 0.1; a.mw = 0.1; a.blush = 1; a.dx = 0.5; } } }],

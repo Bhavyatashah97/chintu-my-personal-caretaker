@@ -9,7 +9,7 @@ import { addFoods } from './limit.js';
 import { askDiet, openRecipe } from './food.js';
 import { askWorkout } from './askworkout.js';
 import { ACTS, openCaring, openReminders } from './careacts.js';
-import { checked, doAll, isNow, isOpen, lineOf, rings } from './doings.js';
+import { checked, doAll, foodCalled, isNow, isOpen, lineOf, mealWord, rings } from './doings.js';
 import { dayNow, moodReply, readMood } from './caring.js';
 import { ringHere } from './bells.js';
 import { openGame } from './play.js';
@@ -87,7 +87,10 @@ const line = (a) => { const [art, name, note] = lineOf(a); return h('div', { cla
 // Takes a new answer in: checks what he wants to do, and does at once what needs no yes.
 function take(message) {
   const make = message.actions?.find((a) => a.type === 'make' && MAKE[a.what]);
-  const { list, bad } = checked((message.actions || []).filter((a) => a.type !== 'make'));
+  // While he still asks which one, nothing is added yet.
+  const asksWhich = /\b(which|what kind|what type|kaun ?s[aie]|konsa|konsi)\b[^?]*\?/i.test(message.reply || '');
+  if (asksWhich && message.ai) message.actions = message.actions?.filter((a) => !['food', 'plan'].includes(a.type));
+  const { list, bad, why } = checked((message.actions || []).filter((a) => a.type !== 'make'));
   if (make) message.make = make.what;
   const opens = list.filter(isOpen).slice(0, 1);
   const now = list.filter((a) => isNow(a) && !isOpen(a));
@@ -95,7 +98,8 @@ function take(message) {
   message.actions = later.length ? later : now;
   chat.push(message);
   // He never says that something is done when it is not.
-  if (bad && !list.length && !make) message.reply = `${message.reply}\n\nHm, this one did not work. Can you say it in other words?`;
+  if (why) message.reply = list.length ? `${message.reply}\n\n${why}` : why;
+  else if (bad && !list.length && !make && !/\?\s*\S{0,3}$/.test(message.reply)) message.reply = 'I am not sure I understood you right, so I did not change anything. What shall I add or change?';
   if (now.length) { doNow(message, now); if (later.length) message.did = now; else message.saved = true; if (now.some(rings)) ringHere(); }
   if (opens.length) setTimeout(() => { if (T.ui.page === 'chat' && !document.querySelector('dialog[open]')) show(opens[0]); }, 900);
 }
@@ -108,7 +112,7 @@ async function askFar(question, history) {
   if (person()) await Promise.race([sync(), wait(1500)]);
   const share = knowsAll();
   const before = chat.slice(0, -1).findLast((m) => m.role === 'user' && !m.own)?.text;
-  const about = `${facts(share).slice(0, 4500)}\n${recall(question, { share, before, fresh: chat.length < 4, open: openTalk() })}`;
+  const about = `${facts(share).slice(0, 4500)}\n${doneSoFar(share)}${recall(question, { share, before, fresh: chat.length < 4, open: openTalk() })}`;
   if (S.link.ai) return { ai: S.link.ai, ...(await S.post('/api/ask', { question, facts: about, history })) };
   const quiet = (words) => { throw new Error(words); };
   let reply;
@@ -119,6 +123,29 @@ async function askFar(question, history) {
   const { by, ...out } = await reply.json();
   return { ai: by, ...out };
 }
+// What he did in this chat, so he does not do or promise it again
+function doneSoFar(share) {
+  const tell = (list) => list.filter((a) => share || !['weight', 'goal', 'about', 'period', 'took', 'reminder', 'retime', 'unremind'].includes(a.type)).map((a) => { try { return lineOf(a).slice(1).filter(Boolean).join(', '); } catch { return ''; } }).filter(Boolean).join('; ');
+  const lines = chat.slice(-12).filter((m) => m.role === 'assistant').flatMap((m) => [m.did?.length && `Done: ${tell(m.did)}`, m.actions?.length && `${m.saved ? 'Done' : 'Waits for their yes, not done'}: ${tell(m.actions)}`]).filter((x) => x && !/: $/.test(x)).slice(-5);
+  return lines.length ? `WHAT YOU DID IN THIS CHAT, do not do it again\n${lines.join('\n')}\n` : '';
+}
+// "Which juice?" "Carrot one": the kind is in the question, the name in the answer.
+const KINDS = /\bwhich (?:kind of |type of |fresh )?(juice|smoothie|shake|laddu|paratha|sabzi|dal|salad|soup|chutney|raita|dosa|sandwich|chilla|tea|fruit)\b/i;
+function whichOne(last, text) {
+  const kind = last?.reply?.match(KINDS)?.[1].toLowerCase();
+  if (!kind || last.actions?.length && !last.saved) return null;
+  const said = text.toLowerCase().replace(/[^\p{L} ]/gu, ' ').replace(/\b(one|wala|wali|vala|the|a|an|i|want|would|like|give|me|please|add|have|some|juices?|yes|okay|ok|only|fresh|in|to|my|for|snacks?|breakfast|lunch|dinner|today|glass)\b/g, ' ').trim();
+  if (!said || said.split(/\s+/).length > 3) return null;
+  const food = foodCalled(`${said} ${kind === 'fruit' ? '' : kind}`);
+  if (!food) return null;
+  const talk = chat.slice(-8).map((m) => (m.text || m.reply || '').toLowerCase());
+  const eaten = chat.slice(-6).some((m) => m.role === 'user' && /\b(ate|drank|had|piya|khaya|khayi|pi li|kha li)\b/i.test(m.text));
+  const meal = [text.toLowerCase(), ...talk.reverse()].map((t) => t.match(/\b(breakfast|lunch|snack|dinner)s?\b/)?.[1]).find(Boolean);
+  const { list } = checked([eaten ? { type: 'food', name: food.name, meal } : { type: 'plan', food: food.id, meal, qty: 1 }]);
+  return list.length ? { reply: `Good choice! Shall I add it to your ${mealWord(list[0].meal)}?`, actions: list } : null;
+}
+// Only his name was called.
+const called = (last, text) => /^(hey |hi |hello |oye |o )?chintu[ !.?]*$/i.test(text) && chat.length > 1 && { reply: `Yes, I am here! ${last?.reply?.split(/(?<=[.!?])\s+(?=\p{Lu})/u).findLast((x) => x.endsWith('?')) || 'What can I do for you?'}` };
 // What was said before, so he can go on from there. Of an answer with numbers of the body only `told` goes out, a line without them.
 const talkSoFar = () => chat.slice(0, -1).filter((m) => !m.own || m.told || (m.body && knowsAll())).map((m) => ({ role: m.role, text: m.text || (m.told && !knowsAll() ? m.told : m.reply) })).slice(-12);
 // He thinks for a moment before he answers, never the same time. Somebody in danger does not wait.
@@ -147,7 +174,7 @@ export async function send(text) {
   waiting = !urgent;
   // The time that was missing for a reminder
   const about = last?.about && (last.asks === 'what' ? text.split(/\s+/).length < 16 && !/\?$/.test(text) : /\d|morning|subah|noon|evening|shaam|night|raat/i.test(text) && text.split(/\s+/).length < 10) ? `${last.about} ${/^\d{1,2}([:.]\d\d)?$/.test(text) ? `at ${text}` : text}` : text;
-  const own = answer(about, canAsk());
+  const own = called(last, text) || whichOne(last, text) || answer(about, canAsk());
   // Words about danger are not sent to a language model, also when it answers a later question. The period (`body`) only when he may know it.
   if (own?.own && !own.told) Object.assign(chat.at(-1), { own: true, ...(own.body && { body: true }) });
   let next = own && { role: 'assistant', ...own };
@@ -202,7 +229,7 @@ const letters = (text) => ('Segmenter' in Intl ? [...new Intl.Segmenter(undefine
 function startWriting(message) {
   if (message?.role !== 'assistant' || !message.reply || calm()) return;
   const all = letters(message.reply);
-  writing = { message, all, at: performance.now(), ms: Math.min(28, 7000 / all.length) }; // a long answer comes faster
+  writing = { message, all, at: performance.now(), ms: Math.min(56, 14000 / all.length) }; // a long answer comes faster
 }
 // The buttons under the words come when he is done. A tap shows everything at once.
 function written(bubble) {
@@ -228,7 +255,7 @@ function written(bubble) {
   return bubble;
 }
 const words = (m) => (writing?.message === m ? h('p', {}, h('span', { class: 'heard' }, m.reply), h('span', { class: 'letters', 'aria-hidden': 'true' })) : h('p', {}, m.reply || ''));
-const thinking = () => h('div', { class: 'bubble assistant new thinks', role: 'status' }, living('think'), h('div', { class: 'thinking' }, h('b', {}, `${NAME} is thinking`), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}))));
+const thinking = () => h('div', { class: 'bubble assistant new thinks', role: 'status' }, living('think', [['think', 1300], ['type', 2700]]), h('div', { class: 'thinking' }, h('span', { class: 'heard' }, `${NAME} is typing`), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}))));
 
 export function chatPage(go) {
   look();

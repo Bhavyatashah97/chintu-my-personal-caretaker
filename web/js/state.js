@@ -168,6 +168,8 @@ const OTHER_NAMES = {
 };
 const FIRST = { roti: 'roti', dal: 'toordal', egg: 'boiledegg', chicken: 'chickencurry', fish: 'fishcurry', paneer: 'paneerbhurji', rice: 'rice', chai: 'chai', milk: 'milk', curd: 'curd', soya: 'soyacurry', sabzi: 'mixsabzi', paratha: 'paratha', bread: 'bread', khichdi: 'khichdi', salad: 'salad', coffee: 'coffee', dosa: 'dosa', poha: 'pohabowl', sandwich: 'vegsandwich', chilla: 'besanchilla', pizza: 'pizza', burger: 'burgerveg', biryani: 'vegbiryani', chana: 'chole', mutton: 'muttoncurry', prawn: 'prawnmasala', oats: 'oatsmasala', raita: 'raita', palak: 'palaksabzi', momos: 'momosveg', noodles: 'hakkanoodles', pasta: 'pastared', banana: 'banana' };
 
+// The word stands only inside another word of the name, like "khana" in "makhana".
+export const insideOnly = (word, food) => { const w = OTHER_NAMES[word] || word; const name = words(food.name).map((n) => OTHER_NAMES[n] || n); return !name.some((n) => n.startsWith(w) || (w.startsWith(n) && n.length > 3)); };
 export function searchFoods(text, foods) {
   if (/\bdetox/i.test(text)) return foods.filter((food) => MORNING_DRINKS.includes(food.id));
   const asked = words(text).map((w) => OTHER_NAMES[w] || w);
@@ -294,9 +296,10 @@ export function tickAll(slot, day) {
 }
 export const untickAll = (slot, day) => S.together(() => { const { rows } = mealOn(slot, day); saveRows(slot, day, rows.map(({ id, qty }) => ({ id, qty }))); rows.forEach((r) => r.rec && S.remove(r.rec.id)); });
 export function removeRow(slot, day, index) {
-  const { rows } = mealOn(slot, day);
+  const rows = plannedOn(slot, day);
   const [row] = rows.splice(index, 1);
-  S.together(() => { saveRows(slot, day, rows); if (row.rec) S.remove(row.rec.id); giveBack(slot, day); });
+  const skipped = isSkipped(slot, day);
+  S.together(() => { saveRows(slot, day, rows); if (skipped) skip(slot, day); if (row.rec) S.remove(row.rec.id); giveBack(slot, day); });
 }
 export function changeRow(slot, day, index, qty) {
   const { rows } = mealOn(slot, day);

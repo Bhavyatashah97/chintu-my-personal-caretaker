@@ -73,7 +73,8 @@ const nextTickle = () => TICKLES[tickled++ % TICKLES.length];
 
 // ---------- a big Chintu in a page ----------
 // It starts as the picture and turns alive when the parts are there. A tap makes him laugh.
-export function living(pose = 'hi') {
+// `plays` is what he does in turns, like [['think', 1300], ['type', 2600]].
+export function living(pose = 'hi', plays = null) {
   const node = helper(pose);
   if (!moves()) return node;
   ready().then(() => requestAnimationFrame(() => {
@@ -87,6 +88,7 @@ export function living(pose = 'hi') {
     let left = 0;
     let turn = 0;
     const next = () => {
+      if (plays) { const [name, ms] = plays[turn++ % plays.length]; act(puppet, name); left = ms / 1000; return; }
       const [name, ms] = turn++ % 2 === 0 ? [main, LONG[main] || 2500] : pose === 'hi' || turn % 4 === 0 ? pick(LITTLE) : ['stand', 1800];
       act(puppet, name);
       left = ON.includes(name) ? Infinity : ms / 1000;

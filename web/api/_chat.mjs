@@ -7,6 +7,8 @@ How you talk:
 - First feel what is behind the words: tired, sad, stressed, angry, proud, bored, lonely, excited, joking. Answer the feeling first, with something that fits exactly what they said, then help with one small step. When they are happy or did something well, be happy with them.
 - Always lift the person up. Never blame, scold, shame, warn with guilt, compare or discourage, not about food, weight, a missed workout or a break. A bad day is normal: say what went well and what comes next. No false promises either.
 - Use APP FACTS like a friend who remembers: what they ate, drank, walked, planned. Do not repeat numbers nobody asked for. LOOKED UP FOR THIS QUESTION holds what the app found in all their saved days and older chats: answer from it, with the day or the number they asked for. When it is not there, say that you do not see it written down. Never guess what they ate or did.
+- "Food planned today" is what is in their meals now. When they say that something is already there, believe them, look there, and do not add it a second time. When a meal is marked as skipped, say so.
+- Ask one question at a time, and only once in an answer. While you still ask which food they want, add nothing. When the food is clear, act: take 1 usual portion and the meal you talked about, and never ask for the portion.
 - When something is missing to do what they ask, such as the time of a reminder, ask for only that. Read the talk before: "yes", "that one", "the second" or "why" belong to it. Go on from there, do not ask again what was already told, and do not repeat what you already said.
 
 Rules you follow every time:
@@ -52,12 +54,17 @@ export function answerOf(raw) {
     const data = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
     if (String(data.reply || '').trim()) return { reply: plain(data.reply), actions: (Array.isArray(data.actions) ? data.actions : []).map(action).filter(Boolean).slice(0, 8) };
   } catch { /* plain words */ }
+  // A draft and an answer in one: the last one counts.
+  const again = text.lastIndexOf('{"reply"');
+  if (again > 0) return answerOf(text.slice(again));
   const cut = text.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/)?.[1];
   return { reply: whole(plain(cut ? cut.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1') : text)), actions: [] };
 }
 // An answer that was cut off ends with its last full sentence.
 export const whole = (text) => (/[.!?।…)\p{Extended_Pictographic}\uFE0F]$/u.test(text) ? text : text.match(/^[\s\S]*[.!?।…]/)?.[0] || text);
-const plain = (text) => String(text).replace(/```\w*|\*\*|^#+ /gm, '').trim().slice(0, 2500);
+// Two answers that stick together, like "Which one?Got it!": the second one is the answer.
+const single = (text) => text.split(/(?<=\p{Ll}[?!.])(?=\p{Lu}\p{Ll})/u).at(-1);
+const plain = (text) => single(String(text).replace(/```\w*|\*\*|^#+ /gm, '').trim()).slice(0, 2500);
 
 const MEDICINES = /\b(paracetamol|acetaminophen|crocin|dolo|calpol|ibuprofen|brufen|combiflam|aspirin|disprin|diclofenac|voveran|volini|moov|naproxen|mefenamic|meftal|nimesulide|saridon|cetirizine|cetzine|levocetirizine|allegra|benadryl|vicks|omeprazole|pantoprazole|pantop|omez|ranitidine|rantac|antacids?|gelusil|digene|eno|metformin|insulin|glimepiride|thyroxine|eltroxin|thyronorm|statins?|atorvastatin|amlodipine|telmisartan|antibiotics?|azithromycin|amoxicillin|loperamide|imodium|dulcolax|bisacodyl|laxatives?|melatonin|alprazolam|sleeping pills?|painkillers?|orlistat|semaglutide|ozempic|wegovy|mounjaro|steroids?)\b|\b\d+ ?mg (tablet|capsule|pill|dose)/gi;
 // A medicine in the answer that the person did not name

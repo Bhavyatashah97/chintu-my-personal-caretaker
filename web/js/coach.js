@@ -80,6 +80,9 @@ const SAFETY = [
 // Somebody who may be in danger gets the answer at once.
 export const isUrgent = (text) => SAFETY.some(([pattern]) => pattern !== MEDICINE && pattern.test(text));
 
+// Words that name no food by themselves
+const NO_FOOD = /^((some|my|plain|cold|hot|warm|garam|thanda) )*(water|paani|pani|khana|khaana|food|meal|lunch|dinner|breakfast|snacks?|nashta|something|anything|everything|nothing|kuch( bhi)?( nahi)?|it|that|this|well|a lot|too much|more|less|bahut|zyada)$/i;
+
 // "2 roti and dal" becomes [{food, qty}]
 export function readFoods(text, foods) {
   const parts = text.toLowerCase().replace(/(\d)\s*\/\s*(\d)/g, (_, a, b) => String(a / b)).split(/\s*(?:,|\+|&|\band\b|\baur\b|\bwith\b|\bke saath\b)\s*/);
@@ -95,7 +98,9 @@ export function readFoods(text, foods) {
       else if (clean && !UNITS.test(clean)) rest.push(clean);
     }
     if (!rest.length) continue;
-    const hit = T.searchFoods(rest.join(' '), foods)[0];
+    // "Khana" is not makhana, and "water" is not coconut water.
+    const said = rest.join(' ');
+    const hit = !NO_FOOD.test(said) && T.searchFoods(said, foods).find((f) => !rest.some((w) => w.length > 3 && T.insideOnly(w, f)));
     if (hit) found.push({ food: hit, qty: Math.min(20, Math.max(0.25, qty)) });
     else unknown.push(rest.join(' '));
   }
@@ -106,6 +111,12 @@ export function readFoods(text, foods) {
 const TIMES_IN_A_ROW = /\b\d{1,2}([:.]\d\d)? ?(am|pm)(( ?,| and| aur|, and) (at )?\d{1,2}([:.]\d\d)? ?(am|pm)\b)+/i;
 function remindMe(text) {
   const { own } = settings();
+  // Water again and again is a rhythm of his own messages
+  const beat = text.match(/\b(?:every|har) (?:(\d+|half an|an|one|two|three|four|ek|do|teen|char) )?(hours?|hrs?|ghante|ghanta|minutes?|mins?)\b/i);
+  if (beat && /\b(water|paani|pani)\b/i.test(text)) {
+    const n = /half/i.test(beat[1] || '') ? 0.5 : Number(beat[1]) || NUMBERS[(beat[1] || 'one').toLowerCase()] || 1;
+    return { reply: ringing() ? 'Done! I remind you of water in this rhythm, from morning to evening.' : 'Done! I keep this rhythm. Switch on my messages too, so that I can reach you.', actions: [{ type: 'messages', every: n * (/^m/i.test(beat[2]) ? 1 : 60) }], ...(!ringing() && { does: [['Open my care', 'care']] }) };
+  }
   if (/^(please |chintu,? |can you |hey )*(delete|remove|cancel|stop|clear|turn off)\b|\breminders? (hata|band|delete|cancel)/i.test(text)) {
     const all = /\b(all|every|sab)\b.*reminder/i.test(text);
     const one = !all && reminderCalled(text);
@@ -113,6 +124,14 @@ function remindMe(text) {
     return { reply: own.length ? 'Which one? These are your reminders.' : 'You have no reminders of your own right now.', does: [['Open my reminders', 'reminders']] };
   }
   if (/\b(show|list|what|which|my) .*reminders\b/i.test(text)) return { reply: own.length ? `You told me: ${own.map((r) => `${r.text}, ${timeText(r.time)}`).join('. ')}.` : 'You have no reminders of your own yet. Tell me one, like "remind me to pay the bill at 6 pm".', does: [['Open my reminders', 'reminders']] };
+  // "Stretch every 2 hours": one for each time of the day
+  const hours = beat && !/^m/i.test(beat[2]) && (Number(beat[1]) || NUMBERS[(beat[1] || 'one').toLowerCase()]);
+  if (hours >= 2 && !MEDICAL.test(text) && !/\d ?(am|pm)/i.test(text)) {
+    const what = readReminder(text.replace(beat[0], ' '))?.text;
+    const at = [];
+    for (let hour = 9; hour <= 21 && at.length < 7; hour += hours) at.push(`${String(hour).padStart(2, '0')}:00`);
+    if (what) return { reply: `Done! Every ${hours} hours from 9 in the morning. ${ringing() ? 'I will remind you.' : 'I remind you while the app is open.'}`, actions: at.map((time) => ({ type: 'reminder', text: what, time })) };
+  }
   // "Change my medicine reminder to 9 pm"
   if (/^(?!.*\bremind me\b).*\b(change|move|shift|update|reschedule|badal\w*)\b/i.test(text)) {
     const one = reminderCalled(text);
@@ -230,7 +249,7 @@ function own(text, online) {
 
   if (/who are you|your name|(tumhara|aapka|tera) naam|kaun ho|are you (a |an )?(real|human|person|robot|bot|ai\b)/.test(low)) return { reply: `I am ${NAME}, the little garlic clove of this app. I am a computer helper, not a person. I can make your diet and workout, and I know your numbers.` };
   if (/\b(make|create|plan|give|need|want|build|bana|banao|banado|chahiye)\b/.test(low)) {
-    if (/workout|exercise|gym|kasrat/.test(low) && !/what|how|kya\b|kitn/.test(low)) return { reply: 'Sure! Tell me for how long, and I make it. You see it before it is saved.', make: 'workout' };
+    if (/workout|exercise|gym|kasrat/.test(low) && !/what|how|kya\b|kitn/.test(low)) return { reply: `Sure! ${/\d+ ?(min|hour|ghant)/.test(low) ? 'Press the button, and I make it.' : 'Tell me for how long, and I make it.'} You see it before it is saved.`, make: 'workout' };
     if (/\bdiet\b|(meal|food|khane ka) plan/.test(low) && !/what is|how|kya hai|kitn/.test(low)) return { reply: 'Sure! For one day, a week or a month?', make: 'diet' };
   }
 
@@ -239,6 +258,25 @@ function own(text, online) {
     const n = Number(drink[1]) || NUMBERS[drink[1]] || 1;
     const ml = Math.round(n * (drink[2] === 'ml' ? 1 : /^l/.test(drink[2]) ? 1000 : /^b/.test(drink[2]) ? 1000 : 250));
     if (ml >= 50 && ml <= 3000) return { reply: 'Cheers! I wrote it down.', actions: [{ type: 'water', ml }] };
+  }
+  // "I drank water": one glass, and Undo is there
+  if (!drink && /^(?:i |maine |just |abhi )*(?:(?:have |just )?(?:drank|had|drunk)(?: some| my)? water|(?:thoda )?(?:pani|paani) (?:piya|pi liya|pee liya|pi li))(?: now| just now| abhi)?[.! ]*$/.test(low)) return { reply: 'Cheers! I wrote down 1 glass.', actions: [{ type: 'water', ml: 250 }] };
+  // "Khana kha liya": the planned food of this time, when there is some
+  if (/\b(khana|khaana) (kha liya|kha li|khaya|kha chuk\w*|ho gaya)\b|^(?:i |i have |i've )?(?:just |already )?(?:ate|eaten|had)(?: my)? (?:food|meal)[.! ]*$/.test(low) && !/nahi|\?/.test(low)) {
+    const slot = meal(low);
+    if (T.mealOn(slot).left.length) return { reply: `Yummy! I wrote down your ${PARTS[slot].name.toLowerCase()} as planned. Was it something else? Then press Undo and tell me.`, actions: [{ type: 'ate', meal: slot }] };
+    return { reply: 'Yummy! What did you eat? Tell me, and I write it down.' };
+  }
+  // "What is in my snack today?"
+  const which = /\b(what|which|show|check|tell|kya)\b/.test(low) && /\b(is|are|in|planned|plan|hai|have)\b/.test(low) && !/should|can i|suggest|recipe|healthy|calorie|kcal|protein|best|good|eat\b|want|yesterday|tomorrow|\bkal\b|week|n'?t\b|skip|why|add|remind/.test(low) && low.match(/\b(?:my|mere|today'?s|aaj ke) (?:today'?s )?(breakfast|nashta|nashte|lunch|dinner|snacks?)\b/);
+  if (which) {
+    const slot = named(which[1]);
+    const rows = T.plannedOn(slot);
+    const list = (part) => part.map((r) => portionName(r.data, r.qty)).join(', ');
+    const [had, open] = [rows.filter((r) => r.rec), rows.filter((r) => !r.rec)];
+    const name = PARTS[slot].name.toLowerCase();
+    if (T.isSkipped(slot)) return { reply: `Your ${name} is marked as skipped today.${rows.length ? ` ${list(rows)} was planned.` : ''} If you want to eat now, just tell me what.` };
+    return { reply: rows.length ? [had.length && `You had ${list(had)}.`, open.length && `${list(open)} is planned for your ${name}${had.length ? ' too' : ''}.`].filter(Boolean).join(' ') : `Your ${name} is still empty today. Tell me what you want, and I put it in.` };
   }
   const kg = low.match(/(?:weigh(?:t|ed)?|wazan|vajan)\D{0,20}(\d{2,3}(?:\.\d)?)(?!\s*(?:cal|kcal|%))/);
   if (kg && !/goal|target|lose|gain|ideal|how|kitna/.test(low)) return { reply: `${oddWeight(Number(kg[1])) ? `Last time it was ${oddWeight(Number(kg[1]))} kg, so I ask twice. ` : ''}Save ${Number(kg[1])} kg as ${daysAsked(text)[0] ? 'the weight of that day' : 'today\'s weight'}?`, actions: [{ type: 'weight', kg: Number(kg[1]) }] };
@@ -314,7 +352,7 @@ export function facts(share) {
     `Allergies: ${p.allergies.map((a) => ALLERGIES[a]).join(', ') || 'none told'}`,
     `Daily calorie target: ${now.target}. Safe floor: ${now.floor}. Goal: ${GOALS[T.profile().goal].name}, so the weight should ${{ lose: 'go down', gain: 'go up', maintain: 'stay the same' }[now.goal]}. Protein goal: ${now.macros.protein} g.`,
     `Eaten today: ${Math.round(total.kcal)} calories, ${Math.round(total.protein)} g protein.`,
-    `Food planned today: ${Object.entries(PARTS).map(([slot, part]) => [part.name, T.mealOn(slot).rows.map((r) => `${portionName(r.data, r.qty)}${r.rec ? ' (eaten)' : ''}`)]).filter(([, list]) => list.length).map(([name, list]) => `${name}: ${list.join(', ')}`).join('. ') || 'nothing yet'}`,
+    `Food planned today: ${Object.entries(PARTS).map(([slot, part]) => [part.name, T.plannedOn(slot).map((r) => `${portionName(r.data, r.qty)}${r.rec ? ' (eaten)' : ' (planned, not eaten)'}`), T.isSkipped(slot)]).filter(([, list, skipped]) => list.length || skipped).map(([name, list, skipped]) => `${name}${skipped ? ' (marked as skipped)' : ''}: ${list.join(', ') || 'nothing'}`).join('. ') || 'nothing yet'}`,
     `Water today: ${Math.round(T.water(S.today()))} of ${Math.round(T.goalWater())} ml. Workout today: ${mainOf(T.planOn(S.today()).list).map((i) => (CARDIO_BY_ID[i.id] || EXERCISE[i.id]).name).join(', ') || 'none'}.`,
     `Now: ${new Date().toLocaleDateString('en-IN', { weekday: 'long' })}, ${S.today()}, ${new Date().toTimeString().slice(0, 5)}`,
     p.name && share && `Name: ${p.name}`,

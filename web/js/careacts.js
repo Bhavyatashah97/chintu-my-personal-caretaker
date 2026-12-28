@@ -108,7 +108,7 @@ export const ACTS = {
     return yes === 'yes' ? { pose: 'cheer', text: 'That makes me so happy!' } : { pose: 'love', text: 'That is okay. It takes time, and I stay with you.', do: [['Breathe with me', 'calm', 'breathe'], ['Rain sound', 'calm', 'rain']] };
   },
   own: (id) => { C.saveDone({ own: [...(C.doneOn().own || []), id] }); return { pose: 'cheer', text: 'Done! See, we never forget anything.' }; },
-  remind: (r) => { C.addOwn(r); ringHere(); return null; }, reminders: () => openReminders(),
+  remind: (r) => { C.addOwn(r); ringHere(); return null; }, reminders: () => openReminders(), care: () => { openCaring(); return null; },
   mealon: (slot, day) => openMeal(slot, day), joke: () => null,
   bye: () => null,
 };

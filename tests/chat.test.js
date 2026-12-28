@@ -11,6 +11,10 @@ test('an answer keeps only entries that make sense', () => {
   assert.equal(answerOf('```json\n{"reply":"Hi\\nyou","actions":[]}\n```').reply, 'Hi\nyou');
   assert.equal(answerOf('{"reply":"It was cut').reply, 'It was cut');
 });
+test('two answers in one become one', () => {
+  assert.equal(answerOf('Which juice would you like?Got it! Tell me the type.').reply, 'Got it! Tell me the type.');
+  assert.deepEqual(answerOf('{"reply":"a","actions":[]}\n{"reply":"Okay.","actions":[{"type":"skip","what":"lunch"}]}'), { reply: 'Okay.', actions: [{ type: 'skip', what: 'lunch' }] });
+});
 test('an answer is never shown half', async () => {
   assert.equal(answerOf('{"reply":"Eat dal and curd. Then take a wal').reply, 'Eat dal and curd.');
   assert.equal(answerOf('{"reply":"Thoda paani piyo। Phir so ja').reply, 'Thoda paani piyo।');

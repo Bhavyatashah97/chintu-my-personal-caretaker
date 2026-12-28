@@ -47,7 +47,7 @@ export function foodCalled(name, { any = false } = {}) {
 // Rows of the person's meals with this food: the newest meal last
 function rowsWith(name, meal, day) {
   const asked = foodCalled(name, { any: true });
-  return Object.keys(PARTS).filter((slot) => !meal || slot === meal).flatMap((slot) => T.mealOn(slot, day).rows.map((row, index) => ({ slot, index, row })))
+  return Object.keys(PARTS).filter((slot) => !meal || slot === meal).flatMap((slot) => T.plannedOn(slot, day).map((row, index) => ({ slot, index, row })))
     .filter(({ row }) => (asked && row.id === asked.id) || low(row.data.name).includes(low(name)));
 }
 const ownNow = () => C.settings().own.filter((r) => !r.day || r.day >= C.careDay());
@@ -108,8 +108,7 @@ const DOINGS = {
       const day = dayFrom(a.day);
       const food = foodCalled(a.food || a.name);
       if (!food || !day || day < S.today() || !allowed(food, T.profile()) || clash(food.id, T.profile().conditions)) return null;
-      const meal = MORNING_DRINKS.includes(food.id) ? 'morning' : mealOf(a.meal);
-      if (!meal) return null;
+      const meal = MORNING_DRINKS.includes(food.id) ? 'morning' : mealOf(a.meal) || T.mealNow();
       // When the whole amount has no place, he offers the amount that fits. The person sees it before the yes.
       const qty = between(a.qty, 0.25, 20) || 1;
       const { left } = T.room(meal, day);
@@ -119,14 +118,14 @@ const DOINGS = {
     run: (a) => {
       const food = T.allFoods()[a.food];
       if (food.kcal * a.qty > T.room(a.meal, a.day).left + 1) return { text: `${PARTS[a.meal].name} is full. Open it, and we make some place for ${food.name}.`, does: [['Open it', 'mealon', a.meal, a.day]] };
-      const { rows, ai } = T.mealOn(a.meal, a.day);
-      T.saveRows(a.meal, a.day, [...rows, { id: a.food, qty: a.qty }], ai);
+      const { ai } = T.mealOn(a.meal, a.day);
+      T.saveRows(a.meal, a.day, [...T.plannedOn(a.meal, a.day), { id: a.food, qty: a.qty }], ai);
       return null;
     },
   },
   unfood: {
     check: (a) => { const day = dayFrom(a.day); const name = words(a.food || a.name); return name && day && rowsWith(name, mealOf(a.meal), day).length ? { food: name, meal: rowsWith(name, mealOf(a.meal), day).at(-1).slot, day } : null; },
-    line: (a) => { const { row } = rowsWith(a.food, a.meal, a.day).at(-1) || {}; return [row ? { id: row.id, icon: row.data.icon } : '🍽️', row?.data.name || a.food, `Take away from ${mealWord(a.meal)}, ${onDay(a.day)}`]; },
+    line: (a) => { const { row } = rowsWith(a.food, a.meal, a.day).at(-1) || {}; return [row ? { id: row.id, icon: row.data.icon } : foodCalled(a.food, { any: true }) || '🍽️', row?.data.name || a.food, `Take away from ${mealWord(a.meal)}, ${onDay(a.day)}`]; },
     run: (a) => { const hit = rowsWith(a.food, a.meal, a.day).at(-1); if (hit) T.removeRow(hit.slot, a.day, hit.index); },
   },
   dislike: { check: (a) => { const f = foodCalled(a.food || a.name, { any: true }); return f && !(T.profile().dislikes || []).includes(f.id) && { food: f.id }; }, line: (a) => [T.allFoods()[a.food], T.allFoods()[a.food].name, 'I never suggest it again'], run: (a) => { T.saveDislikes([...(T.profile().dislikes || []), a.food]); } },
@@ -201,9 +200,9 @@ const DOINGS = {
   // Which messages come, and how many
   messages: {
     now: true,
-    check: (a) => { const often = ['few', 'normal', 'often'].includes(a.often) && a.often; return often ? { often } : TOPICS[a.topic] && typeof a.on === 'boolean' ? { topic: a.topic, on: a.on } : null; },
-    line: (a) => ['💌', a.often ? `${{ few: 'Few', normal: 'Normal', often: 'Many' }[a.often]} messages` : `${a.topic === 'own' ? 'My reminders' : a.topic.replace(/^./, (c) => c.toUpperCase())}: ${a.on ? 'on' : 'off'}`, 'My messages'],
-    run: (a) => { const { off } = C.settings(); C.saveSettings(a.often ? { often: a.often } : { off: a.on ? off.filter((x) => !TOPICS[a.topic].includes(x)) : [...new Set([...off, ...TOPICS[a.topic]])] }); },
+    check: (a) => { const often = ['few', 'normal', 'often'].includes(a.often) && a.often; if (between(a.every, 1, 1440)) return { every: Math.min(240, Math.max(30, Math.round(a.every / 30) * 30)) }; return often ? { often } : TOPICS[a.topic] && typeof a.on === 'boolean' ? { topic: a.topic, on: a.on } : null; },
+    line: (a) => [a.every ? 'water' : '💌', a.every ? `Every ${a.every % 60 ? `${a.every} minutes` : a.every === 60 ? 'hour' : `${a.every / 60} hours`}` : a.often ? `${{ few: 'Few', normal: 'Normal', often: 'Many' }[a.often]} messages` : `${a.topic === 'own' ? 'My reminders' : a.topic.replace(/^./, (c) => c.toUpperCase())}: ${a.on ? 'on' : 'off'}`, 'My messages'],
+    run: (a) => { const { off } = C.settings(); C.saveSettings(a.every ? { every: a.every, off: off.filter((x) => x !== 'water') } : a.often ? { often: a.often } : { off: a.on ? off.filter((x) => !TOPICS[a.topic].includes(x)) : [...new Set([...off, ...TOPICS[a.topic]])] }); },
   },
   look: {
     now: true,
@@ -218,10 +217,27 @@ const DOINGS = {
 };
 const burnOf = (a) => Math.round(kcalIn(a.sport || 'walk', a.minutes, T.weightNow(), 'mid'));
 
+// It is like that already, so there is nothing to do and nothing went wrong.
+const ALREADY = {
+  skip: (a) => T.isSkipped(a.what === 'workout' ? a.what : mealOf(a.what || a.meal), dayFrom(a.day) || undefined),
+  unfood: (a) => !!words(a.food || a.name),
+  unremind: () => true,
+  took: (a) => !!reminderCalled(a.text),
+  like: () => true,
+  dislike: (a) => !!foodCalled(a.food || a.name, { any: true }),
+  retime: (a) => reminderCalled(a.text)?.time === a.time,
+};
+// Why a food cannot go in the plan
+const whyNot = (a) => {
+  if (a?.type !== 'plan' || !words(a.food || a.name)) return '';
+  const food = foodCalled(a.food || a.name, { any: true });
+  if (!food) return `I do not find "${words(a.food || a.name, 40)}" in the app. You can add it in Food as your own food.`;
+  return !allowed(food, T.profile()) || clash(food.id, T.profile().conditions) ? `${food.name} does not fit your diet, allergies or health, so I did not add it.` : '';
+};
 // Keeps what makes sense, with how many did not.
 export function checked(list) {
   const good = (Array.isArray(list) ? list : []).slice(0, 8).map((a) => { const how = a && Object.hasOwn(DOINGS, a.type) && DOINGS[a.type]; const clean = how && how.check(a); return clean ? { type: a.type, ...clean } : null; });
-  return { list: good.filter(Boolean), bad: good.filter((a) => !a).length };
+  return { list: good.filter(Boolean), bad: good.filter((a, i) => !a && !(list[i] && Object.hasOwn(ALREADY, list[i].type) && ALREADY[list[i].type](list[i]))).length, why: good.map((a, i) => !a && whyNot(list[i])).find(Boolean) || '' };
 }
 export const lineOf = (a) => DOINGS[a.type].line(a);
 export const isNow = (a) => !!DOINGS[a.type].now;
@@ -268,13 +284,14 @@ export function readDoing(text) {
   m = t.match(/\b(\d[\d,]*)\s*(?:steps?|kadam)\b/);
   if (m && /\b(walk|walked|did|done|today|chal|chala|chali|kiye|have|got|add|log)\b/.test(t) && !/goal|target/.test(t)) return many('steps', { n: m[1].replace(/,/g, '') }, 'Look at you go! I wrote down your steps.');
   m = t.match(/\b(?:slept|sleep|soya|soyi)\b.*?\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|ghante)\b/) || t.match(/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|ghante)\b.*\b(?:slept|sleep last night|soya|soyi)\b/);
-  if (m && !/should|need|want|chahiye/.test(t)) return many('sleep', { hours: m[1] }, C.sleepReply(Number(m[1])).text);
+  if (m && !/should|need|want|chahiye|daily|every|usually|always|normally|\bonly .* a (day|night)|roz/.test(t)) return many('sleep', { hours: m[1] }, C.sleepReply(Number(m[1])).text);
   if (/\b(took|taken|had|kha li|le li|finished)\b/.test(t) && /\b(medicine|tablet|pill|dawai|goli)\b/.test(t)) { const out = many('took', { text: t }, 'Very good! That is done for today.'); if (out) return out; }
   if (/\b(did|done|finished|completed|kar liya|ho gaya|khatam)\b/.test(t) && /\b(workout|exercise|kasrat|gym)\b/.test(t) && !/\bnot\b|n't|nahi/.test(t)) { const out = many('workout', { name: 'plan' }, 'You did it! I am so proud of you. I wrote it down.'); if (out) return out; }
   if (/\b(skipped|missed|did ?n.?t (eat|have|do)|did not (eat|have|do)|nahi (khaya|khayi|kiya|kari|ki))\b/.test(t) && !/yesterday|kal\b|always|often|every|usually|last|week/.test(t) && t.split(' ').length < 10) {
     const what = /\b(workout|exercise|gym|kasrat)\b/.test(t) ? 'workout' : MEALS.find(([is]) => is.test(t))?.[1];
     const out = what && many('skip', { what }, what === 'workout' ? 'That is okay, I marked it as skipped. Even 5 easy minutes later today would be lovely.' : T.profile().conditions.includes('diabetes') ? 'I marked it as skipped. With diabetes, please do not stay without food for long. Eat something small soon.' : 'Okay, I marked it as skipped. Eat something small when you get hungry.');
     if (out) return out;
+    if (what && T.isSkipped(what)) return { reply: `Yes, ${what === 'workout' ? 'your workout' : `your ${mealWord(what)}`} is already marked as skipped today. No problem at all.` };
   }
   m = t.match(/\b(\d+(?:\.\d+)?)\s*(?:kms?|kilomet\w+)\b/);
   if (m && /\b(walk(ed)?|ran|run|jogged|chal\w*|daud\w*)\b/.test(t) && !/\bnot\b|n't|nahi|goal|remind|should|want|will/.test(t)) {
