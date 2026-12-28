@@ -80,12 +80,12 @@ input[type=text], input[type=number], input[type=password], input[type=search] {
 .done-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .bubble .lines + .lines { margin-top: 8px; } .bubble p { white-space: pre-line; }
 /* Settings and the account page */
 .settings-card { flex-direction: row; align-items: center; gap: 12px; padding: 8px 14px 8px 12px; min-height: 60px; text-align: left; } .settings-card .go { margin-left: auto; } .settings-card b { font: var(--f15); font-weight: 600; }
-.set-group { display: grid; gap: 6px; } .set-group h3 { padding-left: 8px; color: var(--mut); font: 600 .82rem/1.4 var(--font); } .set-now { flex: none; max-width: 45%; color: var(--mut); text-align: right; }
+.version { text-align: center; color: var(--mut); font-size: .78rem; } .set-group { display: grid; gap: 6px; } .set-group h3 { padding-left: 8px; color: var(--mut); font: 600 .82rem/1.4 var(--font); } .set-now { flex: none; max-width: 45%; color: var(--mut); text-align: right; }
 .fold.lib .tiles { padding: 0 2px 6px; } .fold.lib h3 { margin: 8px 2px 6px; }
 /* Food: how to make junk food better, the cheat meal, and changing a full meal from the Health page */
 .better { display: grid; gap: 10px; padding: 14px; border-radius: 20px; background: color-mix(in srgb, var(--ok) 11%, var(--card)); font: var(--f13); } .better > b { display: flex; align-items: center; gap: 8px; color: var(--ok-ink); font: 600 .94rem/1.2 var(--font); } .better svg { flex: none; width: 15px; height: 15px; } .better ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; } .better li { display: flex; align-items: center; gap: 8px; } .better li svg { color: var(--ok-ink); }
 .better-swap { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 16px; background: var(--card); color: var(--ink); text-align: left; } .better-swap .pic { flex: none; width: 46px; height: 42px; } .better-swap .grow { display: grid; } .better-swap small { color: var(--ok-ink); }
-.cheat-row { width: 100%; border-radius: 20px; background: var(--card); box-shadow: var(--sh); } .cheat-from { display: grid; gap: 6px; } .cheat-from .from-to { display: flex; align-items: center; gap: 8px; font: var(--f13); } .cheat-from .pic { width: 24px; height: 24px; } .cheat-from i { flex: 1; font-style: normal; } .cheat-from s { color: var(--mut); } .cheat-from svg { width: 12px; height: 12px; }
+.cheat-row { width: 100%; border-radius: 20px; background: var(--card); box-shadow: var(--sh); } .cheat-from { display: grid; gap: 6px; } .cheat-from .from-to { display: flex; flex: none; align-items: center; gap: 8px; font: var(--f13); } .cheat-from .pic { width: 24px; height: 24px; } .cheat-from i { flex: 1; font-style: normal; } .cheat-from s { color: var(--mut); } .cheat-from svg { width: 12px; height: 12px; }
 .swap-line { flex-wrap: wrap; } .swap-line > .btn { flex-basis: 100%; }
 .place-top .pic { height: 92px; width: 118px; }
 @media (max-width: 360px) { .better-swap { flex-wrap: wrap; } .better-swap > .btn { flex-basis: 100%; } }
@@ -115,3 +115,9 @@ small .weight { display: block; }
   .account-in { padding: 24px; } .account-who { text-align: left; } .account-who b { font-size: 2.2rem; }
 }
 @media (max-width: 899px) and (max-height: 680px) { .account-top .figure { width: 256px; } }
+.study-part { gap: 10px; } .study-part .title { font: 500 .9375rem/1.3 var(--font); }
+.tiles.study { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .tiles.study .tile { min-height: 98px; justify-content: center; } .tiles.study .tile .pic { width: 38px; height: 38px; }
+.day-times { display: block; } .day-rows { display: grid; gap: 0; } .day-times > .day-rows { display: grid; gap: 0; padding: 0; } .day-rows > * { display: flex; align-items: center; gap: 14px; min-height: 54px; padding-block: 5px; } .day-rows > * + *, .day-rows + * { border-top: 1.5px solid var(--line); }
+.from-to { display: flex; align-items: center; gap: 5px; font: 500 .8125rem/1.2 var(--font); } .day-times .from-to .time-button { min-width: 80px; padding: 6px 7px; font-size: .875rem; }
+@media (max-width: 374px) { .day-times { padding-inline: 11px; } .day-times > *, .day-rows > * { gap: 8px; } .day-times > .day-rows { gap: 0; } .day-times .pic { width: 26px; height: 26px; } .day-times b { font-size: .875rem; } .from-to { gap: 4px; } .day-times .from-to .time-button { min-width: 66px; padding-inline: 4px; font-size: .78rem; } }
+@media (min-width: 760px) { .tiles.study { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } }

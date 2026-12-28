@@ -1,5 +1,6 @@
 // What the helper knows by itself. It understands everyday sentences in English and Hinglish, answers from the app's
 // own numbers, and prepares entries for the person to confirm. Open questions go to a language model if one is set up.
+import { STUDY, studyDay } from './study.js';
 import { GOALS } from './goals.js';
 import * as S from './store.js';
 import * as T from './state.js';
@@ -362,6 +363,7 @@ export function facts(share) {
     `Yesterday's food: ${T.eaten(addDays(S.today(), -1)).map((r) => r.data.name).slice(0, 12).join(', ') || 'not written down'}`,
     `Today so far: ${S.get(`steps:${S.today()}`)?.n ?? 'not told'} steps, slept ${S.get(`sleep:${S.today()}`)?.n ?? 'not told'} h, exercise ${T.workouts(S.today()).map((r) => `${r.data.name} ${r.data.mins} min`).join(', ') || 'not done yet'}`,
     `Reminders: ${settings().own.filter((r) => !r.day || r.day >= S.today()).slice(0, 15).map((r) => `${r.med && !share ? 'a medicine' : r.text} ${r.day || 'daily'} ${r.time}`).join('; ') || 'none'}`,
+    p.job === 'student' && `A student, no job. Study: ${studyDay().map(([id, from, to]) => `${STUDY[id][1]} ${from} to ${to}`).join(', ') || 'times not told'}`,
     `Exercise equipment: ${T.gearNames(p.move) || 'none'}`,
     p.conditions.length ? 'The person has a health condition. Remind them to check with their doctor.' : '',
   ];

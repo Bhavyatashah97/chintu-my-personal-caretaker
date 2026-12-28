@@ -46,7 +46,7 @@ export function question(topic, bell, day) {
   const f = facts(bell, day);
   return [
     { role: 'system', content: `You are Chintu, a tiny funny garlic clove with glasses who takes loving care of one person in India. Write ONE phone notification in very simple English: one or two short sentences, at most 100 characters. Warm, cute, a little funny, never strict. You may write {name} once where the first name goes. Never mention weight, calories, body, illness, medicine, periods, guilt, or numbers you were not given. Do not name egg, meat, fish or alcohol. At most one emoji. Give only the text.` },
-    { role: 'user', content: `Topic: ${ABOUT[topic]}${bell.soft ? '' : ` Their wish: ${AIMS[bell.goal] || AIMS.healthy}.`}${topic === 'workout' && f.workout ? ` Workout today: ${f.workout}.` : ''}${(bell.recent || []).length ? ` Write something quite different from: ${bell.recent.slice(-4).map((x) => `"${f.name ? x.replaceAll(f.name, '{name}') : x}"`).join(' ')}` : ''}` },
+    { role: 'user', content: `Topic: ${ABOUT[topic]}${bell.study ? ' They are a student: speak of study or class, never of work or an office.' : ''}${bell.soft ? '' : ` Their wish: ${AIMS[bell.goal] || AIMS.healthy}.`}${topic === 'workout' && f.workout ? ` Workout today: ${f.workout}.` : ''}${(bell.recent || []).length ? ` Write something quite different from: ${bell.recent.slice(-4).map((x) => `"${f.name ? x.replaceAll(f.name, '{name}') : x}"`).join(' ')}` : ''}` },
   ];
 }
 const NOT = /\b(weigh\w*|kilos?|kgs?|calori\w*|kcal|fat|fatty|skinny|thin|period|pill|medicine|guilt\w*|cheat\w*|lazy|shame|punish\w*|fail\w*|starv\w*|fasting|burn\w*|eggs?|chicken|fish|meat|mutton|beef|pork|beer|wine|alcohol|ai|bot|assistant)\b|https?:|[<>*_#[\]]/i;

@@ -77,6 +77,8 @@ export const page = (top, ...children) => h('main', { class: 'page' }, top, h('d
 export const cardHead = (name, color, title, right) => h('header', {}, name && badge(name, color), h('h2', {}, title), right && h('b', {}, right));
 export const stepBar = (at, count, text = `Step ${at} of ${count}`) => h('div', { class: 'step-bar', role: 'img', 'aria-label': text }, Array.from({ length: count }, (_, i) => h('i', { class: i < at ? (i === at - 1 ? 'on now' : 'on') : '' })));
 export const tickBox = () => h('i', { class: 'tick' }, icon('check'));
+// A choice as a picture with its name. The chosen one has a tick.
+export const tile = (on, onclick, art, ...name) => h('button', { type: 'button', class: `tile ${on ? 'on' : ''}`, 'aria-pressed': String(!!on), onclick }, art, h('b', {}, name), tickBox());
 
 // A card that is closed until the person opens it. What is open stays open while the app is open.
 // `inside` is made only when it is needed.

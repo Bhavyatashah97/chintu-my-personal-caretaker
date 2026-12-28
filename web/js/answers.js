@@ -44,7 +44,7 @@ export async function takeAnswers() {
 }
 const inside = (pass) => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(pass.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))); } catch { return {}; } };
 async function give(what, answer) {
-  const local = () => { const p = T.profile(); const { text, next } = replyTo(what.topic, answer, { name: p.name.trim().split(/\s+/)[0], soft: !T.limited() }); return { text, topic: next, ask: ASK[next], pass: '' }; };
+  const local = () => { const p = T.profile(); const { text, next } = replyTo(what.topic, answer, { name: p.name.trim().split(/\s+/)[0], soft: !T.limited(), study: p.job === 'student' }); return { text, topic: next, ask: ASK[next], pass: '' }; };
   try {
     const reply = await fetch('/api/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass: what.pass, answer }) });
     if (!reply.ok) throw new Error('not taken');

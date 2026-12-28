@@ -6,7 +6,8 @@ import { dock, undock } from './dock.js';
 import { apply } from './theme.js';
 import * as C from './cloud.js';
 import { loginPage } from './login.js';
-import { maybeInvite, startBells } from './bells.js';
+import { maybeInvite, openTimes, startBells } from './bells.js';
+import { isStudent } from './study.js';
 import { openAsk } from './answers.js';
 import { allPictures } from './pics.js';
 import { showAs, wake } from './figure.js';
@@ -92,7 +93,7 @@ function draw() {
   if (S.link.server && !S.link.trusted) { connect(); return; }
   if (C.needed() && !C.person()) { login(); return; }
   const p = T.profile();
-  if (!p) { setting = true; S.forget(); clearChat(); undock(); document.documentElement.dataset.page = 'setup'; onboarding(root, () => { setting = false; T.ui.finishing = false; T.ui.page = 'today'; enter(); draw(); }); return; }
+  if (!p) { setting = true; S.forget(); clearChat(); undock(); document.documentElement.dataset.page = 'setup'; onboarding(root, () => { setting = false; T.ui.finishing = false; T.ui.page = 'today'; enter(); draw(); if (isStudent()) openTimes(); }); return; }
   if (T.ui.page === 'cycle' && !p.cycle) T.ui.page = 'today';
   showAs(p.sex);
   const top = scrollY;

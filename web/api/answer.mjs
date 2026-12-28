@@ -16,7 +16,7 @@ export async function run(env, { pass, answer }, { now = Date.now(), get = fetch
     if (!row) return null;
     const { bell } = row;
     const heard = bell.heard?.day === spot.day ? bell.heard : { day: spot.day, said: {} };
-    const reply = replyTo(spot.topic, answer, { name: bell.name, soft: !!bell.soft, tries: spot.tries || 0, random });
+    const reply = replyTo(spot.topic, answer, { name: bell.name, soft: !!bell.soft, study: !!bell.study, tries: spot.tries || 0, random });
     const key = spot.topic === 'why' || spot.topic === 'push' ? spot.topic : spot.id;
     const change = {
       heard: { day: spot.day, said: { ...heard.said, [key]: answer } },

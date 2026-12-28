@@ -1,5 +1,6 @@
 // What the helper says by himself, and when. `dayNow` looks at the day of the person, `nextNudge` gives the one message
 // that is needed now, or null. Nothing here draws anything. Moods and the period stay on the person's own devices, or in their account after a login.
+import { atBooks } from './study.js';
 import { findings } from './insight.js';
 import { remindText } from './moments.mjs';
 import * as S from './store.js';
@@ -130,7 +131,8 @@ const LATER = ['Later', 'later'];
 const soft = (s) => ['tired', 'low'].includes(s.mood?.id) || s.period?.day === 1 || s.period?.day === 2;
 const between = (s, from, to) => s.t >= from && s.t < to;
 // Between two meals of the day a break from work can fit.
-const atWork = (s) => s.weekday < 6 && (between(s, clock(10), clock(13)) || between(s, clock(14, 30), clock(18)));
+const atWork = (s) => (T.profile().job === 'student' && settings().study ? atBooks(s.t) : inOffice(s));
+const inOffice = (s) => s.weekday < 6 && (between(s, clock(10), clock(13)) || between(s, clock(14, 30), clock(18)));
 
 // Each with its button
 const EYES = ['I looked away', 'eyes'];

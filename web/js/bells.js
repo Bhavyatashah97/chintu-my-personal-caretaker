@@ -9,7 +9,8 @@ import { minutesOf } from './swap.js';
 import { openAsk, saidOn, takeAnswers } from './answers.js';
 import { NAME } from './helper.js';
 import { timeButton } from './timepick.js';
-import { h, button, sheet, toast, pic, stepper } from './ui.js';
+import { STUDY, classes, isStudent, isTime, saveStudy, study, studyDay } from './study.js';
+import { h, button, sheet, toast, pic, stepper, tile } from './ui.js';
 import { living } from './alive.js';
 import { answerRing } from './voice.js';
 import { MAIN, place } from './moments.mjs';
@@ -56,16 +57,18 @@ export function bell(day = S.today()) {
   const done = C.doneOn(day);
   const days = Array.from({ length: 7 }, (_, i) => dayAfter(day, i)).map((d) => [d, T.planOn(d).list]).filter(([, list]) => list.length);
   const plan = Object.fromEntries(days.map(([d, list]) => [d, workoutName(list)]));
+  const learns = isStudent(p);
+  const lessons = learns && classes();
   const eaten = (slot) => T.isSkipped(slot, day) || T.mealOn(slot, day).rows.some((r) => r.rec); // nothing more to ask
   return {
     name: (p.name || '').trim().split(/\s+/)[0]?.slice(0, 20) || '', goal: p.goal, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
-    times: { ...times(), bed: set.bed }, off: set.off, allow: allow(), main: set.main || MAIN, office: p.job !== 'home', often: set.often || 'normal', every: C.breakEvery(), meals: Object.fromEntries(Array.from({ length: 7 }, (_, i) => dayAfter(day, i)).map((d) => [d, SLOTS.filter((slot) => T.mealOn(slot, d).rows.length)]).filter(([, slots]) => slots.length)), mins: Object.fromEntries(days.map(([d, list]) => [d, Math.round(minutesOf(list))])), own: set.own.filter((r) => !r.day || r.day >= day).slice(0, 30).map(({ id, text, time, day: on, med }) => ({ id, text: med ? '' : text, time, ...(on && { day: on }), ...(med && { med }) })),
+    times: { ...times(), ...lessons, bed: set.bed }, off: set.off, allow: allow(), main: set.main || MAIN, office: learns ? !!lessons : p.job !== 'home', study: learns, desk: (learns && studyDay().find(([id]) => id === 'self')?.slice(1)) || null, often: set.often || 'normal', every: C.breakEvery(), meals: Object.fromEntries(Array.from({ length: 7 }, (_, i) => dayAfter(day, i)).map((d) => [d, SLOTS.filter((slot) => T.mealOn(slot, d).rows.length)]).filter(([, slots]) => slots.length)), mins: Object.fromEntries(days.map(([d, list]) => [d, Math.round(minutesOf(list))])), own: set.own.filter((r) => !r.day || r.day >= day).slice(0, 30).map(({ id, text, time, day: on, med }) => ({ id, text: med ? '' : text, time, ...(on && { day: on }), ...(med && { med }) })),
     soft: ['eating', 'pregnant', 'breastfeeding'].some(has), drink: !has('kidney') && !has('heart'), goalMl: Math.round(T.goalWater()), stepGoal: C.stepGoal(), plan,
     today: { day, ml: Math.round(T.water(day)), ...Object.fromEntries(SLOTS.map((slot) => [slot, eaten(slot)])), moved: S.list('workout', day).length > 0 || T.isSkipped('workout', day), steps: S.get(`steps:${day}`)?.n || 0, teeth: !!done.teeth, own: done.own || [], said: saidOn(day) },
   };
 }
 // The parts that decide when a message comes. When they change, the next moment is looked for again.
-const clockPart = ({ times: t, off, own, zone, plan, allow: a, main, office, mins, often, every }) => JSON.stringify([t, off, own, zone, plan, a, main, office, mins, often, every]);
+const clockPart = ({ times: t, off, own, zone, plan, allow: a, main, office, desk, mins, often, every }) => JSON.stringify([t, off, own, zone, plan, a, main, office, desk, mins, often, every]);
 let sent = '';
 let clock = '';
 let soon = 0;
@@ -137,14 +140,40 @@ export function openTimes(done = () => {}) {
   const set = { ...times(), bed: C.settings().bed };
   let steps = C.stepGoal();
   let every = C.breakEvery();
+  const learns = isStudent();
+  const places = study();
+  const line = (art, name, ...right) => h('div', {}, pic(art), h('b', {}, name), right);
+  const usual = ([key, art, name]) => [set[key], line(art, name, timeButton(set[key], (v) => { set[key] = v; if (learns) draw(); }, { label: name }))];
+  const lesson = ([id]) => {
+    const [art, name] = STUDY[id];
+    const time = (n, label) => timeButton(places.hours[id][n], (v) => { places.hours[id] = places.hours[id].map((old, i) => (i === n ? v : old)); draw(); }, { label: `${name} ${label}` });
+    return [places.hours[id][0], line(art, name, h('span', { class: 'from-to' }, time(0, 'starts'), 'to', time(1, 'ends')))];
+  };
+  const day = h('div', { class: 'day-rows' });
+  // A student has the places of study instead of work, and every line stands where its time is.
+  const draw = () => {
+    if (!learns) { day.replaceChildren(...DAY.map((row) => usual(row)[1])); return; }
+    const rows = [...DAY.filter(([key]) => !['from', 'to', 'bed'].includes(key)).map(usual), ...studyDay(places).map(lesson)];
+    // A workout without a time stands right after waking up.
+    day.replaceChildren(...rows.sort(([a], [b]) => (a || set.wake).localeCompare(b || set.wake)).map(([, row]) => row), usual(DAY.at(-1))[1]);
+  };
+  const where = h('div', { class: 'tiles study' }, Object.entries(STUDY).map(([id, [art, name]]) => {
+    const node = tile(places.on.includes(id), () => { const on = !places.on.includes(id); places.on = on ? [...places.on, id] : places.on.filter((x) => x !== id); node.classList.toggle('on', on); node.setAttribute('aria-pressed', String(on)); draw(); }, pic(art), name);
+    return node;
+  }));
+  draw();
   sheet('My day', ({ close }) => [
-    h('div', { class: 'card day-times' }, DAY.map(([key, art, name]) => h('div', {}, pic(art), h('b', {}, name), timeButton(set[key], (v) => { set[key] = v; }, { label: name }))),
+    learns && h('div', { class: 'stack study-part' }, h('h2', { class: 'title' }, 'Where do you study?'), where),
+    h('div', { class: 'card day-times' }, day,
       h('div', {}, pic('water'), h('b', {}, 'Water and washroom break every'), stepper(every, (v) => { every = v; }, { min: 30, max: 240, step: 30, label: 'Time between breaks', text: hours })),
       h('div', {}, pic('👟'), h('b', {}, 'Steps'), stepper(steps, (v) => { steps = v; }, { min: 2000, max: 20000, step: 500, label: 'Steps a day', text: (v) => v.toLocaleString('en-IN') }))),
     button('Save', () => {
       const { bed, ...rest } = set;
       // Only the workout may stay open, not everyone has a fixed time.
       if ([bed, rest.wake, rest.breakfast, rest.lunch, rest.dinner, rest.from, rest.to].some((x) => !/^\d\d:\d\d$/.test(x))) { toast('Please fill in the times'); return; }
+      const wrong = learns && studyDay(places).find(([, from, to]) => !isTime(from) || !isTime(to) || from >= to);
+      if (wrong) { toast(`${STUDY[wrong[0]][1]}: the end must come after the start`); return; }
+      if (learns) saveStudy(places);
       C.saveSettings({ bed, times: rest, every });
       if (steps !== C.stepGoal()) T.saveProfile({ stepGoal: steps });
       close();

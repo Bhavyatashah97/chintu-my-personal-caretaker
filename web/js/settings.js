@@ -19,20 +19,24 @@ import { openVoice } from './voice.js';
 import { isStill, living, setStill } from './alive.js';
 
 // Opens one or more of the first questions again.
-export function editStep(ids) {
+export function editStep(ids, done = () => {}) {
   ids = [ids].flat();
   const d = draft();
+  const was = T.profile().job;
   const has = (...list) => list.some((id) => ids.includes(id));
   sheet(STEPS[ids[0]].title, ({ redraw, close }) => {
     const error = h('p', { class: 'error center', role: 'alert' });
     return [ids.map((id, i) => [i > 0 && h('h2', { class: 'title' }, STEPS[id].title), STEPS[id].show(d, redraw)]), h('div', { class: 'foot stack' }, error, button('Save', () => {
+      // Somebody who is a student now has another day.
+      const then = () => (d.job === 'student' && was !== 'student' ? openTimes() : done());
       const problem = ids.map((id) => STEPS[id].done(d)).find(Boolean);
       if (problem) { error.textContent = problem; showBad(lastSheet()); return; }
       // The goal weight does not fit the new body any more: it is asked again.
-      if (has('you', 'body') && STEPS.goal.done(d)) { d.goalWeight = null; save(d); close(); editStep('goal'); return; }
+      if (has('you', 'body') && STEPS.goal.done(d)) { d.goalWeight = null; save(d); close(); editStep('goal', then); return; }
       if (has('diet') && STEPS.likes.done(d)) { save(d); close(); editStep('likes'); return; }
       save(d);
       close();
+      then();
     }, { kind: 'primary wide tall', icon: 'check' }))];
   }, { full: true, color: 'slim', hint: ids.length > 1 ? '' : STEPS[ids[0]].ask });
 }
@@ -85,6 +89,8 @@ function openBrain() {
 
 const colourName = () => { const look = choice(); return { light: 'Light', dark: 'Dark', season: look.season === 'auto' ? `Festival, now ${LOOKS[lookFor(S.today())].name}` : LOOKS[look.season].name }[look.mode]; };
 
+// Goes up with every release, together with package.json and CACHE in sw.js.
+const VERSION = '1.80.0';
 // Everything about the app itself, in groups, like the settings of a phone.
 export function openSettings() {
   sheet('Settings', ({ redraw }) => {
@@ -101,6 +107,7 @@ export function openSettings() {
       group(NAME, toggle('helper', 'c-ai', 'Plays around', !isStill(), (on) => { setStill(!on); T.ui.draw(); }),
         (me || S.link.ai) && toggle('❤️', 'c-cor', 'Knows my weight, health and period', T.shares(), (on) => T.saveProfile({ shareWithAi: on })),
         S.link.laptop && row('💡', 'c-ai', 'Who answers', BRAINS[S.link.ai || '']?.[0], openBrain)),
+      h('p', { class: 'version' }, `Version ${VERSION}`),
     ];
   }, { full: true, color: 'slim' });
 }

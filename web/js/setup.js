@@ -1,6 +1,6 @@
 // The questions at the start. The same screens are used later in More to change an answer.
 import * as S from './store.js';
-import { h, icon, ask, button, chip, segment, field, numberInput, vegMark, nice, pic, band, pickRow, tickBox, stepBar, ring, count, party, helper, showBad } from './ui.js';
+import { h, icon, ask, button, chip, segment, field, numberInput, vegMark, nice, pic, band, pickRow, tickBox, tile, stepBar, ring, count, party, helper, showBad } from './ui.js';
 import { ACTIVITY, CONDITIONS, healthyRange, dailyPlan, bmi } from './health.js';
 import { GOALS, WAIST, wayOf } from './goals.js';
 import { CARE } from './care.js';
@@ -13,7 +13,6 @@ import * as T from './state.js';
 import { whereKept } from './cloud.js';
 
 const card = (on, onclick, art, title, hint) => pickRow({ on, onclick, title, hint, art: pic(art) });
-const tile = (on, onclick, art, ...name) => h('button', { type: 'button', class: `tile ${on ? 'on' : ''}`, 'aria-pressed': String(!!on), onclick }, art, h('b', {}, name), tickBox());
 const toggle = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 const feet = (cm) => { const inches = Math.round(cm / 2.54); return [Math.floor(inches / 12), inches % 12]; };
 // One number in big letters, with its picture and its unit

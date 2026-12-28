@@ -65,14 +65,15 @@ export function moments(bell, day) {
   const plan = bell.plan || {};
   const trains = t.workout && (plan[day] || !Object.keys(plan).length);
   const start = trains ? minutes(t.workout) : null;
-  if (trains) { add('workout', start - 15); add('exercise', start + (bell.mins?.[day] || 60) + 10); } else if (plan[day] || !Object.keys(plan).length) add('exercise', to + 100);
+  if (trains) { add('workout', start - 15); add('exercise', start + (bell.mins?.[day] || 60) + 10); } else if (plan[day] || !Object.keys(plan).length) add('exercise', bell.study ? Math.max(to + 30, Math.min(to + 100, bed - 60)) : to + 100); // evening classes can end late
   if (!trains || start - 15 - wake > 90) add('morning', wake + 10);
   const early = Math.min(Math.max(after(t.breakfast), wake + 45) + 30, lunch - 60);
   add('breakfast', Math.abs(early - (from - 25)) < 30 ? from - 55 : early); // not right next to the question before work
   add('lunch', lunch + 45);
   add('dinner', dinner + 45);
   if (weekday(day) < 6 && bell.office !== false) { add('before', from - 25); add('after', to + 15); }
-  add('work', from + (to - from) * 0.65);
+  const [sits, ends] = bell.desk ? bell.desk.map(after) : [from, to]; // a student studies at home then
+  add('work', sits + (ends - sits) * 0.65);
   add('craving', Math.max(to - 60, lunch + 150));
   add('goal', dinner - 60);
   add('walk', dinner + 75);
@@ -126,6 +127,7 @@ export function remindText(what, name, n = 0) {
   return (first ? line.replace('{name}', () => first) : line.replace(/^\{name\}, |,? \{name\}/, '')).replace(/^./, (c) => c.toUpperCase()).replace('{what}', () => what);
 }
 const AWAY = [2, 4, 7, 14, 21, 28];
+const CLASS = { before: 'classbefore', after: 'classafter' };
 const later = (a, b) => (!b || (a && a > b) ? a : b);
 // Gives { topic, text? } for a moment, or null when nothing is needed. `heard` is what was answered already.
 export function decide(bell, spot, now) {
@@ -147,7 +149,7 @@ export function decide(bell, spot, now) {
   if (idle >= 2) return id === 'goal' && AWAY.includes(idle) ? { topic: 'missed' } : null;
   if (!spot.again && said[spot.id]) return null;
   if (spot.again && ['yes', 'good'].includes(said[spot.id])) return null;
-  if (['breakfast', 'lunch', 'dinner'].includes(id)) return bell.soft || did[id] ? null : { topic: id, ...(bell.meals?.[day]?.includes(id) && { words: 'planned', ask: PLANNED }) };
+  if (['breakfast', 'lunch', 'dinner'].includes(id)) return bell.soft || did[id] ? null : { topic: id, ...(bell.meals?.[day]?.includes(id) && { words: 'planned', ask: PLANNED }), ...(bell.study && id === 'lunch' && !bell.meals?.[day]?.includes(id) && { words: 'classlunch' }) };
   // After "Not today" before the workout he does not ask about it again, only when they agreed on 10 minutes.
   if (id === 'exercise' && (said.workout === 'no' || (said.workout === 'yes' && said.push === 'yes'))) return null;
   if (id === 'exercise' || (id === 'workout' && spot.again)) return did.moved ? null : { topic: 'exercise', words: bell.plan?.[day] ? 'trained' : bell.times?.workout ? 'exercise' : 'moved' };
@@ -157,7 +159,8 @@ export function decide(bell, spot, now) {
   if (POOL.includes(id)) {
     if (id === 'craving' && bell.soft) return null;
     if (id === 'walk' && (did.moved || (did.steps || 0) >= (bell.stepGoal || 7000))) return null;
-    return { topic: id === 'goal' && bell.soft ? 'love' : id };
+    return { topic: id === 'goal' && bell.soft ? 'love' : id, ...(bell.study && id === 'work' && { words: 'books' }) };
   }
-  return { topic: id };
+  // A student hears about classes, not about work.
+  return { topic: id, ...(bell.study && CLASS[id] && { words: CLASS[id] }) };
 }

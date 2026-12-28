@@ -13,6 +13,7 @@ import { LOOKS, choice, setLook } from './theme.js';
 import { STEPS, draft, save } from './setup.js';
 import { doPlan, dayDone } from './move.js';
 import { times } from './bells.js';
+import { STUDY, isStudent, saveStudy, study } from './study.js';
 import { nice, dateText, portionName } from './ui.js';
 import { afterWeight } from './insight.js';
 import { logWalk, walkNow } from './steps.js';
@@ -193,9 +194,21 @@ const DOINGS = {
   },
   // The times of the day: Chintu speaks around them
   times: {
-    check: (a) => { const set = Object.fromEntries(Object.keys(DAYTIMES).filter((k) => isTime(a[k])).map((k) => [k, a[k]])); return Object.keys(set).length ? set : null; },
-    line: (a) => ['🌅', Object.keys(DAYTIMES).filter((k) => a[k]).map((k) => `${DAYTIMES[k]} ${C.timeText(a[k])}`).join(', '), 'My day'],
-    run: ({ type, bed, ...set }) => C.saveSettings({ ...(bed && { bed }), times: { ...times(), ...set } }),
+    check: (a) => {
+      const learns = isStudent();
+      const set = Object.fromEntries(Object.keys(DAYTIMES).filter((k) => isTime(a[k]) && !(learns && ['from', 'to'].includes(k))).map((k) => [k, a[k]]));
+      // A student: "college": "09:00-15:00", or "off"
+      if (learns) for (const id of Object.keys(STUDY)) { const text = String(a[id] || ''); const [from, to] = text.split(/ ?(?:-|–|to) ?/); if (text === 'off' || (isTime(from) && isTime(to) && from < to)) set[id] = text === 'off' ? text : `${from}-${to}`; }
+      return Object.keys(set).length ? set : null;
+    },
+    line: (a) => ['🌅', [...Object.keys(DAYTIMES).filter((k) => a[k]).map((k) => `${DAYTIMES[k]} ${C.timeText(a[k])}`), ...Object.keys(STUDY).filter((id) => a[id]).map((id) => `${STUDY[id][1]} ${a[id] === 'off' ? 'off' : a[id].split('-').map(C.timeText).join(' to ')}`)].join(', '), 'My day'],
+    run: ({ type, bed, ...set }) => {
+      const places = study();
+      const told = Object.keys(STUDY).filter((id) => set[id]);
+      for (const id of told) { places.on = places.on.filter((x) => x !== id); if (set[id] !== 'off') { places.on.push(id); places.hours[id] = set[id].split('-'); } delete set[id]; }
+      if (told.length) saveStudy(places);
+      if (bed || Object.keys(set).length) C.saveSettings({ ...(bed && { bed }), ...(Object.keys(set).length && { times: { ...times(), ...set } }) });
+    },
   },
   // Which messages come, and how many
   messages: {
