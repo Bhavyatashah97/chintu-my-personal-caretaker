@@ -44,11 +44,11 @@ export const BODY_CARE = {
 
 export const MOOD_CARE = {
   Happy: { icon: '😊', title: 'So good to see that', foods: [['soyabhurji', 'A lot of protein'], ['sproutschaat', 'Fresh, with protein']], tip: 'Enjoy it. A good day for a workout you like.' },
-  'Mood swings': { icon: '🎭', title: 'Every mood is okay here', ease: ['breathe', 'feed'], foods: [['daliyaveg', 'Slow energy that stays longer'], ['curd', 'Calcium'], ['roastedchana', 'A small snack between meals']],
+  'Mood swings': { icon: '🎭', title: 'Every mood is okay here', ease: ['breathe', 'jump'], foods: [['daliyaveg', 'Slow energy that stays longer'], ['curd', 'Calcium'], ['roastedchana', 'A small snack between meals']],
     tip: 'Small meals more often keep your energy steady. Less tea, coffee and sugar can also help.' },
   Sad: { icon: '😔', title: 'A soft day for you', ease: ['jump', 'rain'], foods: [['khichdi', 'Warm, simple comfort food'], ['hotcocoa', 'A warm hug in a cup'], ['banana', 'Easy when you do not feel like cooking'], ['milkwalnut', 'Warm and filling']],
     tip: 'Talk to someone you like, or walk outside for 10 minutes.', doctor: 'Very sad before every period? Tell a doctor, there is treatment. To talk to someone now, call Tele-MANAS on 14416. It is free, day and night.' },
-  Angry: { icon: '😤', title: 'Let it out', ease: ['breathe', 'feed'], foods: [['popcorn', 'Something to crunch'], ['coconutwater', 'Cool and light'], ['guava', 'Something to bite']],
+  Angry: { icon: '😤', title: 'Let it out', ease: ['breathe', 'jump'], foods: [['popcorn', 'Something to crunch'], ['coconutwater', 'Cool and light'], ['guava', 'Something to bite']],
     tip: 'Hunger makes it worse, so eat on time.' },
   Worried: { icon: '😟', title: 'One slow breath first', ease: ['breathe', 'rain'], foods: [['oatsmasala', 'Slow energy that stays longer'], ['haldimilk', 'Warm, without caffeine']],
     tip: 'Drink less tea and coffee today.' },

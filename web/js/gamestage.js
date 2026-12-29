@@ -1,4 +1,4 @@
-// What both games share: the full screen, the loop, soft sounds, sparkles and small drawings.
+// What the games share: the full screen, the loop, soft sounds, sparkles and small drawings.
 import { Chintu, ACTS } from './chintu.js';
 
 export const { sin, cos, min, max, abs, hypot, PI, random, round } = Math;
@@ -11,6 +11,7 @@ let air; let quiet = (() => { try { return localStorage.getItem(KEY) === 'off'; 
 export const isQuiet = () => quiet;
 export function setQuiet(v) { quiet = v; try { localStorage.setItem(KEY, v ? 'off' : 'on'); } catch { /* private window */ } }
 export function wakeSound() { if (quiet) return; try { air ||= new (window.AudioContext || window.webkitAudioContext)(); if (air.state === 'suspended') air.resume(); } catch { /* no sound here */ } }
+export const speaker = () => air || null; // for gamesound.js
 export function note(n, { loud = 0.16, long = 0.9, kind = 'sine', slide = 0, late = 0 } = {}) {
   if (quiet || !air || air.state !== 'running') return;
   const t = air.currentTime + late; const f = 261.6 * 2 ** ((12 * Math.floor(n / 5) + NOTES[((n % 5) + 5) % 5]) / 12);
@@ -71,7 +72,7 @@ export function stage(node, game) {
   canvas.addEventListener('pointermove', (e) => (e.getCoalescedEvents?.() || [e]).forEach((x) => game.move?.(...at(x))));
   for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => game.up?.());
   const key = (e) => { if (game.key?.(e.key, e.type === 'keydown')) { wakeSound(); e.preventDefault(); } };
-  const seen = () => { if (!document.hidden && on) { last = performance.now(); } };
+  const seen = () => { if (!on) return; if (document.hidden) game.hide?.(); else last = performance.now(); };
   const watch = new ResizeObserver(fit); watch.observe(node); addEventListener('keydown', key); addEventListener('keyup', key); document.addEventListener('visibilitychange', seen);
   fit(); last = performance.now(); frame = requestAnimationFrame(go);
   return { game, stop() { on = false; cancelAnimationFrame(frame); watch.disconnect(); removeEventListener('keydown', key); removeEventListener('keyup', key); document.removeEventListener('visibilitychange', seen); canvas.remove(); } };
