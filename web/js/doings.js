@@ -3,7 +3,7 @@
 import * as S from './store.js';
 import * as T from './state.js';
 import * as C from './caring.js';
-import { allowed, MORNING_DRINKS } from './foods.js';
+import { allowed, cookable, MORNING_DRINKS } from './foods.js';
 import { clash } from './care.js';
 import { PARTS, fitsIn } from './mealplan.js';
 import { addDays } from './cycle.js';
@@ -11,7 +11,9 @@ import { CARDIO, kcalIn } from './exercises.js';
 import { GOALS, wayOf } from './goals.js';
 import { LOOKS, choice, setLook } from './theme.js';
 import { STEPS, draft, save } from './setup.js';
-import { doPlan, dayDone } from './move.js';
+import { doPlan } from './move.js';
+import { dayDone, dayParts, setPart } from './dayparts.js';
+import { canMove } from './skipmeal.js';
 import { times } from './bells.js';
 import { STUDY, isStudent, saveStudy, study } from './study.js';
 import { nice, dateText, portionName } from './ui.js';
@@ -65,8 +67,14 @@ export function reminderCalled(text) {
 const SPORT = [[/brisk|fast walk/, 'brisk'], [/treadmill/, 'treadmill'], [/walk|chal|ghoom|stroll/, 'walk'], [/jog/, 'jog'], [/run|daud/, 'run'], [/skip|rope/, 'skip'], [/zumba/, 'zumba'], [/danc|nach/, 'dance'], [/surya/, 'surya'], [/yoga/, 'yoga'], [/stretch/, 'stretch'], [/swim|tair/, 'swim'], [/exercise bike|spinning/, 'bike'], [/cycl|bicycle|bike/, 'cycle'], [/badminton/, 'badminton'], [/table tennis|ping/, 'tabletennis'], [/cricket/, 'cricket'], [/stair|seedh/, 'stairs'], [/box/, 'kickbox'], [/hoop/, 'hoop'], [/aerobic/, 'aerobics'], [/row/, 'rowing']];
 const sportOf = (name) => { const id = SPORT.find(([is]) => is.test(low(name)))?.[1]; return CARDIO.find((c) => c.id === id) || CARDIO.find((c) => low(c.name) === low(name)) || null; };
 
+// Parts of today's workout in a sentence: "cardio", "abs", "warm up". Gives the names as the app writes them.
+const PARTWORD = { 'Warm-up': /\bwarm ?-?up\b/, 'Cool-down': /\bcool ?-?down\b/, Cardio: /\bcardio\b/, HIIT: /\bhiit\b/, Abs: /\b(abs|core|stomach)\b/ };
+const partsIn = (text, day = S.today()) => [...new Set(dayParts(day).map((p) => p.name))].filter((name) => (PARTWORD[name] || new RegExp(`\\b${low(name).split(/ and | /)[0].replace(/s$/, '')}s?\\b`)).test(low(text)));
+const openPart = (name, day) => dayParts(day).some((p) => p.name === name && p.state === 'open');
+const markPart = (name, day, state) => dayParts(day).filter((p) => p.name === name && p.state === 'open').forEach((p) => setPart(day, p.key, state));
+
 const TOPICS = { water: ['water'], food: ['food', 'tips'], steps: ['walk'], workout: ['move'], breaks: ['work'], teeth: ['teeth'], sleep: ['sleep'], mood: ['mood'], medicine: ['medicine'], own: ['own'] };
-const PAGES = { today: 'Home', food: 'Food', move: 'Exercise', progress: 'Progress', health: 'Health', cycle: 'Period', settings: 'More', play: 'Games', reminders: 'Reminders', care: 'My care', brush: 'Brush with me', breathe: 'Breathe with me', rain: 'Rain sound', yoga: 'Gentle yoga', jump: 'Chintu Jump', feed: 'Feed Chintu', adventure: 'Chintu\'s Adventure' };
+const PAGES = { today: 'Home', food: 'Food', move: 'Exercise', progress: 'Progress', health: 'Health', cycle: 'Period', settings: 'More', play: 'Games', reminders: 'Reminders', care: 'My care', brush: 'Brush with me', breathe: 'Breathe with me', rain: 'Rain sound', yoga: 'Gentle yoga', jump: 'Chintu Jump', adventure: 'Chintu\'s Adventure' };
 const DAYTIMES = { wake: 'Wake up', workout: 'Workout', breakfast: 'Breakfast', from: 'Work starts', lunch: 'Lunch', to: 'Work ends', dinner: 'Dinner', bed: 'Sleep' };
 
 // Changes the profile like the pages do. Gives the words of what is wrong, or nothing.
@@ -99,9 +107,10 @@ const DOINGS = {
   // A planned meal or the workout was left out
   skip: {
     now: true,
-    check: (a) => { const what = a.what === 'workout' ? 'workout' : mealOf(a.what || a.meal); const day = dayFrom(a.day); return what && !isAhead(a) && !T.isSkipped(what, day) && (what === 'workout' ? T.planOn(day).list.length > 0 && !dayDone(day) : T.mealOn(what, day).rows.every((r) => !r.rec)) && { what, ...earlier(a) }; },
-    line: (a) => (a.what === 'workout' ? ['🏃', 'Workout', `Skipped ${onDay(a.day || S.today())}`] : ['🍽️', PARTS[a.what].name, `Skipped ${onDay(a.day || S.today())}`]),
-    run: (a) => T.skip(a.what, a.day),
+    check: (a) => { const what = a.what === 'workout' ? 'workout' : mealOf(a.what || a.meal); const day = dayFrom(a.day); const [part] = a.part && what === 'workout' && day ? partsIn(a.part, day) : []; if (part) return !isAhead(a) && openPart(part, day) && { what, part, ...earlier(a) }; return what && !isAhead(a) && !T.isSkipped(what, day) && (what === 'workout' ? T.planOn(day).list.length > 0 && !dayDone(day) : T.mealOn(what, day).rows.every((r) => !r.rec)) && { what, ...earlier(a) }; },
+    line: (a) => (a.what === 'workout' ? ['🏃', a.part || 'Workout', `Skipped ${onDay(a.day || S.today())}`] : ['🍽️', PARTS[a.what].name, `Skipped ${onDay(a.day || S.today())}`]),
+    // The calories of a skipped meal are not lost: he asks where they should go.
+    run: (a) => { if (a.part) { markPart(a.part, a.day || S.today(), 'skipped'); return null; } T.skip(a.what, a.day); const day = a.day || S.today(); return a.what !== 'workout' && canMove(a.what, day) ? { text: `${nice(T.freeOf(a.what, day))} calories are free now. Shall I give them to your other meals?`, does: T.takers(a.what, day).length > 1 ? [['Divide them', 'movecal', a.what, day], ['I choose the meal', 'choosecal', a.what, day]] : [[`Yes, to ${mealWord(T.takers(a.what, day)[0])}`, 'movecal', a.what, day]] } : null; },
   },
   // Puts a food in a meal that comes, when there is place for it
   plan: {
@@ -138,12 +147,14 @@ const DOINGS = {
       if (isAhead(a)) return null;
       const day = S.today();
       const mins = between(a.minutes, 1, 600);
+      const [part] = a.part && !earlier(a).day ? partsIn(a.part, day) : [];
+      if (part) return openPart(part, day) ? { part } : null;
       if (!earlier(a).day && (!mins || /^(plan|planned|my workout|workout)$/.test(low(a.name)))) if (T.planOn(day).list.length && !T.workouts(day).length && !dayDone(day)) return { plan: true };
       const sport = sportOf(a.name || '');
       return mins && words(a.name) ? { ...earlier(a), ...(sport && { sport: sport.id }), name: sport?.name || words(a.name, 40).replace(/^./, (c) => c.toUpperCase()), minutes: Math.round(mins) } : null;
     },
-    line: (a) => (a.plan ? ['💪', 'Workout', 'Done as planned'] : [CARDIO.find((c) => c.id === a.sport)?.icon || '⭐', a.name, `${a.minutes} min, about ${nice(burnOf(a))} cal${a.day ? `, ${onDay(a.day)}` : ''}`]),
-    run: (a) => { if (a.plan) doPlan(S.today()); else S.put('workout', { name: a.name, icon: CARDIO.find((c) => c.id === a.sport)?.icon || '⭐', mins: a.minutes, kcal: burnOf(a), plan: false, items: a.sport ? [{ id: a.sport, mins: a.minutes, pace: 'mid' }] : [] }, { day: a.day || S.today() }); },
+    line: (a) => (a.part ? ['💪', a.part, 'Done'] : a.plan ? ['💪', 'Workout', 'Done as planned'] : [CARDIO.find((c) => c.id === a.sport)?.icon || '⭐', a.name, `${a.minutes} min, about ${nice(burnOf(a))} cal${a.day ? `, ${onDay(a.day)}` : ''}`]),
+    run: (a) => { if (a.part) markPart(a.part, S.today(), 'done'); else if (a.plan) doPlan(S.today()); else S.put('workout', { name: a.name, icon: CARDIO.find((c) => c.id === a.sport)?.icon || '⭐', mins: a.minutes, kcal: burnOf(a), plan: false, items: a.sport ? [{ id: a.sport, mins: a.minutes, pace: 'mid' }] : [] }, { day: a.day || S.today() }); },
   },
   reminder: {
     now: true, rings: true,
@@ -226,13 +237,13 @@ const DOINGS = {
   clearweight: { check: () => (T.clearWeight && T.weights().length ? {} : null), line: () => ['scale', 'All my weights', 'Clear and start again'], run: () => { T.clearWeight(); } },
   // These only open something. The page of the chat does it (chat.js).
   open: { now: true, opens: true, check: (a) => (Object.hasOwn(PAGES, a.page) && (a.page !== 'cycle' || T.profile().cycle) ? { page: a.page } : null), line: (a) => ['✨', PAGES[a.page], 'Opening'] },
-  recipe: { now: true, opens: true, check: (a) => { const f = foodCalled(a.food || a.name, { any: true }); return f?.recipe && { food: f.id }; }, line: (a) => [T.allFoods()[a.food], T.allFoods()[a.food].name, 'Recipe'] },
+  recipe: { now: true, opens: true, check: (a) => { const f = foodCalled(a.food || a.name, { any: true }); return cookable(f) && { food: f.id }; }, line: (a) => [T.allFoods()[a.food], T.allFoods()[a.food].name, 'Recipe'] },
 };
 const burnOf = (a) => Math.round(kcalIn(a.sport || 'walk', a.minutes, T.weightNow(), 'mid'));
 
 // It is like that already, so there is nothing to do and nothing went wrong.
 const ALREADY = {
-  skip: (a) => T.isSkipped(a.what === 'workout' ? a.what : mealOf(a.what || a.meal), dayFrom(a.day) || undefined),
+  skip: (a) => (a.part && partsIn(a.part).length > 0) || T.isSkipped(a.what === 'workout' ? a.what : mealOf(a.what || a.meal), dayFrom(a.day) || undefined),
   unfood: (a) => !!words(a.food || a.name),
   unremind: () => true,
   took: (a) => !!reminderCalled(a.text),
@@ -279,7 +290,7 @@ export function doAll(list) {
 // ---------- plain sentences the app understands by itself ----------
 const clock = (text) => { const r = C.readReminder(`remind me x ${text}`); return r?.time || null; };
 const MEALS = [[/breakfast|nashta/, 'breakfast'], [/lunch|dopahar/, 'lunch'], [/dinner|raat ka/, 'dinner'], [/snack/, 'snack'], [/detox/, 'morning']];
-const PLACE = [[/\breminders?\b/, 'reminders'], [/\bmy care\b|care page/, 'care'], [/progress|graph|chart/, 'progress'], [/\bperiod|cycle page/, 'cycle'], [/health/, 'health'], [/\b(exercise|workout) ?(page|plan)?$/, 'move'], [/\b(food|diet|meals?) ?(page|plan)?$/, 'food'], [/\bhome\b/, 'today'], [/\b(settings?|more)\b/, 'settings'], [/\badventure\b/, 'adventure'], [/\bjump\b/, 'jump'], [/\bfeed\b/, 'feed'], [/\bgames?\b/, 'play']];
+const PLACE = [[/\breminders?\b/, 'reminders'], [/\bmy care\b|care page/, 'care'], [/progress|graph|chart/, 'progress'], [/\bperiod|cycle page/, 'cycle'], [/health/, 'health'], [/\b(exercise|workout) ?(page|plan)?$/, 'move'], [/\b(food|diet|meals?) ?(page|plan)?$/, 'food'], [/\bhome\b/, 'today'], [/\b(settings?|more)\b/, 'settings'], [/\badventure\b/, 'adventure'], [/\bjump\b/, 'jump'], [/\bgames?\b/, 'play']];
 // Gives { reply, actions }, or null when it is something else. Only clear orders, so a talk is never taken for one.
 export function readDoing(text) {
   const t = low(text).replace(/^(hey |hi |ok |okay |please |pls |chintu[, ]*|can you |could you |zara )+/, '').replace(/[.!]+$/, '');
@@ -287,7 +298,7 @@ export function readDoing(text) {
   const many = (type, a, reply) => { const { list } = checked([{ type, ...a }]); return list.length ? { reply, actions: list } : null; };
   let m = t.match(/^(?:open|show(?: me)?|go to|take me to|kholo|dikhao)\s+(?:the |my |mera |meri )?(.+?)(?: page| kholo| dikhao)?$/) || t.match(/^(?:let'?s |i want to )?(play)\b/);
   if (m) {
-    const page = m[1] === 'play' ? PLACE.slice(-4).find(([is]) => is.test(t))?.[1] || 'play' : PLACE.find(([is]) => is.test(m[1]))?.[1];
+    const page = m[1] === 'play' ? PLACE.slice(-3).find(([is]) => is.test(t))?.[1] || 'play' : PLACE.find(([is]) => is.test(m[1]))?.[1];
     const out = page && many('open', { page }, `Here we go: ${PAGES[page]}!`);
     if (out) return out;
   }
@@ -299,6 +310,18 @@ export function readDoing(text) {
   m = t.match(/\b(?:slept|sleep|soya|soyi)\b.*?\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|ghante)\b/) || t.match(/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|ghante)\b.*\b(?:slept|sleep last night|soya|soyi)\b/);
   if (m && !/should|need|want|chahiye|daily|every|usually|always|normally|\bonly .* a (day|night)|roz/.test(t)) return many('sleep', { hours: m[1] }, C.sleepReply(Number(m[1])).text);
   if (/\b(took|taken|had|kha li|le li|finished)\b/.test(t) && /\b(medicine|tablet|pill|dawai|goli)\b/.test(t)) { const out = many('took', { text: t }, 'Very good! That is done for today.'); if (out) return out; }
+  // "Cardio done, but I skipped abs": every piece of the sentence says what happened to its own part
+  if (t.split(' ').length < 18 && /\b(did|done|finished|completed|skip(ped)?|missed|kar liya|kiya|ho gaya|nahi)\b/.test(t) && !/yesterday|\bkal\b|should|want|will|tomorrow/.test(t) && partsIn(t).length) {
+    const NOT = /\b(skip(ped)?|missed|left|not|nahi|chhod\w*)\b|n['’ ]?t\b/;
+    const acts = []; let last = null;
+    for (const piece of t.replace(/\b(kiya|kari|ho gaya|kar liya)\b/g, '$1,').split(/,|;|\.|\bbut\b|\band\b|\baur\b|\bpar\b|\blekin\b/)) {
+      if (NOT.test(piece)) last = 'skip'; else if (/\b(did|done|finished|completed|kar liya|kiya|ho gaya)\b/.test(piece)) last = 'workout';
+      for (const part of partsIn(piece)) acts.push({ part, how: last });
+    }
+    const all = acts.map((x) => ({ part: x.part, how: x.how || acts.find((y) => y.how)?.how })).filter((x) => x.how);
+    const { list } = checked(all.map((x) => (x.how === 'skip' ? { type: 'skip', what: 'workout', part: x.part } : { type: 'workout', part: x.part })));
+    if (list.length) return { reply: list.every((a) => a.type === 'skip') ? 'That is okay. I marked only that as skipped, the rest still counts.' : list.some((a) => a.type === 'skip') ? 'Well done! I counted what you did and marked the rest as skipped.' : 'Well done! I counted it.', actions: list };
+  }
   if (/\b(did|done|finished|completed|kar liya|ho gaya|khatam)\b/.test(t) && /\b(workout|exercise|kasrat|gym)\b/.test(t) && !/\bnot\b|n't|nahi/.test(t)) { const out = many('workout', { name: 'plan' }, 'You did it! I am so proud of you. I wrote it down.'); if (out) return out; }
   if (/\b(skipped|missed|did ?n.?t (eat|have|do)|did not (eat|have|do)|nahi (khaya|khayi|kiya|kari|ki))\b/.test(t) && !/yesterday|kal\b|always|often|every|usually|last|week/.test(t) && t.split(' ').length < 10) {
     const what = /\b(workout|exercise|gym|kasrat)\b/.test(t) ? 'workout' : MEALS.find(([is]) => is.test(t))?.[1];

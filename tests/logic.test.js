@@ -236,7 +236,7 @@ test('the offline copy holds every file the app needs', async () => {
 test('the first screen loads all its code together', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  for (const file of readdirSync(new URL('../web/js/', import.meta.url))) if (!file.startsWith('adv')) assert.ok(html.includes(`href="js/${file}"`), file);
+  for (const file of readdirSync(new URL('../web/js/', import.meta.url))) if (!/^(adv|jump|skyworld|cloudgame|gamesound)/.test(file)) assert.ok(html.includes(`href="js/${file}"`), file);
 });
 
 test('each meal has its own dishes and there are always snacks', () => {

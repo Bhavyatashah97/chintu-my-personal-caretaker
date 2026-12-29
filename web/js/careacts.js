@@ -11,6 +11,8 @@ import { TIPS, sourcesOf } from './tips.js';
 import { COMFORT, hearts, raining } from './calm.js';
 import { FOOD } from './foods.js';
 import { openMeal } from './dishes.js';
+import { openMove } from './skipmeal.js';
+import { PARTS } from './mealplan.js';
 import { openRecipe } from './food.js';
 import { askWorkout } from './askworkout.js';
 import { openBreak } from './move.js';
@@ -91,6 +93,8 @@ export const ACTS = {
   teeth: () => { teethDone(); return { pose: 'sleep', text: 'All clean! Only water after this. Phone away soon, and sleep tight.' }; },
   food: addFood, meal: (slot) => openMeal(slot, S.today()),
   ate: (slot) => { T.tickAll(slot, C.careDay()); return { pose: 'cheer', text: slot === 'bed' ? 'Yummy! Now only the teeth are left.' : 'Good! I wrote it down for you.' }; },
+  movecal: (slot, day) => { const list = T.takers(slot, day); const parts = T.divide(T.freeOf(slot, day), list); T.moveFree(slot, day, list); return { pose: 'cheer', text: `Done! ${Object.entries(parts).map(([s, n]) => `${PARTS[s].name} +${n}`).join(', ')}. Now you can add a little more there.` }; },
+  choosecal: (slot, day) => { openMove(slot, day); return null; },
   hungry: () => ({ pose: 'love', text: 'Then please eat now. Your body needs it, and I wait here.' }),
   break: () => { openBreak(); return null; },
   rested: () => ({ pose: 'love', text: 'Good. Sit, breathe out, and do nothing for 5 minutes.' }),
@@ -99,7 +103,7 @@ export const ACTS = {
   rest: () => ({ pose: 'love', text: 'Resting is part of getting strong. Enjoy it.' }),
   calm: (id) => { COMFORT[id][2](); return id === 'rain' && raining() ? { pose: 'sleep', text: 'Close your eyes and listen to the rain.', do: [['Stop the rain', 'calm', 'rain']], long: true } : null; },
   // In the chat he tells all of it, anywhere else the page Progress shows it.
-  insight: () => { if (T.ui.page !== 'chat') { T.ui.slows = true; T.ui.go('progress'); return null; } const { reply, does } = mistakesAnswer(); return { pose: 'think', text: reply, do: does, long: true }; },
+  insight: () => { if (T.ui.page !== 'chat') { T.ui.track = 7; T.ui.go('progress'); return null; } const { reply, does } = mistakesAnswer(); return { pose: 'think', text: reply, do: does, long: true }; },
   weight: () => openWeight(), open: (page) => T.ui.go(page), omega: () => { T.ui.go('health'); T.ui.care = 'omega'; T.ui.draw(); },
   call: (number) => { location.href = `tel:${number}`; },
   better: (yes) => {

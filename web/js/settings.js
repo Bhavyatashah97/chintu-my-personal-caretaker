@@ -16,6 +16,7 @@ import { person } from './cloud.js';
 import { openAccount } from './login.js';
 import { canBells, openTimes, tryNow } from './bells.js';
 import { openVoice } from './voice.js';
+import { openAppSetup } from './appsetup.js';
 import { isStill, living, setStill } from './alive.js';
 
 // Opens one or more of the first questions again.
@@ -90,7 +91,7 @@ function openBrain() {
 const colourName = () => { const look = choice(); return { light: 'Light', dark: 'Dark', season: look.season === 'auto' ? `Festival, now ${LOOKS[lookFor(S.today())].name}` : LOOKS[look.season].name }[look.mode]; };
 
 // Goes up with every release, together with package.json and CACHE in sw.js.
-const VERSION = '1.80.0';
+const VERSION = '1.81.0';
 // Everything about the app itself, in groups, like the settings of a phone.
 export function openSettings() {
   sheet('Settings', ({ redraw }) => {
@@ -102,6 +103,7 @@ export function openSettings() {
     return [
       h('button', { type: 'button', class: 'card me', onclick: () => openAccount() }, h('span', { class: 'portrait' }, figure('resting', { still: true, label: '' })),
         h('span', { class: 'grow' }, h('b', { class: 'title' }, 'My account'), h('small', {}, me?.email || p.name || '')), h('span', { class: 'go' }, icon('right'))),
+      group('Set up', row('📱', 'c-mint', 'Complete app setup', null, openAppSetup)),
       group('Look', row('🎨', 'c-lav', 'Colours', colourName(), () => openLook(redraw))),
       group('Reminders', row('💌', 'c-pnk', 'Messages', null, openCaring), row('🌅', 'c-yel', 'My day times', null, () => openTimes(redraw)), row('🔊', 'c-sky', 'Sound', null, () => openVoice(canBells() && tryNow))),
       group(NAME, toggle('helper', 'c-ai', 'Plays around', !isStill(), (on) => { setStill(!on); T.ui.draw(); }),

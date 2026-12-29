@@ -185,7 +185,7 @@ export function mistakesAnswer() {
   const lead = `What goes well: ${good()}. ${list.length === 1 ? 'One thing slows you down' : `${list.length} things slow you down`}:`;
   return { reply: `${lead}\n\n${list.map((f, i) => `${list.length > 1 ? `${i + 1}. ` : ''}${f.title}. ${f.say} ${f.fix}`).join('\n\n')}${list.length > 1 ? '\n\nLet us start with the first one only.' : ''}`, does: [list[0].do], open: 'progress', own: true, told: TOLD[0] };
 }
-export const wayAnswer = () => { const w = wayNow(); return { reply: wayText(w), own: true, told: TOLD[1], ...(w.state === 'none' ? { does: [['Add my weight', 'weight']] } : ['slow', 'flat', 'away'].includes(w.state) && !calm() ? { does: [['What slows me down?', 'insight']] } : { open: 'progress' }) }; };
+export const wayAnswer = () => { const w = wayNow(); return { reply: wayText(w), own: true, told: TOLD[1], ...(w.state === 'none' ? { does: [['Add my weight', 'weight']] } : ['slow', 'flat', 'away'].includes(w.state) && !calm() ? { does: [['What should I improve?', 'insight']] } : { open: 'progress' }) }; };
 
 // ---------- a new weight ----------
 // The last weight, when the new one is too far from it to be true.

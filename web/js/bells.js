@@ -147,7 +147,7 @@ export function openTimes(done = () => {}) {
   const lesson = ([id]) => {
     const [art, name] = STUDY[id];
     const time = (n, label) => timeButton(places.hours[id][n], (v) => { places.hours[id] = places.hours[id].map((old, i) => (i === n ? v : old)); draw(); }, { label: `${name} ${label}` });
-    return [places.hours[id][0], line(art, name, h('span', { class: 'from-to' }, time(0, 'starts'), 'to', time(1, 'ends')))];
+    return [places.hours[id][0], line(art, name, h('span', { class: 'study-span' }, time(0, 'starts'), 'to', time(1, 'ends')))];
   };
   const day = h('div', { class: 'day-rows' });
   // A student has the places of study instead of work, and every line stands where its time is.

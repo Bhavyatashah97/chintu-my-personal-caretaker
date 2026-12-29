@@ -36,12 +36,12 @@ function look() {
   if (saved.length) chat = saved; else empty();
 }
 
-const IDEAS = [['🍽️', 'What should I eat now?'], ['😴', 'I am tired today'], ['🔔', 'Remind me to drink water at 5 pm'], ['roti', 'Maine 2 roti aur dal khayi'], ['🎯', 'What slows me down?']];
+const IDEAS = [['🍽️', 'What should I eat now?'], ['😴', 'I am tired today'], ['🔔', 'Remind me to drink water at 5 pm'], ['roti', 'Maine 2 roti aur dal khayi'], ['🎯', 'What should I improve?']];
 // Bigger jobs the helper can do from here
 const MAKE = { diet: ['Make my diet', () => askDiet()], workout: ['Make my workout', () => askWorkout()] };
 
 // What only opens something
-const OPEN = { reminders: openReminders, care: openCaring, brush: () => ACTS.brush(), breathe: () => openCalm(['breathe']), yoga: () => openCalm(['yoga']), rain: toggleRain, jump: () => openGame('jump'), feed: () => openGame('feed'), adventure: () => openGame('adventure') };
+const OPEN = { reminders: openReminders, care: openCaring, brush: () => ACTS.brush(), breathe: () => openCalm(['breathe']), yoga: () => openCalm(['yoga']), rain: toggleRain, jump: () => openGame('jump'), adventure: () => openGame('adventure') };
 const show = (a) => (a.type === 'recipe' ? openRecipe(T.allFoods()[a.food]) : OPEN[a.page] ? OPEN[a.page]() : T.ui.go(a.page));
 
 const backs = new WeakMap(); // how to take back what a message did, as long as the app stays open
@@ -229,7 +229,7 @@ const letters = (text) => ('Segmenter' in Intl ? [...new Intl.Segmenter(undefine
 function startWriting(message) {
   if (message?.role !== 'assistant' || !message.reply || calm()) return;
   const all = letters(message.reply);
-  writing = { message, all, at: performance.now(), ms: Math.min(56, 14000 / all.length) }; // a long answer comes faster
+  writing = { message, all, at: performance.now(), ms: Math.min(112, 28000 / all.length) }; // a long answer comes faster
 }
 // The buttons under the words come when he is done. A tap shows everything at once.
 function written(bubble) {

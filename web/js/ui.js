@@ -57,6 +57,8 @@ export function quick(...list) {
   const all = list.filter(Boolean);
   return h('div', { class: `quick q${all.length}` }, all.map(([art, name, color, act]) => h('button', { type: 'button', class: `quick-card ${color}`, onclick: act }, pic(art), h('b', {}, name))));
 }
+// The tools of a page: two next to each other, the picture before a clear name. Each is [picture, name, colour, act].
+export const tools = (...list) => h('div', { class: 'tools' }, list.filter(Boolean).map(([art, name, color, act]) => h('button', { type: 'button', class: `tool ${color}`, onclick: act }, pic(art), h('b', {}, name))));
 export const actions = (...list) => h('div', { class: 'acts' }, list);
 
 // A button that lets the helper do something
@@ -169,8 +171,13 @@ export function foodCard(food, { on, cal, note, good, act, amount, mark, off, ex
     : h('button', { ...props, class: `food ${off ? 'off' : ''}` }, inside, h('span', { class: 'add' }, icon('plus'), add));
 }
 // A dish on the menu: picture, name, how much, and a round plus. The same for every dish.
-export const dishTile = (food, { on, small, act, mark, note, amount, extra, art }) => h('div', { class: `serve ${on ? 'on' : ''}`, 'data-id': food.id },
-  h('button', { type: 'button', class: 'serve-press', 'aria-pressed': String(!!on), onclick: act }, h('span', { class: 'serve-art' }, art || pic(food, 'dish'), note), h('b', {}, mark && vegMark(food.type), food.name), h('small', {}, small), h('i', { class: 'serve-add' }, icon(on ? 'check' : 'plus'))), amount, extra);
+// The picture opens the recipe (`look`), the name and the plus add the food. Without a recipe the picture adds it too.
+export const dishTile = (food, { on, small, act, mark, look, amount, extra, art }) => {
+  const shown = h('span', { class: 'serve-art' }, art || pic(food, 'dish'), look && h('i', { class: 'serve-book' }, icon('book', 'fill')));
+  return h('div', { class: `serve ${on ? 'on' : ''} ${look ? 'has-look' : ''}`, 'data-id': food.id },
+    look && h('button', { type: 'button', class: 'serve-look', 'aria-label': `How to make ${food.name}`, title: 'Recipe', onclick: look }, shown),
+    h('button', { type: 'button', class: 'serve-press', 'aria-pressed': String(!!on), onclick: act }, !look && shown, h('b', {}, mark && vegMark(food.type), food.name), h('small', {}, small), h('i', { class: 'serve-add' }, icon(on ? 'check' : 'plus'))), amount, extra);
+};
 // Food cards in a row that moves sideways. With a mouse there are arrows for it.
 export function foodStrip(cards) {
   const row = h('div', { class: 'food-strip' }, cards);
@@ -355,11 +362,11 @@ export const howMuch = (food, qty) => { const text = portion(food, qty); return 
 // "Raw 55 g, cooked 150 g" for food from the pot, only the weight for the rest. Nothing when the unit says it already.
 export const weighs = (food, qty) => {
   if (!food?.grams || / g$/.test(food.unit)) return '';
-  const raw = rawOf(food).reduce((sum, [, g]) => sum + g, 0);
+  const raw = Math.round(rawOf(food).reduce((sum, [, g]) => sum + g, 0));
   const own = `${nice(food.grams * qty)} ${['glass', 'cup'].includes(food.unit) ? 'ml' : 'g'}`;
   return raw ? `Raw\u00a0${nice(raw * qty)}\u00a0g, cooked\u00a0${own.replace(' ', '\u00a0')}` : own; // breaks only after the comma
 };
-const rawName = (key) => ({ atta: 'atta', gourd: 'vegetables', veg: 'vegetables' })[key] || INGREDIENTS[key][0].replace(/ \(.*|,.*/, '').toLowerCase();
+const rawName = (key) => ({ atta: 'atta', gourd: 'vegetables', veg: 'vegetables' })[key] || (INGREDIENTS[key]?.[0] || key).replace(/ \(.*|,.*/, '').toLowerCase();
 // Two boxes, raw and cooked, with the name of what goes into the pot
 export const rawCooked = (food, qty) => {
   const raw = rawOf(food);
