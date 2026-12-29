@@ -14,6 +14,7 @@ import { openMeal } from './dishes.js';
 import { openMove } from './skipmeal.js';
 import { PARTS } from './mealplan.js';
 import { openRecipe } from './food.js';
+import { startTalk } from './chat.js';
 import { askWorkout } from './askworkout.js';
 import { openBreak } from './move.js';
 import { addWater, openWeight } from './today.js';
@@ -111,6 +112,7 @@ export const ACTS = {
     S.put('mood', { ...S.get(`mood:${day}`), later: yes }, { id: `mood:${day}`, day });
     return yes === 'yes' ? { pose: 'cheer', text: 'That makes me so happy!' } : { pose: 'love', text: 'That is okay. It takes time, and I stay with you.', do: [['Breathe with me', 'calm', 'breathe'], ['Rain sound', 'calm', 'rain']] };
   },
+  talk: (mood) => { startTalk(mood); return null; },
   own: (id) => { C.saveDone({ own: [...(C.doneOn().own || []), id] }); return { pose: 'cheer', text: 'Done! See, we never forget anything.' }; },
   remind: (r) => { C.addOwn(r); ringHere(); return null; }, reminders: () => openReminders(), care: () => { openCaring(); return null; },
   mealon: (slot, day) => openMeal(slot, day), joke: () => null,
@@ -120,7 +122,7 @@ export const ACTS = {
 // ---------- how the person feels, and how long they slept ----------
 export const moodFaces = (pick, now = S.get(`mood:${C.careDay()}`)?.id) => h('div', { class: 'moods', role: 'group', 'aria-label': 'How do you feel?' }, Object.entries(C.MOODS).map(([id, [name, face]]) => h('button', { type: 'button', class: `mood ${now === id ? 'on' : ''}`, 'aria-pressed': String(now === id), onclick: () => pick(id) }, pic(face), name)));
 // Keeps the mood and gives back what the helper answers
-export function feel(id, day) { C.saveMood(id); return C.moodReply(id, day); }
+export function feel(id, day) { C.saveMood(id); return C.moodOffer(id, day); }
 export const sleepChips = (pick) => h('div', { class: 'do sleeps', role: 'group', 'aria-label': 'Hours of sleep' }, C.SLEEPS.map(([n, name]) => button(name, () => { S.put('sleep', { n }, { id: `sleep:${C.careDay()}`, day: C.careDay() }); pick(n); })));
 
 // ---------- what he reminds of ----------

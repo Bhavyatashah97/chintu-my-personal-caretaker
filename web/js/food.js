@@ -8,6 +8,7 @@ import { openMeal, amountStepper, riceIn, usualFor } from './dishes.js';
 import { addFoods, openRoom, applyWay } from './limit.js';
 import { HOME, homeAmount } from './homerecipes.js';
 import { openAvoid } from './avoid.js';
+import { askLeft, canUse, openLeft } from './leftover.js';
 import { canMove, openMove, skipMeal } from './skipmeal.js';
 import { cheatRow, openCheat } from './cheat.js';
 import { previewTab } from './planner.js';
@@ -79,7 +80,7 @@ function openNight(day) {
   sheet(PARTS.bed.title, ({ redraw, close }) => [
     segment([[1, day === S.today() ? 'Tonight' : dateText(day, { weekday: 'long' })], [7, '7 nights']], span, (n) => { span = n; redraw(); }, 'For how long'),
     h('section', { class: 'card choose-menu' }, h('div', { class: 'serves nights' }, T.forNight().map((s) => { const foods = s.items.map((i) => T.allFoods()[i.id]);
-      return dishTile({ ...foods[0], name: s.name }, { on: same(s.items), art: picStack(foods), small: `${nice(s.kcal)} cal`, extra: h('small', { class: 'why' }, s.why), act: () => { close(); T.addNight(s.items, T.datesFrom(day, span)); } }); }))),
+      return dishTile({ ...foods[0], name: s.name }, { on: same(s.items), art: picStack(foods), small: `${nice(s.kcal)} cal`, extra: h('small', { class: 'why' }, s.why), act: () => { close(); T.addNight(s.items, T.datesFrom(day, span)); askLeft(day); } }); }))),
     now.length > 0 && button('Take away', () => { close(); T.saveRows('bed', day, T.mealOn('bed', day).rows.filter((r) => r.rec)); }, { icon: 'trash', kind: 'wide' }),
     h('p', { class: 'muted center small' }, 'Best about 1 hour before bed. Then brush your teeth. No food works like a sleeping pill.'),
   ], { full: true, hint: `Meal ${T.mealNo('bed')}, small and light` });
@@ -159,7 +160,7 @@ export function askDiet(day = S.today()) {
     const own = dates.some((d) => Object.keys(PARTS).some((slot) => T.isOwn(slot, d)));
     const no = (T.profile().dislikes || []).length;
     const dots = span === 1 ? Object.values(SLOTS).map((s) => s.name[0]) : span === 7 ? dates.map((d) => DAYS[T.weekday(d)][0]) : ['1', '2', '3', '4', '5'];
-    const go = () => { close(); T.ui.day = from; making(`Making your ${SPANS.find(([n]) => n === span)[1]}`, dots, () => { T.fillDates(dates, { keep }); T.ui.go('food'); T.ui.day = from; T.ui.draw(); }); T.ui.draw(); };
+    const go = () => { close(); T.ui.day = from; making(`Making your ${SPANS.find(([n]) => n === span)[1]}`, dots, () => { T.fillDates(dates, { keep }); T.ui.go('food'); T.ui.day = from; T.ui.draw(); if (span === 1) askLeft(from, 1100); }); T.ui.draw(); };
     return [
       h('div', { class: 'tiles spans', style: '--n:3', role: 'group', 'aria-label': 'For how long' }, SPANS.map(([n, name]) => h('button', { type: 'button', class: `tile span-${n} ${span === n ? 'on' : ''}`, 'aria-pressed': String(span === n), onclick: () => { span = n; redraw(); } },
         h('span', { class: 'span-days', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', {}))), h('b', {}, n === 1 ? dayName : `1 ${name}`), tickBox()))),
@@ -230,14 +231,23 @@ const open = (tab) => { T.ui.foodTab = tab; T.ui.draw(); scrollTo(0, 0); };
 
 // The calories of the day in one bar: planned light, eaten strong
 // The day against its goal: calories first, then what the food gives. The light part is planned, the strong part is eaten.
+let more = false; // the calorie line is open
+// A tap on the calories: how much is eaten and how much of the day is left
+function calDetail(food, target, day) {
+  const taken = Math.round(food.eaten.kcal);
+  const left = Math.round(target) - (day > S.today() ? Math.round(food.total.kcal) : taken);
+  const box = (name, n, kind) => h('div', { class: kind }, h('small', {}, name), h('div', {}, h('strong', {}, nice(Math.abs(n))), ' cal'));
+  return h('div', { class: 'cal-more' }, day > S.today() ? box('Planned', food.total.kcal, 'taken') : box('Taken', taken, 'taken'), box(left < 0 ? 'Over' : day > S.today() ? 'Left to plan' : day < S.today() ? 'Not used' : 'Left for today', left, left < 0 ? 'over' : 'left'),
+    canUse(day) && button(`Use ${nice(T.leftOver(day))} cal in a meal`, () => openLeft(day), { kind: 'small wide', icon: 'plus' }));
+}
 function daySum(food, plan, day) {
   const { target, macros } = plan;
   const can = day <= S.today();
   const two = (key, all, eaten, goal, big) => h('div', { class: 'two-bars' }, bar(`${key}-planned`, all / goal, big), bar(`${key}-eaten`, can ? eaten / goal : 0, big));
   const part = (key, name) => h('div', { class: `nutrient ${key}` }, h('div', { class: 'row between' }, h('small', {}, name), h('b', {}, `${Math.round(food.total[key])}`, h('small', {}, ` of ${macros[key]} g`))), two(`food-${key}`, food.total[key], food.eaten[key], macros[key]));
   return h('div', { class: 'day-sum' },
-    h('div', { class: 'row between' }, h('div', { class: 'day-cal' }, count('food-plan', food.total.kcal), h('span', {}, ` of ${nice(target)} cal`)), can && h('div', { class: 'day-key' }, h('small', { class: 'eaten' }, 'Eaten'), h('small', { class: 'planned' }, 'Planned'))),
-    two('food', food.total.kcal, food.eaten.kcal, target, 'big'),
+    h('div', { class: 'row between' }, h('button', { type: 'button', class: `day-cal ${more ? 'on' : ''}`, 'aria-expanded': String(more), 'aria-label': `${nice(food.total.kcal)} of ${nice(target)} cal, show how much is left`, onclick: () => { more = !more; T.ui.draw(); } }, h('span', {}, count('food-plan', food.total.kcal), ` of ${nice(target)} cal`), icon('right')), can && h('div', { class: 'day-key' }, h('small', { class: 'eaten' }, 'Eaten'), h('small', { class: 'planned' }, 'Planned'))),
+    two('food', food.total.kcal, food.eaten.kcal, target, 'big'), more && calDetail(food, target, day),
     h('div', { class: 'nutrients' }, part('protein', 'Protein'), part('carbs', 'Carbs'), part('fat', 'Fat'), part('fibre', 'Fibre')));
 }
 

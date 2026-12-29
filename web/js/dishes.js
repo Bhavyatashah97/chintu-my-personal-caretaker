@@ -10,6 +10,7 @@ import { allowed, suggestable, oilFor, calories, isRice, SPOONS, cookable, FLOUR
 import { JUICE_GOALS } from './juices.js';
 import { openAvoid } from './avoid.js';
 import { openRoom } from './limit.js';
+import { askLeft } from './leftover.js';
 import { allJobFoods } from './jobs.js';
 import { openRecipe } from './food.js';
 
@@ -97,7 +98,7 @@ const MINE = 'My food';
 const SHORT = { 'Breakfast dishes': 'Breakfast', 'Paneer, soya and tofu': 'Paneer, soya', 'Khichdi, daliya and pulao': 'Khichdi, pulao', 'Egg, chicken and fish': 'Egg, chicken', 'Milk and dry fruits': 'Milk, nuts', 'Have with it': 'On the side' };
 
 // One meal of one date. What is eaten already stays. On a past day everything that is picked was eaten.
-export function openMeal(slot, day = S.today(), done) {
+export function openMeal(slot, day = S.today(), done, extra) {
   const past = day < S.today();
   const { side } = T.dietPlan();
   const meal = T.mealOn(slot, day);
@@ -106,7 +107,7 @@ export function openMeal(slot, day = S.today(), done) {
   const whole = ownCap(slot, day);
   let who = T.planProfile(side);
   let picked = meal.left.filter((r) => r.qty > 0).map(({ id, qty }) => ({ id, qty }));
-  let loans = T.loansOf(slot, day); // calories from other meals, saved together with this one
+  let loans = extra || T.loansOf(slot, day); // calories from other meals, saved together with this one
   let agreed = loans; // what the person said yes to on this page, so the same thing is not asked again
   let tab = YOU;
   let query = '';
@@ -197,6 +198,7 @@ export function openMeal(slot, day = S.today(), done) {
       });
       close();
       done?.();
+      askLeft(day);
     };
 
     // ---------- the menu ----------

@@ -9,6 +9,7 @@ import { NAME } from './helper.js';
 import { h, button, sheet, pic } from './ui.js';
 import { living } from './alive.js';
 import { hearts } from './calm.js';
+import { startTalk } from './chat.js';
 
 const GLASS = 250;
 const MEALS = ['breakfast', 'lunch', 'dinner'];
@@ -62,12 +63,14 @@ export function openAsk({ topic, text, pass = '' }) {
   let what = { topic, text, pass, id: spot.id || topic, day: spot.day || S.today() };
   if (!ASK[topic]) return;
   let end = false;
+  let sad = false; // a hard day: he offers to talk
   let pose = 'love';
   sheet(NAME, ({ close, redraw }) => {
     const pick = (answer) => async () => {
       const reply = await give(what, answer);
       const good = ['yes', 'good', 'other'].includes(answer);
       end = !reply.ask;
+      sad = answer === 'bad';
       pose = good ? 'cheer' : end ? 'love' : 'think';
       what = { ...what, topic: reply.topic, text: reply.text, pass: reply.pass };
       redraw();
@@ -75,7 +78,7 @@ export function openAsk({ topic, text, pass = '' }) {
     };
     const reasons = Object.entries(REASONS).filter(([key]) => key !== 'rest' || T.profile().cycle);
     return [h('div', { class: 'ask-chintu' }, living(pose), h('p', {}, what.text)),
-      end ? button('Okay', close, { kind: 'primary wide tall' })
+      end ? [sad && button('Talk to me', () => { close(); startTalk('hard'); }, { kind: 'primary wide tall' }), button(sad ? 'Not now' : 'Okay', close, { kind: sad ? 'text wide' : 'primary wide tall' })]
         : what.topic === 'why' ? h('div', { class: 'tiles' }, reasons.map(([key, [name, art]]) => h('button', { type: 'button', class: 'tile', onclick: pick(key) }, pic(art), h('b', {}, name))))
           : h('div', { class: 'ask-buttons' }, Object.entries(MEALS.includes(what.topic) && T.mealOn(what.topic, what.day).rows.length ? { ...PLANNED, no: 'Not yet' } : ASK[what.topic]).map(([key, name], i) => button(name, pick(key), { kind: i ? 'tall' : 'primary tall' })))];
   });

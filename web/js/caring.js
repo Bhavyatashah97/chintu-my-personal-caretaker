@@ -292,6 +292,20 @@ export function moodReply(id, s) {
   if (id === 'low') return { pose: 'love', text: 'I am here with you. A slow walk, or a call to someone you like, can help.', do: [['Breathe with me', 'calm', 'breathe'], ['Rain sound', 'calm', 'rain']] };
   return { pose: 'love', text: `Oh no. Please rest today${drink ? ', with small sips of water' : ''}${s.has('eating') ? '' : ' and something light, like khichdi'}. If it gets worse, see a doctor.`, do: [['Okay', 'bye']] };
 }
+// After a mood that is not good he offers his ear, once and softly.
+export function moodOffer(id, s) {
+  const { pose, text, do: list = [] } = moodReply(id, s);
+  if (id === 'good') return { pose, text };
+  const ask = one(s, 'offer', ['Want to tell me about it?', 'I have big ears, if you feel like talking.', 'Shall we talk a little? Only if you like.', 'My leaf listens, if you want to talk.']);
+  return { pose, text: `${text} ${ask}`, do: [['Talk to me', 'talk', id], ...list.filter(([, what]) => !['bye', 'water'].includes(what)).slice(0, 1), ['Not now', 'bye']] };
+}
+// His first words when the person wants to talk
+export const talkStart = (id, s) => one(s, `talk ${id}`, {
+  tired: ['You look like my leaf on a hot day. What made you so tired today?', 'Come, sit with me. What took all your energy?', 'Shoes off, feet up. Was it a long day, or a short night?'],
+  stressed: ['Okay, put the heavy bag down for a minute. What is on your mind?', 'I am all ears. What is stressing you the most right now?', 'Let us look at it together, you and me. What happened?'],
+  low: ['I am right here next to you. What happened?', 'You do not have to smile for me. Tell me, what makes your heart heavy?', 'I saved you the softest seat. Do you want to tell me what happened?'],
+  unwell: ['Oh no, my poor friend. What does not feel good?', 'Come under my blanket. Where does it feel bad, and since when?', 'I stay with you. Tell me, how do you feel right now?'],
+}[id] || ['I am here with you. What happened?', 'Tell me everything, I have time. How was it?', 'Hard days are easier with two. What happened?']);
 export const SLEEPS = [[5, '5 or less'], [6, '6'], [7, '7'], [8, '8 or more']];
 export const sleepReply = (n) => (n < 6 ? { pose: 'love', text: 'That was short. I go easy on you today. No chai after 4, and early to bed tonight.' } : n < 7 ? { pose: 'hi', text: 'Not bad! 30 minutes more tonight, and you will feel it.' } : { pose: 'cheer', text: 'Lovely! You slept enough. Now the day can come.' });
 

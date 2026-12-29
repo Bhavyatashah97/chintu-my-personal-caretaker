@@ -10,7 +10,7 @@ import { goalsOn, HABITS, onDay } from './habits.js';
 import { openSleep } from './tracker.js';
 import { openSteps } from './steps.js';
 import { careDay, dayNow, MOODS } from './caring.js';
-import { feel, moodFaces } from './careacts.js';
+import { ACTS, feel, moodFaces } from './careacts.js';
 import { titleOf } from './build.js';
 import { mainOf } from './exercises.js';
 
@@ -71,7 +71,7 @@ function goalsCard(day, go) {
 
 function openMood() {
   let reply = null;
-  sheet('How do you feel?', ({ close, redraw }) => (reply ? [h('div', { class: 'center' }, helper(reply.pose)), h('p', { class: 'center title', role: 'status' }, reply.text), button('Okay', close, { kind: 'primary wide tall', icon: 'check' })] : [moodFaces((id) => { reply = feel(id, dayNow()); redraw(); })]));
+  sheet('How do you feel?', ({ close, redraw }) => (reply ? [h('div', { class: 'center' }, helper(reply.pose)), h('p', { class: 'center title', role: 'status' }, reply.text), reply.do ? h('div', { class: 'ask-buttons one-by-one' }, reply.do.map(([label, act, ...rest], i) => button(label, () => { close(); ACTS[act](...rest); }, { kind: act === 'bye' ? 'text wide' : i ? 'wide' : 'primary wide tall' }))) : button('Okay', close, { kind: 'primary wide tall', icon: 'check' })] : [moodFaces((id) => { reply = feel(id, dayNow()); redraw(); })]));
 }
 // Water, steps, sleep and mood: what the person writes down in a second
 function habitTiles(day) {

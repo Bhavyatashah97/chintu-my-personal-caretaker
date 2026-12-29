@@ -91,7 +91,7 @@ function openBrain() {
 const colourName = () => { const look = choice(); return { light: 'Light', dark: 'Dark', season: look.season === 'auto' ? `Festival, now ${LOOKS[lookFor(S.today())].name}` : LOOKS[look.season].name }[look.mode]; };
 
 // Goes up with every release, together with package.json and CACHE in sw.js.
-const VERSION = '1.81.0';
+const VERSION = '1.82.0';
 // Everything about the app itself, in groups, like the settings of a phone.
 export function openSettings() {
   sheet('Settings', ({ redraw }) => {

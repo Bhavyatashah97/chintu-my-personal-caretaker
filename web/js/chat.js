@@ -10,7 +10,7 @@ import { askDiet, openRecipe } from './food.js';
 import { askWorkout } from './askworkout.js';
 import { ACTS, openCaring, openReminders } from './careacts.js';
 import { checked, doAll, foodCalled, isNow, isOpen, lineOf, mealWord, rings } from './doings.js';
-import { dayNow, moodReply, readMood } from './caring.js';
+import { dayNow, moodReply, readMood, talkStart } from './caring.js';
 import { ringHere } from './bells.js';
 import { openGame } from './play.js';
 import { openCalm, toggleRain } from './calm.js';
@@ -22,12 +22,23 @@ import { living } from './alive.js';
 let chat = [];
 let round = 0; // goes up when the talk is closed, so a late answer does not land in the next one
 let waiting = false;
+const busy = () => waiting || (!!writing && chat.includes(writing.message) && performance.now() - writing.at < writing.all.length * writing.ms); // his answer is not complete yet, so nobody can write
 let typed = '';
 let fresh = false; // the last answer is new, so its words come letter by letter
 // Saving draws the page again, and the new answer still has to come letter by letter after that.
 const keep = () => { const was = fresh; saveTalk(chat); fresh = was; };
-const empty = () => { chat = []; round++; waiting = false; };
+const empty = () => { chat = []; round++; waiting = false; writing = null; };
 export const clearChat = () => { empty(); leaveTalk(); }; // everything was deleted, or another person starts
+// After a mood that is not good, and only when the person wants to talk. He begins, and does not ask twice in a row.
+export function startTalk(mood) {
+  look();
+  if (!busy() && chat.at(-1)?.mood !== mood) {
+    chat.push({ role: 'assistant', reply: talkStart(mood, dayNow()), mood });
+    fresh = true;
+    keep();
+  }
+  T.ui.go('chat');
+}
 const newChat = () => { empty(); endTalk(); };
 // Takes in what is saved: after opening the app, or when another device wrote something.
 function look() {
@@ -41,7 +52,7 @@ const IDEAS = [['🍽️', 'What should I eat now?'], ['😴', 'I am tired today
 const MAKE = { diet: ['Make my diet', () => askDiet()], workout: ['Make my workout', () => askWorkout()] };
 
 // What only opens something
-const OPEN = { reminders: openReminders, care: openCaring, brush: () => ACTS.brush(), breathe: () => openCalm(['breathe']), yoga: () => openCalm(['yoga']), rain: toggleRain, jump: () => openGame('jump'), adventure: () => openGame('adventure') };
+const OPEN = { reminders: () => openReminders(), care: () => openCaring(), brush: () => ACTS.brush(), breathe: () => openCalm(['breathe']), yoga: () => openCalm(['yoga']), rain: toggleRain, jump: () => openGame('jump'), adventure: () => openGame('adventure') };
 const show = (a) => (a.type === 'recipe' ? openRecipe(T.allFoods()[a.food]) : OPEN[a.page] ? OPEN[a.page]() : T.ui.go(a.page));
 
 const backs = new WeakMap(); // how to take back what a message did, as long as the app stays open
@@ -153,7 +164,8 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const pause = () => 1000 + Math.random() * 3000;
 export async function send(text) {
   text = text.trim();
-  if (!text || waiting) return;
+  if (!text) return;
+  if (busy()) { typed = text; if (T.ui.page === 'chat') T.ui.draw(); return; } // it waits in the line until he is done
   look();
   typed = '';
   chat.push({ role: 'user', text });
@@ -239,7 +251,7 @@ function written(bubble) {
   let height = 0;
   let follow = true;
   const stay = () => { follow = false; };
-  const done = () => { if (writing === now) writing = null; bubble.classList.remove('writing'); place.textContent = now.message.reply; ['wheel', 'touchmove'].forEach((name) => removeEventListener(name, stay)); if (follow) bubble.scrollIntoView({ block: 'nearest' }); };
+  const done = () => { if (writing === now) writing = null; bubble.classList.remove('writing'); place.textContent = now.message.reply; if (!waiting && bubble.isConnected) openBar(); ['wheel', 'touchmove'].forEach((name) => removeEventListener(name, stay)); if (follow) bubble.scrollIntoView({ block: 'nearest' }); };
   const step = () => {
     if (!bubble.isConnected || writing !== now) { ['wheel', 'touchmove'].forEach((name) => removeEventListener(name, stay)); return; }
     const count = Math.floor((performance.now() - now.at) / now.ms);
@@ -254,15 +266,25 @@ function written(bubble) {
   requestAnimationFrame(step);
   return bubble;
 }
+// Writing is possible again without drawing the page anew
+function openBar() {
+  const bar = document.querySelector('.ask-bar');
+  if (!bar) return;
+  bar.classList.remove('locked');
+  bar.querySelectorAll(':disabled').forEach((x) => { x.disabled = false; });
+  bar.querySelector('input').placeholder = 'Write to me';
+  if (matchMedia('(hover: hover)').matches) bar.querySelector('input').focus({ preventScroll: true });
+}
 const words = (m) => (writing?.message === m ? h('p', {}, h('span', { class: 'heard' }, m.reply), h('span', { class: 'letters', 'aria-hidden': 'true' })) : h('p', {}, m.reply || ''));
 const thinking = () => h('div', { class: 'bubble assistant new thinks', role: 'status' }, living('think', [['think', 1300], ['type', 2700]]), h('div', { class: 'thinking' }, h('span', { class: 'heard' }, `${NAME} is typing`), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}))));
 
 export function chatPage(go) {
   look();
-  const input = h('input', { type: 'text', placeholder: 'Write to me', 'aria-label': 'Your message', value: typed, maxlength: '1500', oninput: (e) => { typed = e.target.value; } });
   const last = fresh ? chat.length - 1 : -1;
   if (fresh) startWriting(chat.at(-1));
   fresh = false;
+  const locked = busy();
+  const input = h('input', { type: 'text', disabled: locked, placeholder: locked ? `${NAME} is writing` : 'Write to me', 'aria-label': 'Your message', value: typed, maxlength: '1500', oninput: (e) => { typed = e.target.value; } });
   const place = { food: 'Food', move: 'Exercise', progress: 'Progress', health: 'Health', cycle: 'Period', settings: 'More' };
   const said = (m, i) => (m.role === 'user' ? h('p', { class: `bubble user ${i === last - 1 ? 'new' : ''}` }, m.text)
     : h('div', { class: `bubble assistant ${i === last ? 'new' : ''}` }, helper(), h('div', {}, words(m),
@@ -276,8 +298,8 @@ export function chatPage(go) {
   const main = h('main', { class: 'page chat' }, band(`Ask ${NAME}`, null, { phoneBack: () => go(T.ui.before || 'today'), right: started && button('New chat', () => { newChat(); T.ui.enter(); T.ui.draw(); }, { kind: 'small', icon: 'plus' }) }),
     h('div', { class: 'body' }, !started && [hello, h('div', { class: 'ideas' }, IDEAS.map(([art, t]) => h('button', { type: 'button', class: 'idea', onclick: () => send(t) }, pic(art), h('span', {}, t))))],
       h('div', { class: 'talk', 'aria-live': 'polite' }, chat.map((m, i) => (writing?.message === m ? written(said(m, i)) : said(m, i))), waiting && thinking())),
-    h('div', { class: 'ask-bar' }, started && !waiting && h('div', { class: 'strip' }, IDEAS.map(([art, t]) => chip(t, false, () => send(t), pic(art)))),
-      h('form', { onsubmit: (e) => { e.preventDefault(); send(input.value); } }, input, h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send', disabled: waiting }, icon('send', 'fill')))));
-  queueMicrotask(() => { if (started) main.querySelector('.talk').lastChild?.scrollIntoView({ block: 'center' }); if (matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true }); });
+    h('div', { class: `ask-bar ${locked ? 'locked' : ''}` }, started && !waiting && h('div', { class: 'strip' }, IDEAS.map(([art, t]) => { const c = chip(t, false, () => send(t), pic(art)); c.disabled = locked; return c; })),
+      h('form', { onsubmit: (e) => { e.preventDefault(); send(input.value); } }, input, h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send', disabled: locked }, icon('send', 'fill')))));
+  queueMicrotask(() => { if (started) main.querySelector('.talk').lastChild?.scrollIntoView({ block: 'center' }); if (!locked && matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true }); });
   return main;
 }

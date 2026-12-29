@@ -230,6 +230,27 @@ export function moveFree(slot, day, slots) {
 // Which skipped meals gave calories to this one: [['lunch', 290]]
 export const gotFrom = (slot, day) => movesOn(day).filter(([, to]) => to[slot] > 0).map(([from, to]) => [from, to[slot]]);
 export const capOf = (slot, day = S.today()) => mealCalories(slot, dayPlan(day));
+// Calories nobody planned, once breakfast, lunch, snack and dinner are all chosen or skipped. An empty meal before bed keeps its own.
+export function leftOver(day = S.today()) {
+  if (!limited() || day < S.today()) return 0;
+  const { meals, total } = dayFood(day);
+  const open = (slot) => !meals[slot].rows.length && !meals[slot].skipped;
+  if (Object.keys(SLOTS).some(open)) return 0;
+  return Math.max(0, Math.round(plan().target - total.kcal - (open('bed') ? capOf('bed', day) : 0)));
+}
+// The meals that can still take them
+export const leftPlaces = (day = S.today()) => Object.keys(SLOTS).filter((slot) => { const meal = mealOn(slot, day); return !meal.skipped && meal.left.length > 0; });
+// What `to` has from the other meals when it gets everything that is left over. Nothing is saved here.
+export function leftLoans(to, day = S.today()) {
+  const freeIn = (slot) => capOf(slot, day) - mealOn(slot, day).kcal;
+  let want = Math.floor((leftOver(day) - Math.max(0, freeIn(to))) / 10) * 10;
+  return Object.keys(SLOTS).filter((slot) => slot !== to).reverse().reduce((loans, slot) => {
+    const need = Math.min(want, Math.floor(freeIn(slot) / 10) * 10);
+    if (need <= 0) return loans;
+    want -= need;
+    return withLoan(loans, { slot, total: loanFrom(loans, slot) + need });
+  }, loansOf(to, day));
+}
 // A planned meal never has more than its calories, also after the target went down.
 function fitMeal(slot, items, day) {
   if (!limited()) return items;

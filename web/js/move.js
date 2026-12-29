@@ -195,7 +195,7 @@ function dayTab() {
     dayRow(dates.map((date, i) => { const did = T.workouts(date).some((r) => !r.data.pause); const free = !plans[i].list.length; return { top: DAYS[i], main: did ? icon('check') : String(Number(date.slice(8))), on: i === index, now: date === today, dot: !free && !did, label: `${dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${did ? 'done' : T.isSkipped('workout', date) ? 'skipped' : free ? 'rest day' : 'workout'}`, onclick: () => { T.ui.moveDay = i; T.ui.draw(); } }; })));
 
   // The minutes and calories count only the parts that are done.
-  const fact = (sign, n, all, unit) => h('div', {}, icon(sign, 'fill'), h('span', {}, isToday || did ? [count(`hero-${sign}`, n), h('small', {}, ` of ${nice(all)} ${unit}`)] : [h('strong', {}, nice(all)), h('small', {}, ` ${unit}`)]));
+  const fact = (sign, n, all, unit) => h('div', {}, icon(sign, 'fill'), h('span', {}, isToday || did ? count(`hero-${sign}`, n) : h('strong', {}, nice(all)), h('small', {}, isToday || did ? `of ${nice(all)} ${unit}` : unit)));
   const hero = list.length ? h('section', { class: 'card move-hero' }, picture(main[0] || list[0], false), h('b', { class: 'title' }, titleOf(list)),
     h('div', { class: 'hero-count' }, fact('timer', now.didMins, now.mins, 'min'), fact('fire', now.didKcal, now.kcal, 'cal'), (isToday || did) && bar('hero-done', now.mins ? now.didMins / now.mins : 0, 'big')),
     isToday && (closed ? h('div', { class: 'row between hero-end' }, h('span', { class: did ? 'ok' : 'skip-word' }, did && h('i', { class: 'okmark' }, icon('check')), did ? 'Done today' : 'Skipped today'), button('Undo', () => openAll(day), { icon: 'undo', kind: 'small', 'aria-label': 'Open this workout again' }))
