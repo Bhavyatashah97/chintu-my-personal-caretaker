@@ -4,7 +4,8 @@ import * as S from './store.js';
 import * as T from './state.js';
 import { h, icon, button, sheet, segment, days, dishTile, calBar, nice, pic, howMuch, toast, dateText, linkRow } from './ui.js';
 import { SLOTS, PARTS, MOST, fullMenu, tabsOf, CHEAT_TABS, amounts, usual } from './mealplan.js';
-import { calories } from './foods.js';
+import { calories, cookable } from './foods.js';
+import { openRecipe } from './food.js';
 import { amountStepper, betterCard } from './dishes.js';
 import { DAYS } from './exercises.js';
 import { addDays } from './cycle.js';
@@ -88,7 +89,7 @@ export function openCheat({ day, slot } = {}) {
     const tile = (food) => {
       const qty = items.find((i) => i.id === food.id)?.qty || 0;
       const much = qty || best(food) || amounts(food)[0];
-      return dishTile(food, { on: qty > 0, mark: T.twoSides() || food.type !== 'v', small: `${howMuch(food, much)}, ${nice(calories(food, much))} cal`, act: () => (qty ? set(food.id, 0) : add(food)), amount: qty > 0 && amountStepper(food, qty, (v) => set(food.id, v), () => set(food.id, 0)) });
+      return dishTile(food, { on: qty > 0, look: cookable(food) && (() => openRecipe(food)), mark: T.twoSides() || food.type !== 'v', small: `${howMuch(food, much)}, ${nice(calories(food, much))} cal`, act: () => (qty ? set(food.id, 0) : add(food)), amount: qty > 0 && amountStepper(food, qty, (v) => set(food.id, v), () => set(food.id, 0)) });
     };
     const keep = () => {
       S.together(() => {

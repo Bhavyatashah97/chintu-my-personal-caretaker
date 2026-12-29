@@ -270,7 +270,7 @@ function balance(day, plan) {
 // Picking a meal: the person sees what fits the calories of that meal, picks, and gets the amount of each food.
 const WITH = ['curd', 'raita', 'salad', 'buttermilk', 'milk', 'soymilk', 'greekcurd', 'sambar', 'coconutchutney', 'chai', 'chainosugar', 'coffee', 'blackcoffee', 'greentea', 'chamomiletea', 'banana', 'apple', 'orange', 'papaya', 'guava', 'mango', 'watermelon', 'pomegranate', 'pear', 'grapes', 'almonds', 'peanuts', 'walnuts', 'dates', 'lassi', 'coconutwater', 'nimbupani', 'boiledegg', 'eggwhite', 'whey', ...COOLERS, ...EXTRAS, ...[...MORE_DISHES, ...MORE_SIMPLE].filter((f) => f.side).map((f) => f.id)];
 const NEEDS_BREAD = [...LIGHT.dinner, ...Object.values(MAINS).flat(), ...Object.values(SABZI).flat(), 'dalmakhani', 'butterchicken', 'tandoorichicken'];
-export const isBread = (id) => GRAINS.includes(id) || id === 'bread' || !!FOOD[id]?.bread;
+export const isBread = (id) => GRAINS.includes(id) || id === 'bread' || !!FOOD[id]?.bread || String(id).startsWith('myroti');
 export const MOST = 6; // foods in one meal
 
 // What each meal offers. The person can add or take away dishes in every meal.
@@ -540,5 +540,5 @@ export function withAlways(day, dayIndex, always, kcalOf, all = FOOD) {
 }
 
 // Recipes a person can be shown, best protein first.
-export const recipesFor = (profile) => FOODS.filter((f) => f.recipe && suggestable(f, profile))
+export const recipesFor = (profile) => FOODS.filter((f) => cookable(f) && suggestable(f, profile))
   .sort((a, b) => b.protein / b.kcal - a.protein / a.kcal);

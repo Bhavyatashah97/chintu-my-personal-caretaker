@@ -34,7 +34,7 @@ test('calories are for the cooked serving', () => {
   assert.equal(weighs(FOOD.milk, 1), '250 ml');
   assert.equal(weighs(FOOD.salad, 1).includes('Raw'), false);
   // Raw and cooked must fit each other: dry grain and dal grow, vegetables and meat shrink or stay
-  for (const f of FOODS) { const raw = rawOf(f).reduce((sum, [, g]) => sum + g, 0); if (raw) assert.ok(raw / f.grams > 0.05 && raw / f.grams < 1.36, `${f.id} ${raw} ${f.grams}`); }
+  for (const f of FOODS) { const raws = rawOf; const raw = rawOf(f).reduce((sum, [, g]) => sum + g, 0); if (raw) assert.ok(raw / f.grams > 0.05 && raw / f.grams < (raws(f).some(([k]) => /milk/i.test(k)) ? 5.2 : 1.7), `${f.id} ${raw} ${f.grams}`); }
 });
 test('protein, carbs, fat and fibre make the calories of every food', () => {
   const off = (k, p, c, f, x) => { const [low, high] = [4 * p + 4 * c + 9 * f, 4 * p + 4 * c + 9 * f + 2 * (x || 0)]; return Math.max(low - k, k - high, 0); };

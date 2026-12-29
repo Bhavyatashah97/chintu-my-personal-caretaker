@@ -5,6 +5,7 @@ import { JUICE_INGREDIENTS, LADDUS, JUICES, MORE_FRUITS, SHOP_LADDUS } from './j
 // Food values are for one serving as people eat it. Home cooking varies, so treat them as good estimates.
 // Dishes with a recipe get their values from their ingredients, so the recipe and the numbers always agree.
 
+import { HOME, homeRaw } from './homerecipes.js';
 // Raw ingredients, per 100 g: calories, protein, carbs, fat, fibre. A dish has the energy of what goes into it, and its `grams` are the
 // weight of the cooked serving, so all calories in the app are for food as it is on the plate.
 export const INGREDIENTS = {
@@ -651,7 +652,9 @@ export function freshNote(food) {
 
 // Drawn pictures for Indian dishes: what it is served in, its colour, and the colour of the pieces.
 export const FOODS = [...RECIPES.map(fromIngredients), ...TREATS.map(fromIngredients), ...SIMPLE, ...MORNING, ...TEAS, ...DAY_TEAS, CHIA,
-  ...[...SHAKES, ...COOLERS, ...DISHES].map(fromIngredients), ...FRUITS].map((f) => ({ ...f, ...OLD[f.id] })).concat([...MORE_DISHES, ...LADDUS, ...JUICES].map(fromIngredients), MORE_SIMPLE, MORE_FRUITS, SHOP_LADDUS);
+  ...[...SHAKES, ...COOLERS, ...DISHES].map(fromIngredients), ...FRUITS].map((f) => ({ ...f, ...OLD[f.id] })).concat([...MORE_DISHES, ...LADDUS, ...JUICES].map(fromIngredients), MORE_SIMPLE, MORE_FRUITS, SHOP_LADDUS).map((f) => (f.recipe || !HOME[f.id] ? f : { ...f, cook: true, mins: HOME[f.id].mins, steps: HOME[f.id].steps }));
+// Somebody can cook it at home, and the app says how.
+export const cookable = (food) => !!(food?.recipe || food?.cook);
 export const FOOD = Object.fromEntries(FOODS.map((food) => [food.id, food]));
 
 // ghee counts as milk for vegans and milk allergy
@@ -685,6 +688,15 @@ export const isNonVeg = (food) => food.type !== 'v';
 export const SPOONS = 15;
 export const isRice = (food) => ['rice', 'brownrice', 'jeerarice'].includes(food?.id);
 
+// A roti of the person's own flour mix: { atta: 20, besan: 10 } in grams for one roti
+export const FLOURS = { atta: 'Wheat', besan: 'Besan', makki: 'Makki', bajra: 'Bajra', jowar: 'Jowar', ragi: 'Ragi', sattu: 'Sattu', rajgira: 'Rajgira' };
+export const mixName = (mix) => { const names = Object.keys(FLOURS).filter((k) => mix[k] > 0).map((k, i) => (i ? FLOURS[k].toLowerCase() : FLOURS[k])); return `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || 'My'} roti`; };
+export function mixRoti(mix, name = mixName(mix)) {
+  const ing = Object.fromEntries(Object.keys(FLOURS).filter((k) => mix[k] > 0).map((k) => [k, mix[k]]));
+  const flour = Object.values(ing).reduce((a, b) => a + b, 0);
+  return fromIngredients({ name, icon: ing.makki || ing.besan ? 'missiroti' : ing.bajra ? 'bajraroti' : ing.jowar ? 'jowarroti' : ing.ragi ? 'ragiroti' : 'roti', type: 'v', tags: ['roti'], unit: 'roti', grams: Math.round((flour * 4) / 3), mins: 15, ing, spice: 'Salt', flags: ing.atta ? ['gluten'] : [],
+    steps: ['Mix the flours with salt. Knead a soft dough with warm water and rest it 10 minutes.', ing.atta ? 'Roll it round with a little dry flour.' : 'Pat it round between wet hands, because there is no wheat to hold it.', 'Cook both sides on a hot tawa on medium heat.'], group: 'Roti and rice', bread: true, portion: [1, 5, 1], usual: 4 });
+}
 const GRAINS = 'atta besan makki rajgira kuttu riceflour maida rice brownrice poha suji daliya oats ragi bajra jowar toor moongdal masoor chanadal urad rajma chana kalachana moong lobia soya kulthi moth vatana sabudana samai pasta seviyan dryn'.split(' ');
 // What goes into the pot raw: the dry grain or dal of a dish and its meat, egg or paneer, or its vegetables. No oil, spice, onion or tomato.
 // Plain bread and rice have no recipe here, so their flour or rice is worked out from the carbs.
@@ -692,18 +704,23 @@ const FROM = { alooparatha: { atta: 40, potato: 60 }, paneerparatha: { atta: 45,
 const MADE_OF = { rice: 'rice', brownrice: 'brownrice', roti: 'atta', rotighee: 'atta', tandooriroti: 'atta', rumaliroti: 'maida', bajraroti: 'bajra', jowarroti: 'jowar', bhakri: 'jowar', paratha: 'atta', lachhaparatha: 'atta', puri: 'atta', kuttupuri: 'kuttu', naan: 'maida', butternaan: 'maida', kulcha: 'maida', idiyappam: 'riceflour', vegbiryani: 'rice', chickenbiryani: 'rice', muttonbiryani: 'rice', friedrice: 'rice', chickenfriedrice: 'rice', eggfriedrice: 'rice', macaroni: 'pasta', pastared: 'pasta', pastawhite: 'pasta', noodles: 'dryn', puttu: 'riceflour' };
 const FILLS = 'chicken fish prawn mutton goat paneer tofu egg eggwhite'.split(' ');
 const SIDE = 'oil ghee butter cream onion tomato coconut jaggery sugar curd milk lemon peanut cashew walnut almond til khoya corn popmakai bread whitebread pav sev kokum rawmango tamarind'.split(' ');
-const HEAT = /cook|boil|fry|steam|roast|bake|heat|simmer|whistle|tawa/i;
+const HEAT = /cook|brown the|brown a|hot ghee|flame|boil|fry|steam|roast|bake|heat|simmer|whistle|tawa/i;
 export function rawOf(food) {
-  if (!food) return [];
+  if (!food || ['glass', 'cup'].includes(food.unit)) return [];
+  // A salad, raita or chaat is eaten as it is weighed, and paneer or curd is made of milk
+  if (food.steps && !food.steps.some((step) => HEAT.test(step))) return [];
+  if (food.cook) return ['paneercubes', 'greekcurd', 'eggwhite'].includes(food.id) ? [] : homeRaw(food.id);
   if (FROM[food.id]) return Object.entries(FROM[food.id]);
   const plain = MADE_OF[food.id];
   if (plain) return [[plain, Math.round(food.carbs / INGREDIENTS[plain][3] * 20) * 5]];
-  if (!food.ing || ['glass', 'cup'].includes(food.unit) || /laddu/.test(food.unit) || !food.steps?.some((s) => HEAT.test(s))) return [];
+  if (!food.ing) return [];
   const all = Object.entries(food.ing).filter(([key]) => !SIDE.includes(key)).sort((x, y) => y[1] - x[1]);
   const dry = all.filter(([key, g]) => g >= 8 && GRAINS.includes(key));
   const heavy = (list) => list.reduce((sum, [, g]) => sum + g, 0) >= 18;
   const main = [[...dry, ...(dry.length ? all.filter(([key, g]) => g >= 20 && FILLS.includes(key)) : [])], all.filter(([key, g]) => g >= 15 && !GRAINS.includes(key)), dry.filter(([, g]) => g >= 15)];
-  return main.slice(0, 2).find(heavy) || main[2];
+  const found = main.slice(0, 2).find(heavy) || main[2];
+  // Laddus, salads and the like: everything that goes in, without fat and spice
+  return !/laddu/.test(food.unit) && found?.length ? found : Object.entries(food.ing).filter(([key, g]) => g >= 3 && !['oil', 'ghee', 'butter'].includes(key)).sort((x, y) => y[1] - x[1]);
 }
 
 // Calories are always whole numbers, so the sum on the screen is exactly the sum of the foods on the screen.

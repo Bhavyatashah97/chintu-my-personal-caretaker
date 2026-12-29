@@ -6,11 +6,12 @@ import * as S from './store.js';
 import { h, howMuch, weighs, icon, button, sheet, stepper, toast, nice, pic, dateText, segment, spoonText, riceStepper, rotiStepper, SPOON_HINT, dishTile, calBar, picStack, twoLines, fly, numberInput, field, askHelper } from './ui.js';
 import { NAME } from './helper.js';
 import { PARTS, MOST, byHand, optionsFor, fullMenu, tabsOf, CHEAT_TABS, isBread, isRoti, suggestBread, breadSteps, usualBread, needsBread, portionFor, fitsIn } from './mealplan.js';
-import { allowed, suggestable, oilFor, calories, isRice, SPOONS } from './foods.js';
+import { allowed, suggestable, oilFor, calories, isRice, SPOONS, cookable, FLOURS, mixName, mixRoti } from './foods.js';
 import { JUICE_GOALS } from './juices.js';
 import { openAvoid } from './avoid.js';
 import { openRoom } from './limit.js';
-import { JOBS, WHY, allJobFoods, goodFor, kindOf } from './jobs.js';
+import { allJobFoods } from './jobs.js';
+import { openRecipe } from './food.js';
 
 const proteinOf = (items, foods) => items.reduce((sum, i) => sum + foods[i.id].protein * i.qty, 0);
 // The oil and ghee for the whole meal, like "2 teaspoons oil".
@@ -57,6 +58,28 @@ function ownFood(slot, done) {
       close(); done();
     }, { kind: 'primary wide tall', icon: 'check' }),
   ]);
+}
+
+// A roti of several flours. The person sets the grams of each, the app works out the rest.
+function flourMix(done) {
+  const mix = { atta: 20, besan: 10 };
+  if ((T.profile().allergies || []).includes('gluten')) { delete mix.atta; mix.jowar = 20; }
+  let name = '';
+  sheet('My own flour mix', ({ redraw, close }) => {
+    const total = Object.values(mix).reduce((a, b) => a + b, 0);
+    const food = mixRoti(mix, name || undefined);
+    return [
+      h('section', { class: 'card mix-top' }, pic(food, 'l'), h('div', { class: 'grow' }, h('b', {}, mixName(mix)), h('div', { class: 'mix-facts' }, h('span', {}, h('b', {}, nice(calories(food, 1))), ' cal'), h('span', {}, h('b', {}, `${Math.round(food.protein * 10) / 10} g`), ' protein')), h('small', { class: 'weight' }, weighs(food, 1)))),
+      h('section', { class: 'card' }, h('header', {}, h('h2', {}, 'Flour for 1 roti')), h('ul', { class: 'list' }, Object.entries(FLOURS).filter(([k]) => k !== 'atta' || !(T.profile().allergies || []).includes('gluten')).map(([k, label]) => h('li', {}, h('span', { class: 'grow' }, label), stepper(mix[k] || 0, (v) => { mix[k] = v; redraw(); }, { min: 0, max: 40, step: 5, unit: 'g', label }))))),
+      field('Name', h('input', { type: 'text', maxlength: '40', value: name, placeholder: mixName(mix), oninput: (e) => { name = e.target.value.trim(); } })),
+      h('div', { class: 'foot' }, button('Save this roti', () => {
+        if (total < 15 || total > 80) { toast('Take 15 to 80 g of flour for one roti'); return; }
+        const id = `myroti:${Date.now()}`;
+        S.put('myfood', { name: name || mixName(mix), mix: { ...mix }, type: 'v' }, { id });
+        close(); done(id);
+      }, { kind: 'primary wide tall', icon: 'check' })),
+    ];
+  }, { full: true });
 }
 
 // The usual portion of a food in this meal. It leaves room for the salad, and beside a dal or sabzi for the usual roti or rice.
@@ -185,23 +208,23 @@ export function openMeal(slot, day = S.today(), done) {
       if (qtyOf(food.id)) { put(food.id, 0); return; }
       const full = want(food);
       const fits = stops ? fitsIn(food, full, Math.max(0, left())) : full;
-      put(food.id, fits >= full / 2 ? fits : isRoti(food) ? 1 : full, event?.currentTarget?.querySelector('img'));
+      put(food.id, fits >= full / 2 ? fits : isRoti(food) ? 1 : full, event?.currentTarget?.closest('.serve')?.querySelector('img'));
     };
     const works = new Set(allJobFoods(who, foods).map((f) => f.id));
     const drawn = new Map();
     const tile = (food) => {
       const qty = qtyOf(food.id);
       const amount = qty || want(food);
-      const node = dishTile(food, { on: qty > 0, mark: mark(food), small: tab === YOU && !query && works.has(food.id) ? h('span', { class: 'why' }, WHY[food.id] || goodFor(kindOf(who))) : [`${much(food, amount)}, ${nice(calories(food, amount))} cal`, h('span', { class: 'weight' }, weighs(food, amount))],
-        note: works.has(food.id) && h('span', { class: 'for-work' }, pic(JOBS[who.job].art), 'For your work'), act: (e) => tap(food, e),
+      const node = dishTile(food, { on: qty > 0, mark: mark(food), look: cookable(food) && (() => openRecipe(food)), small: [`${much(food, amount)}, ${nice(calories(food, amount))} cal`, h('span', { class: 'weight' }, weighs(food, amount))],
+        act: (e) => tap(food, e),
         amount: qty > 0 && amountStepper(food, qty, (v) => put(food.id, v), () => put(food.id, 0)) });
       drawn.set(food.id, { food, qty, node });
       return node;
     };
     const menu = () => {
       const list = fullMenu(who, foods);
-      const mine = list.filter((f) => f.mine);
-      const groups = tabsOf(list.filter((f) => !f.mine), slot);
+      const mine = list.filter((f) => f.mine && !isRoti(f));
+      const groups = tabsOf(list.filter((f) => !f.mine || isRoti(f)), slot);
       // First what goes with this meal: juice, laddus and fruits, or roti and rice. Then food that suits the person's work, then from every part of the menu what helps the goal most.
       const start = { breakfast: ['abcjuice', 'palakjuice', 'cucumberjuice'], snack: ['coconutladdu', 'dryfruitladdu', 'guava', 'apple'] }[slot] || [...bread, 'roti', 'rice'];
       const first = [...new Set(start)].filter((id) => list.some((f) => f.id === id)).slice(0, slot === 'snack' ? 4 : 2).map((id) => foods[id]);
@@ -225,6 +248,7 @@ export function openMeal(slot, day = S.today(), done) {
       const text = !list.length ? (query ? 'Not found. You can add it as your own food.' : 'Nothing here.') : '';
       line.textContent = text;
       line.hidden = !text;
+      flours.hidden = !!query || tab !== 'Roti and rice';
     };
     // Only the dishes that changed are drawn again, so nothing jumps.
     const show = (id) => {
@@ -233,13 +257,14 @@ export function openMeal(slot, day = S.today(), done) {
       for (const { food, qty, node } of [...drawn.values()]) if (food.id === id || qtyOf(food.id) !== qty || (qty && isRice(food))) node.replaceWith(tile(food));
     };
 
+    const flours = button('My own flour mix', () => flourMix(() => { tab = 'Roti and rice'; fresh(); }), { icon: 'plus', kind: 'wide' });
     const fresh = () => { foods = T.allFoods(); tabs = menu(); if (!tabs.some(([name]) => name === tab)) tab = YOU; drawTabs(); drawMenu(); drawPlate(); };
     const noFood = () => openAvoid({ after: () => { who = T.planProfile(side); picked = picked.filter((i) => !(who.dislikes || []).includes(i.id)); redraw(); } });
     fresh();
     return h('div', { class: 'choose' },
       h('div', { class: 'choose-side' }, sum, plate, foot),
       h('section', { class: 'card choose-menu' }, h('label', { class: 'search' }, icon('search'), h('input', { type: 'search', placeholder: 'Search food', 'aria-label': 'Search dishes', value: query, oninput: (e) => { query = e.target.value.trim(); drawTabs(); drawMenu(); } })),
-        strip, grid, line, h('div', { class: 'menu-end' }, button('Add my own food', () => ownFood(slot, () => { tab = MINE; fresh(); }), { icon: 'plus', kind: 'small' }), button('Food I do not want', noFood, { icon: 'no', kind: 'small' }))));
+        strip, grid, flours, line, h('div', { class: 'menu-end' }, button('Add my own food', () => ownFood(slot, () => { tab = MINE; fresh(); }), { icon: 'plus', kind: 'small' }), button('Food I do not want', noFood, { icon: 'no', kind: 'small' }))));
   }, { full: true, color: 'choosing', hint: `Meal ${T.mealNo(slot)}, ${dateText(day, { weekday: 'long', day: 'numeric', month: 'long' })}`,
     right: askHelper(() => { picked = T.mealIdea(slot, day).filter((i) => !eaten.some((r) => r.id === i.id)); loans = []; box.redraw(); }, 'small', `${NAME} picks it`) });
 }
