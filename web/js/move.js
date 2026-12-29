@@ -1,7 +1,7 @@
 // Exercise: the workout of each day, the full list and what is done. The app shows the plan, it does not start anything.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, icon, pic, button, iconButton, stepper, sheet, toast, ask, segment, chip, field, numberInput, nice, dateText, band, page, quick, days as dayRow, weekNav, count, bar, tickBox, pop, joined, linkRow, askHelper, fold } from './ui.js';
+import { h, icon, pic, button, iconButton, stepper, sheet, toast, ask, segment, chip, field, numberInput, nice, dateText, band, page, tools, days as dayRow, weekNav, count, bar, tickBox, pop, joined, linkRow, askHelper, fold } from './ui.js';
 import { NAME } from './helper.js';
 import { askWorkout } from './askworkout.js';
 import { EXERCISE, CALM_MOVES, KINDS, allFor, CARDIO_BY_ID, CALM, cardioFor, DAYS, PARTS, GEAR, PACES, paceOf, kcalFor, kcalIn, planItem, canDo, restOf, isAround, mainOf, withAround } from './exercises.js';
@@ -12,9 +12,9 @@ import { thing, picture, stage, steps, kcalAll, minsAll, minutesOf, partsOf, ope
 import { addDays } from './cycle.js';
 import { weekText } from './food.js';
 import { movePlanTab } from './moveplan.js';
+import { dayDone, dayParts, moveState, openAll, setPart, setRest } from './dayparts.js';
 import { breakMoves, breakName, breakMinutes } from './jobs.js';
 
-export const dayDone = (day) => T.workouts(day).some((r) => r.data.plan);
 const burnFacts = (items) => [['timer', minsAll(items), 'min'], ['fire', nice(kcalAll(items)), 'cal']];
 
 function logDone(items, day, plan) {
@@ -22,9 +22,12 @@ function logDone(items, day, plan) {
 }
 
 // The whole workout of a day is done, exactly as planned.
-export function doPlan(day) { const { list } = T.planOn(day); if (list.length && !T.workouts(day).length) logDone(list, day, true); }
+export function doPlan(day) {
+  if (T.isSkipped('workout', day)) openAll(day); // it was skipped before, and done after all
+  if (T.workouts(day).every((r) => r.data.plan)) setRest(day, 'done');
+}
 
-function openCardio(day) {
+export function openCardio(day) {
   const { move, conditions } = T.profile();
   const usual = cardioFor(move).sort((a, b) => move.cardio.includes(b.id) - move.cardio.includes(a.id)); // the ones they did before come first
   let id = null;
@@ -180,38 +183,45 @@ function dayTab() {
   const shift = (n) => { T.ui.moveWeek = away + n; T.ui.draw(); };
   const isPast = day < today;
   const myself = (label, kind) => button(label, () => openBuilder(day), { icon: 'plus', kind });
-  // A workout made part by part shows the name, time and calories of each part.
   const main = mainOf(list);
-  const groups = partsOf(main).map((p) => ({ name: p.part && blockName(p.part), items: p.items }));
   // The warm-up and the cool-down. An old workout without them can get them here.
   const around = (kind) => aroundCard(kind, list.filter((i) => i.part === kind), isPast ? {} : { open: (i) => editItem(day, list.indexOf(list.filter((x) => x.part === kind)[i])), drop: () => T.saveOn(day, list.filter((i) => i.part !== kind)), add: () => T.saveOn(day, withAround(list, p, [kind])), head: false });
   const isToday = day === today;
-  const done = isToday && dayDone(today);
-  const skipped = !done && !T.workouts(day).some((r) => !r.data.pause) && T.isSkipped('workout', day);
-  const minutes = minutesOf(list);
+  const now = moveState(day);
+  const did = now.done.length > 0;
+  const closed = !now.open.length;
 
   const week = h('div', { class: 'card week' }, weekNav(weekText(dates), { act: () => shift(-1), off: away <= -8 }, { act: () => shift(1), off: away >= 12 }),
     dayRow(dates.map((date, i) => { const did = T.workouts(date).some((r) => !r.data.pause); const free = !plans[i].list.length; return { top: DAYS[i], main: did ? icon('check') : String(Number(date.slice(8))), on: i === index, now: date === today, dot: !free && !did, label: `${dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${did ? 'done' : T.isSkipped('workout', date) ? 'skipped' : free ? 'rest day' : 'workout'}`, onclick: () => { T.ui.moveDay = i; T.ui.draw(); } }; })));
 
+  // The minutes and calories count only the parts that are done.
+  const fact = (sign, n, all, unit) => h('div', {}, icon(sign, 'fill'), h('span', {}, isToday || did ? [count(`hero-${sign}`, n), h('small', {}, ` of ${nice(all)} ${unit}`)] : [h('strong', {}, nice(all)), h('small', {}, ` ${unit}`)]));
   const hero = list.length ? h('section', { class: 'card move-hero' }, picture(main[0] || list[0], false), h('b', { class: 'title' }, titleOf(list)),
-    h('p', { class: 'hero-facts' }, h('span', {}, icon('timer', 'fill'), `${minutes} min`), h('span', {}, icon('fire', 'fill'), `${nice(kcalAll(list))} cal`)),
-    done && h('p', { class: 'ok' }, h('i', { class: 'okmark' }, icon('check')), 'Done today'), skipped ? h('div', { class: 'row pair' }, h('span', { class: 'skip-word' }, 'Skipped'), button('Undo', () => T.skip('workout', day, false), { icon: 'undo', 'aria-label': 'This workout is not skipped' })) : isToday && !done && h('div', { class: 'row pair' }, button('I did it', () => logDone(list, today, true), { kind: 'primary', icon: 'check' }), button('Skip', () => T.skip('workout', day), { icon: 'skip', 'aria-label': 'Skip this workout' })))
+    h('div', { class: 'hero-count' }, fact('timer', now.didMins, now.mins, 'min'), fact('fire', now.didKcal, now.kcal, 'cal'), (isToday || did) && bar('hero-done', now.mins ? now.didMins / now.mins : 0, 'big')),
+    isToday && (closed ? h('div', { class: 'row between hero-end' }, h('span', { class: did ? 'ok' : 'skip-word' }, did && h('i', { class: 'okmark' }, icon('check')), did ? 'Done today' : 'Skipped today'), button('Undo', () => openAll(day), { icon: 'undo', kind: 'small', 'aria-label': 'Open this workout again' }))
+      : h('div', { class: 'row pair' }, button(did ? 'I did the rest' : 'I did all', () => setRest(day, 'done'), { kind: 'primary', icon: 'check' }), button(did ? 'Skip the rest' : 'Skip all', () => setRest(day, 'skipped'), { icon: 'skip' }))))
     : h('section', { class: 'card move-hero empty-hero' }, picture({ id: 'dance' }, false), h('b', { class: 'title' }, isPast ? 'No workout on this day' : 'No workout yet'), !isPast && h('div', { class: 'row pair make-it' }, myself('Choose', 'primary'), askHelper(() => askWorkout(day), '', undefined, { 'aria-label': `Ask ${NAME} to make my workout` })));
 
-  // Every part is one closed row with its picture, minutes and calories.
-  const partFold = (g, i) => fold(`part:${day}:${i}`, { art: h('span', { class: 'shot' }, picture(g.items[0])), title: g.name || 'Exercises', small: `${minutesOf(g.items)} min, ${nice(kcalAll(g.items))} cal`, class: 'part-fold' }, () => lines(g.items, !isPast && ((n) => editItem(day, list.indexOf(g.items[n])))));
-  const aroundFold = (kind, name) => { const items = list.filter((i) => i.part === kind); return items.length > 0 && fold(`part:${day}:${kind}`, { art: h('span', { class: 'shot' }, picture(items[0])), title: name, small: `${minutesOf(items)} min`, class: 'part-fold' }, () => around(kind)); };
+  // Every part is one closed row with its picture, minutes and calories, and is done or skipped on its own.
+  const partFold = (part) => {
+    const box = fold(`part:${day}:${part.key}`, { art: h('span', { class: 'shot' }, picture(part.items[0])), title: part.name, small: part.state === 'skipped' ? 'Skipped' : `${part.mins} min, ${nice(part.kcal)} cal`, class: `part-fold ${part.state}`, right: part.state === 'done' && h('span', { class: 'okmark', title: 'Done' }, icon('check')) },
+      () => (['warmup', 'cooldown'].includes(part.kind) ? around(part.kind) : lines(part.items, !isPast && ((n) => editItem(day, list.indexOf(part.items[n]))))));
+    const set = (state) => () => setPart(day, part.key, state);
+    if (isToday) box.children[0].after(h('div', { class: 'part-acts' }, part.state === 'open' ? [button('Done', set('done'), { icon: 'check', kind: 'small yes', 'aria-label': `${part.name} is done` }), button('Skip', set('skipped'), { icon: 'skip', kind: 'small', 'aria-label': `Skip ${part.name}` })] : button('Undo', set('open'), { icon: 'undo', kind: 'small text', 'aria-label': `${part.name} is open again` })));
+    return box;
+  };
   const lacks = (kind) => !isPast && main.length > 0 && !list.some((i) => i.part === kind);
   return page(band('Exercise', null, { small: dateText(day, { weekday: 'long', day: 'numeric', month: 'long' }) }), h('div', { class: 'side-main move-page' },
-    h('div', { class: 'stack side' }, week, isToday && breakRow(),
+    h('div', { class: 'stack side' }, week,
       list.length > 0 && !isPast && h('div', { class: 'stack tools-below' }, askHelper(() => askWorkout(day), 'wide', `Ask ${NAME} for a new one`), myself('Make a new one', 'wide'))),
     h('div', { class: 'stack main' },
-      quick(['🗓️', 'Whole week', 'c-lav', () => open('week')], ['📅', 'Whole month', 'c-pnk', () => { T.ui.moveMonth = 0; open('month'); }], list.length > 0 && ['🔁', 'Repeat', 'c-mint', () => openRepeat(list, isPast ? today : day)], ['🏃', 'Add other', 'c-sky', () => openCardio(today)], ['📚', 'All exercises', 'c-yel', () => open('all')], ['⭐', 'Done', 'c-cor', () => open('log')]),
+      tools(['🗓️', 'My week plan', 'c-lav', () => open('week')], ['📅', 'My month plan', 'c-pnk', () => { T.ui.moveMonth = 0; open('month'); }], ['📚', 'All exercises', 'c-yel', () => open('all')], list.length > 0 && ['🔁', 'Copy to other days', 'c-mint', () => openRepeat(list, isPast ? today : day)], ['🏃', 'I did something else', 'c-sky', () => openCardio(today)], ['⭐', 'What I have done', 'c-cor', () => open('log')]),
       hero,
       list.some((i) => !canDo(thing(i), p.conditions)) && h('p', { class: 'note warn' }, 'Some of these may not suit your health answers. Change them, or ask your doctor first.'),
       main.length > 0 && !isPast && harderCard(day, list),
-      list.length > 0 && h('div', { class: 'folds' }, aroundFold('warmup', 'Warm-up'), groups.map(partFold), aroundFold('cooldown', 'Cool-down')),
-      list.length > 0 && !isPast && h('div', { class: 'small-acts' }, lacks('warmup') && around('warmup'), lacks('cooldown') && around('cooldown'), button('Add exercise', () => addTo(day), { icon: 'plus', kind: 'small' }), button('Take it away', () => openDrop(day), { icon: 'trash', kind: 'small danger' })))));
+      list.length > 0 && h('div', { class: 'folds' }, now.parts.map(partFold)),
+      list.length > 0 && !isPast && h('div', { class: 'small-acts' }, lacks('warmup') && around('warmup'), lacks('cooldown') && around('cooldown'), button('Add exercise', () => addTo(day), { icon: 'plus', kind: 'small' }), button('Remove this workout', () => openDrop(day), { icon: 'trash', kind: 'small danger' })),
+      isToday && breakRow())));
 }
 
 function logTab() {

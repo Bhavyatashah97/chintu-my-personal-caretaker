@@ -1,23 +1,19 @@
 // Progress: the weight line, the goal, and what a normal day looks like.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, icon, pic, button, segment, sheet, field, numberInput, toast, nice, dateText, band, page, count, bar, fold, linkRow, quick, showBad, lastSheet } from './ui.js';
+import { h, icon, pic, button, segment, sheet, field, numberInput, toast, nice, dateText, band, page, count, bar, fold, linkRow } from './ui.js';
 import { chart } from './charts.js';
 import { weightTrend, bmi, weightAtBmi } from './health.js';
 import { openWeight } from './today.js';
 import { dayTable, daysToGoal, showGap } from './goal.js';
-import { openSteps, stepsOn } from './steps.js';
+import { trackCard } from './tracker.js';
 import { outlook, outlookCard } from './outlook.js';
 import { editStep } from './settings.js';
-import { findings, knownFor, wayText } from './insight.js';
 
 const PARTS = { waist: 'Waist', hips: 'Hips', chest: 'Chest', arm: 'Arm', thigh: 'Thigh' };
 const average = (list) => { const known = list.filter((v) => v !== null); return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null; };
 // "↓ 1.1 kg" in green when it goes the right way
 const change = (diff, unit, good = true) => h('b', { class: `pill ${good ? 'good' : ''}` }, icon(diff < 0 ? 'down' : 'up'), `${Math.abs(diff)} ${unit}`);
-
-// Each finding: what he saw, and the one thing that helps
-const slowCard = (list) => (list.length ? h('div', { class: 'slows' }, list.slice(0, 4).map((f) => h('div', { class: 'slow' }, h('b', {}, f.title), h('p', {}, f.say), h('p', { class: 'note' }, f.fix)))) : h('p', { class: 'center' }, knownFor() < 4 ? 'Write down your food, water and weight for some days. Then I tell you what helps.' : wayText()));
 
 function openBody() {
   const list = S.list('body');
@@ -94,15 +90,6 @@ export const NUMBERS_NAME = 'My BMI and calories';
 const numbers = () => (T.hasWeight() ? [showGap() && bmiCard(), calorieBars()] : [button('Add my weight', openWeight, { icon: 'plus', kind: 'primary wide' })]);
 export const openNumbers = () => sheet(NUMBERS_NAME, () => [...numbers(), ...T.warnings().map((t) => h('p', { class: 'note warn' }, t))], { full: true, color: 'slim' });
 
-const openCharts = (days) => sheet('More charts', () => {
-  const of = (get) => days.map((d) => get(d) || null);
-  return h('div', { class: 'charts' },
-    chart({ title: 'Calories eaten', days, values: of((d) => T.eatenTotal(d).kcal), unit: 'cal', series: 'food', format: nice, mark: { name: 'Plan', value: T.plan().target }, empty: 'Add food to see your days.' }),
-    chart({ title: 'Water in litres', days, values: of((d) => T.water(d) / 1000), unit: 'litres', series: 'water', mark: { name: 'Goal', value: T.goalWater() / 1000 }, empty: 'Add water to see your days.' }),
-    chart({ title: 'Exercise in minutes', days, values: of((d) => T.workouts(d).reduce((a, r) => a + r.data.mins, 0)), unit: 'minutes', series: 'move', format: nice, empty: 'Your workouts will show here.' }),
-    chart({ title: 'Calories burned in exercise', days, values: of(T.exerciseBurn), unit: 'cal', series: 'burn', format: nice, empty: 'Your workouts will show here.' }));
-}, { full: true, hint: `Last ${days.length} days` });
-
 // ---------- do I eat enough ----------
 // The last 7 full days against the plan. Up to a tenth more or less is just right.
 const NEAR = 0.1;
@@ -127,13 +114,6 @@ function eatCard(allDays) {
     button('See every day', () => sheet('Every day', () => dayTable(allDays), { full: true, hint: `Last ${allDays.length} days` }), { icon: 'calendar', kind: 'small' }));
 }
 
-function openSleep() {
-  const id = `sleep:${S.today()}`;
-  let n = S.get(id)?.n ?? null;
-  sheet('Sleep', ({ close }) => [h('div', { class: 'center' }, pic('😴', 'xl')), h('label', { class: 'big-input' }, numberInput(n, (v) => { n = v; }, { 'aria-label': 'Sleep', autofocus: true, limits: [0, 24, 1, 'hours'] }), h('span', {}, 'hours')), h('p', { class: 'muted center' }, 'Most adults need 7 hours or more.'),
-    button('Save', () => { if (!(n >= 0 && n <= 24)) { showBad(lastSheet()); return; } S.put('sleep', { n }, { id }); close(); }, { kind: 'primary wide tall', icon: 'check' })]);
-}
-
 export function progressPage() {
   const range = T.ui.range || 30;
   const days = T.lastDays(range);
@@ -149,27 +129,23 @@ export function progressPage() {
   const way = p.goalWeight && from !== p.goalWeight ? Math.min(1, Math.max(0.03, (from - T.weightNow()) / (from - p.goalWeight))) : 0;
   const has = T.hasWeight();
   const ahead = has && showGap();
-  const slows = findings();
   const { eat, how } = eating();
-  const [steps, sleep] = [stepsOn(), S.get(`sleep:${S.today()}`)?.n];
   const row = (id, art, title, small, inside) => fold(`progress:${id}`, { art, title, small }, inside);
   const later = ahead && outlook(28);
   const goalNow = T.plan().goalKg;
   const soon = later && (goalNow && (later.days.at(-1).kg - goalNow) * Math.sign(T.weightNow() - goalNow) <= 0 ? goalNow : later.days.at(-1).kg);
   // First where the person stands, then one closed row for each question.
   return page(band('Progress'), h('div', { class: 'halves progress' },
+    h('div', { class: 'stack' }, trackCard()),
     h('div', { class: 'stack' },
       h('section', { class: 'card stand' },
         h('div', { class: 'stand-top' }, h('div', { class: 'weight-now' }, h('small', {}, 'My weight'), h('div', {}, has ? [count('progress-kg', T.weightNow(), (v) => v.toFixed(1)), h('span', {}, ' kg'), diff !== 0 && change(diff, 'kg', right)] : h('b', { class: 'title' }, 'A fresh start'))), button('Add weight', openWeight, { icon: 'plus', kind: 'primary small' })),
         p.goalWeight ? [has && bar('goal', way, 'big'), h('div', { class: 'row between' }, h('button', { type: 'button', class: 'plain-link', onclick: () => editStep('goal') }, `Goal ${p.goalWeight} kg`, icon('edit')), goal?.days > 0 && h('small', {}, `${nice(goal.days)} days left`))] : button('Set my goal', () => editStep('goal'), { icon: 'target', kind: 'small' })),
       slope !== null && slope < -1 && h('p', { class: 'note warn' }, 'You are losing more than 1 kg a week. That is fast. Please eat all the calories of your plan, and see a doctor if you are not trying to lose this much.'),
       chart({ title: 'My weight line', days, values: days.map((d) => byDay.get(d) ?? null), kind: 'line', unit: 'kg', series: 'weight', mark: p.goalWeight && { name: 'Goal', value: p.goalWeight }, empty: 'Add your weight to see the line.',
-        below: segment([[7, '7 days'], [30, '30 days'], [90, '90 days']], range, (v) => { T.ui.range = v; T.ui.draw(); }, 'Time') })),
-    h('div', { class: 'stack folds' },
-      quick(['👟', steps ? `${nice(steps)} steps` : 'My steps', 'c-mint', openSteps], ['😴', sleep === undefined ? 'My sleep' : `${sleep} hours`, 'c-lav', openSleep], ['📏', 'My body size', 'c-cor', openBody]),
-      fold('progress:slow', { art: '🎯', title: 'What slows me down?', small: slows.length ? slows[0].title : knownFor() < 4 ? 'After a few days here' : 'Nothing, go on like this', open: !!T.ui.slows }, () => slowCard(slows)),
+        below: segment([[7, '7 days'], [30, '30 days'], [90, '90 days']], range, (v) => { T.ui.range = v; T.ui.draw(); }, 'Time') }),
       ahead && row('next', '✨', 'What will I weigh?', `${soon.toFixed(1)} kg in 1 month`, outlookCard),
       row('day', '🍽️', 'Do I eat enough?', eat ? (showGap() ? WORDS[how] : `${nice(eat)} cal a day`) : 'My food and my plan', () => eatCard(days)),
       row('numbers', '⚖️', NUMBERS_NAME, has ? `${showGap() ? `${zoneOf(bmi(T.weightNow(), p.height))[2]}, eat` : 'Eat'} ${nice(T.plan().target)} cal` : 'Add your weight first', numbers),
-      h('div', { class: 'card rows' }, linkRow('progress', 'c-sky', 'Food, water and exercise charts', null, () => openCharts(days))))));
+      h('div', { class: 'card rows' }, linkRow('📏', 'c-cor', 'My body size', null, openBody)))));
 }

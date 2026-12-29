@@ -3,6 +3,7 @@
 import * as S from './store.js';
 import * as T from './state.js';
 import { PARTS } from './mealplan.js';
+import { moveState } from './dayparts.js';
 import { addDays } from './cycle.js';
 import { MOODS } from './caring.js';
 import { CARDIO_BY_ID, EXERCISE, mainOf } from './exercises.js';
@@ -34,7 +35,7 @@ export function daysAsked(text, today = S.today()) {
 
 const named = (r) => `${r.data.name}${r.data.qty !== 1 && r.data.qty ? ` x${r.data.qty}` : ''}`;
 const moved = (day) => T.workouts(day).filter((r) => !r.data.pause).map((r) => `${r.data.name} ${r.data.mins || 0} min${r.data.km ? ` ${r.data.km} km` : ''}`);
-const SKIPS = (day) => Object.keys(T.skipsOn(day)).filter((what) => T.isSkipped(what, day));
+const SKIPS = (day) => T.skippedOn(day).concat(T.isSkipped('workout', day) ? [] : moveState(day).parts.filter((p) => p.state === 'skipped').map((p) => p.name.toLowerCase()) || []);
 // Everything about one day
 function whole(day, share) {
   const eaten = T.eaten(day);

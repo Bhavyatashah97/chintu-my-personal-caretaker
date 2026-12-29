@@ -14,6 +14,7 @@ import { TEAS, TIPS, tipAsked } from './tips.js';
 import { ringing } from './bells.js';
 import { checked, readDoing, reminderCalled } from './doings.js';
 import { addDays } from './cycle.js';
+import { moveState } from './dayparts.js';
 import { daysAsked } from './recall.js';
 import { bestFoods, knows, mayEat, mealIdeaFor, mistakesAnswer, moveIdea, oddWeight, wayAnswer } from './insight.js';
 import { careDay, dayNow, isReminder, MOODS, moodReply, readMood, readReminder, saveMood, settings, suits, timeText, tipsNow } from './caring.js';
@@ -190,7 +191,7 @@ const meal = (text) => named(text) || T.mealNow();
 // Questions about the weight, the goal, mistakes, and what an exercise burns
 function ofTheWay(text, online) {
   const low = text.toLowerCase();
-  if (/\b(mistakes?|galti\w*|(doing|do|did|going) (\w+ )?wrong|slow(s|ing)? me down|holding me back|nothing (is )?work(s|ing)|is not working for me)\b/.test(low) && !/remind/.test(low)) return mistakesAnswer();
+  if (/\b(mistakes?|galti\w*|(doing|do|did|going) (\w+ )?wrong|slow(s|ing)? me down|what (should|can|do) i (need to )?improve|holding me back|nothing (is )?work(s|ing)|is not working for me)\b/.test(low) && !/remind/.test(low)) return mistakesAnswer();
   if (/\bwhy\b.*\b(not|n'?t|no|stuck|same|slow)\b.*\b(los\w+|gain\w*|weight|goal|progress|result\w*|kg|kilos?)\b|\bwhy\b.*\b(weight|kg|kilos?)\b.*\b(not|n'?t|stuck|same|up|down|slow)\b|\b(weight|wazan|vajan)\b.*\b(kyu|kyun|kyon)\b|\b(kyu|kyun|kyon)\b.*\b(weight|wazan|vajan)\b|\b(weight|wazan|vajan)\b.*\b(stuck|same as|ruk gaya|not moving|not going)\b/.test(low)) return mistakesAnswer();
   if (/\b(on track|right track|my way to the goal|how far (is|am)|(will|can) i (reach|meet|make) (my |the )?goal|goal (tak|kab))\b/.test(low) || /\b(how('?s| is)?|what('?s| is)?|show|tell|kitna|kaisa)\b.*\bmy (weight|progress|goal)\b(?!.*\b(change|set|should)\b)/.test(low) || /\bmera (weight|wazan|vajan)\b/.test(low) && !/\d/.test(low)) return wayAnswer();
   const burn = /\b(burn|burns|burnt|burned|jalta|jalti|jalegi|jalengi)\b/.test(low) && low.match(/\b(\d{1,3})\s*(?:min\w*|mins)\b/);
@@ -215,6 +216,8 @@ export function answer(text, online = false) {
   if (out.actions.some((a) => a.type === 'walk')) return online ? null : out;
   return { ...out, actions: out.actions.map((a) => (PAST.includes(a.type) ? { ...a, day } : a)) };
 }
+// What of today's workout is done, part by part
+const partsNow = () => { const { parts, done, open } = moveState(); return parts.length > 1 && open.length < parts.length ? ` Its parts: ${parts.map((p) => `${p.name} ${p.state === 'open' ? 'not done yet' : p.state}`).join(', ')}.` : done.length ? ' It is done.' : ''; };
 const PAST = ['food', 'water', 'workout', 'steps', 'weight'];
 function own(text, online) {
   // "Remind me to take my medicine" is no question about a medicine.
@@ -354,7 +357,7 @@ export function facts(share) {
     `Daily calorie target: ${now.target}. Safe floor: ${now.floor}. Goal: ${GOALS[T.profile().goal].name}, so the weight should ${{ lose: 'go down', gain: 'go up', maintain: 'stay the same' }[now.goal]}. Protein goal: ${now.macros.protein} g.`,
     `Eaten today: ${Math.round(total.kcal)} calories, ${Math.round(total.protein)} g protein.`,
     `Food planned today: ${Object.entries(PARTS).map(([slot, part]) => [part.name, T.plannedOn(slot).map((r) => `${portionName(r.data, r.qty)}${r.rec ? ' (eaten)' : ' (planned, not eaten)'}`), T.isSkipped(slot)]).filter(([, list, skipped]) => list.length || skipped).map(([name, list, skipped]) => `${name}${skipped ? ' (marked as skipped)' : ''}: ${list.join(', ') || 'nothing'}`).join('. ') || 'nothing yet'}`,
-    `Water today: ${Math.round(T.water(S.today()))} of ${Math.round(T.goalWater())} ml. Workout today: ${mainOf(T.planOn(S.today()).list).map((i) => (CARDIO_BY_ID[i.id] || EXERCISE[i.id]).name).join(', ') || 'none'}.`,
+    `Water today: ${Math.round(T.water(S.today()))} of ${Math.round(T.goalWater())} ml. Workout today: ${mainOf(T.planOn(S.today()).list).map((i) => (CARDIO_BY_ID[i.id] || EXERCISE[i.id]).name).join(', ') || 'none'}.${partsNow()}`,
     `Now: ${new Date().toLocaleDateString('en-IN', { weekday: 'long' })}, ${S.today()}, ${new Date().toTimeString().slice(0, 5)}`,
     p.name && share && `Name: ${p.name}`,
     `Never suggest: ${(p.dislikes || []).map((id) => T.allFoods()[id]?.name).filter(Boolean).slice(0, 30).join(', ') || 'nothing told'}`,
