@@ -10,7 +10,8 @@ import { addDays } from './cycle.js';
 import { CARDIO, kcalIn } from './exercises.js';
 import { GOALS, wayOf } from './goals.js';
 import { LOOKS, choice, setLook } from './theme.js';
-import { STEPS, draft, save } from './setup.js';
+import { STEPS, LIMITS, draft, save } from './setup.js';
+import { FAST, fastStop } from './health.js';
 import { doPlan } from './move.js';
 import { dayDone, dayParts, setPart } from './dayparts.js';
 import { canMove } from './skipmeal.js';
@@ -74,7 +75,7 @@ const openPart = (name, day) => dayParts(day).some((p) => p.name === name && p.s
 const markPart = (name, day, state) => dayParts(day).filter((p) => p.name === name && p.state === 'open').forEach((p) => setPart(day, p.key, state));
 
 const TOPICS = { water: ['water'], food: ['food', 'tips'], steps: ['walk'], workout: ['move'], breaks: ['work'], teeth: ['teeth'], sleep: ['sleep'], mood: ['mood'], medicine: ['medicine'], own: ['own'] };
-const PAGES = { today: 'Home', food: 'Food', move: 'Exercise', progress: 'Progress', health: 'Health', cycle: 'Period', settings: 'More', play: 'Games', reminders: 'Reminders', care: 'My care', brush: 'Brush with me', breathe: 'Breathe with me', rain: 'Rain sound', yoga: 'Gentle yoga', jump: 'Chintu Jump', adventure: 'Chintu\'s Adventure' };
+const PAGES = { today: 'Home', food: 'Food', move: 'Exercise', progress: 'Progress', health: 'Health', cycle: 'Period', settings: 'More', play: 'Games', reminders: 'Reminders', care: 'My care', brush: 'Brush with me', breathe: 'Breathe with me', rain: 'Rain sound', yoga: 'Gentle yoga', jump: 'Chintu Jump', adventure: 'Chintu\'s Adventure', commando: 'Chintu Commando', crate: 'Chintu\'s Crate Bash' };
 const DAYTIMES = { wake: 'Wake up', workout: 'Workout', breakfast: 'Breakfast', from: 'Work starts', lunch: 'Lunch', to: 'Work ends', dinner: 'Dinner', bed: 'Sleep' };
 
 // Changes the profile like the pages do. Gives the words of what is wrong, or nothing.
@@ -188,16 +189,19 @@ const DOINGS = {
       let goal = GOALS[a.goal] ? a.goal : p.goal;
       const way = !kg ? null : kg < T.weightNow() ? 'lose' : kg > T.weightNow() ? 'gain' : null;
       if (way && wayOf(goal) !== way && !GOALS[a.goal]) goal = way;
-      if (!kg && goal === p.goal) return null;
+      // Fast only for those who can do it safely
+      const pace = { slow: 0.25, normal: 0.5, fast: FAST }[a.speed];
+      if (pace === FAST && (wayOf(goal) !== 'lose' || fastStop(p, T.weightNow()))) return null;
+      if (!kg && goal === p.goal && (!pace || pace === p.pace)) return null;
       const goalWeight = kg || (wayOf(goal) === wayOf(p.goal) ? p.goalWeight : null);
-      return changed({ goal, goalWeight, ...(goal !== 'tone' && { goalWaist: null }) }, 'goal') && { goal, ...(goalWeight && { kg: Math.round(goalWeight * 10) / 10 }) };
+      return changed({ goal, goalWeight, ...(goal !== 'tone' && { goalWaist: null }) }, 'goal') && { goal, ...(goalWeight && { kg: Math.round(goalWeight * 10) / 10 }), ...(pace && { speed: a.speed }) };
     },
-    line: (a) => ['🎯', GOALS[a.goal].name, a.kg && wayOf(a.goal) !== 'maintain' ? `Goal: ${a.kg} kg` : 'My goal'],
-    run: (a) => { const d = changed({ goal: a.goal, goalWeight: wayOf(a.goal) === 'maintain' ? null : a.kg || null, ...(a.goal !== 'tone' && { goalWaist: null }) }, 'goal'); if (d) save(d); },
+    line: (a) => ['🎯', GOALS[a.goal].name, `${a.kg && wayOf(a.goal) !== 'maintain' ? `Goal: ${a.kg} kg` : 'My goal'}${a.speed ? `, ${a.speed}` : ''}`],
+    run: (a) => { const d = changed({ ...(a.speed && { pace: { slow: 0.25, normal: 0.5, fast: FAST }[a.speed] }), goal: a.goal, goalWeight: wayOf(a.goal) === 'maintain' ? null : a.kg || null, ...(a.goal !== 'tone' && { goalWaist: null }) }, 'goal'); if (d) save(d); },
   },
   about: {
     check: (a) => {
-      const more = { ...(words(a.name, 40) && { name: words(a.name, 40) }), ...(between(a.age, 18, 100) && { age: Math.round(a.age) }), ...(between(a.height, 120, 220) && { height: Math.round(a.height * 10) / 10 }), ...(between(a.waterGoal, 1000, 5000) && { waterGoal: Math.round(a.waterGoal) }), ...(between(a.stepGoal, 1000, 30000) && { stepGoal: Math.round(a.stepGoal) }) };
+      const more = { ...(words(a.name, 40) && { name: words(a.name, 40) }), ...(between(a.age, ...LIMITS.age) && { age: Math.round(a.age) }), ...(between(a.height, ...LIMITS.height) && { height: Math.round(a.height * 100) / 100 }), ...(between(a.waterGoal, 1000, 5000) && { waterGoal: Math.round(a.waterGoal) }), ...(between(a.stepGoal, 1000, 30000) && { stepGoal: Math.round(a.stepGoal) }) };
       return Object.keys(more).length && (!(more.age || more.height) || changed(more, 'body')) ? more : null;
     },
     line: (a) => ['📝', [a.name, a.age && `${a.age} years`, a.height && `${a.height} cm`, a.waterGoal && `${nice(a.waterGoal)} ml water a day`, a.stepGoal && `${nice(a.stepGoal)} steps a day`].filter(Boolean).join(', '), 'About me'],
@@ -290,7 +294,7 @@ export function doAll(list) {
 // ---------- plain sentences the app understands by itself ----------
 const clock = (text) => { const r = C.readReminder(`remind me x ${text}`); return r?.time || null; };
 const MEALS = [[/breakfast|nashta/, 'breakfast'], [/lunch|dopahar/, 'lunch'], [/dinner|raat ka/, 'dinner'], [/snack/, 'snack'], [/detox/, 'morning']];
-const PLACE = [[/\breminders?\b/, 'reminders'], [/\bmy care\b|care page/, 'care'], [/progress|graph|chart/, 'progress'], [/\bperiod|cycle page/, 'cycle'], [/health/, 'health'], [/\b(exercise|workout) ?(page|plan)?$/, 'move'], [/\b(food|diet|meals?) ?(page|plan)?$/, 'food'], [/\bhome\b/, 'today'], [/\b(settings?|more)\b/, 'settings'], [/\badventure\b/, 'adventure'], [/\bjump\b/, 'jump'], [/\bgames?\b/, 'play']];
+const PLACE = [[/\breminders?\b/, 'reminders'], [/\bmy care\b|care page/, 'care'], [/progress|graph|chart/, 'progress'], [/\bperiod|cycle page/, 'cycle'], [/health/, 'health'], [/\b(exercise|workout) ?(page|plan)?$/, 'move'], [/\b(food|diet|meals?) ?(page|plan)?$/, 'food'], [/\bhome\b/, 'today'], [/\b(settings?|more)\b/, 'settings'], [/\badventure\b/, 'adventure'], [/\bcommando\b/, 'commando'], [/\bcrates?\b/, 'crate'], [/\bjump\b/, 'jump'], [/\bgames?\b/, 'play']];
 // Gives { reply, actions }, or null when it is something else. Only clear orders, so a talk is never taken for one.
 export function readDoing(text) {
   const t = low(text).replace(/^(hey |hi |ok |okay |please |pls |chintu[, ]*|can you |could you |zara )+/, '').replace(/[.!]+$/, '');

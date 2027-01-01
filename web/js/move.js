@@ -1,4 +1,5 @@
 // Exercise: the workout of each day, the full list and what is done. The app shows the plan, it does not start anything.
+import { fastCard } from './fastplan.js';
 import * as S from './store.js';
 import * as T from './state.js';
 import { h, icon, pic, button, iconButton, stepper, sheet, toast, ask, segment, chip, field, numberInput, nice, dateText, band, page, tools, days as dayRow, weekNav, count, bar, tickBox, pop, joined, linkRow, askHelper, fold } from './ui.js';
@@ -13,6 +14,7 @@ import { addDays } from './cycle.js';
 import { weekText } from './food.js';
 import { movePlanTab } from './moveplan.js';
 import { dayDone, dayParts, moveState, openAll, setPart, setRest } from './dayparts.js';
+import { openDid } from './didit.js';
 import { breakMoves, breakName, breakMinutes } from './jobs.js';
 
 const burnFacts = (items) => [['timer', minsAll(items), 'min'], ['fire', nice(kcalAll(items)), 'cal']];
@@ -43,7 +45,7 @@ export function openCardio(day) {
         !canDo(c, conditions) && h('p', { class: 'note warn' }, 'Ask your doctor before you do this one.')),
       button('Save', () => { logDone([{ id, mins, pace }], day, false); close(); }, { kind: 'primary wide tall', icon: 'check' })),
     ];
-  }, { full: true, hint: 'Exercise you did today' });
+  }, { full: true, hint: day === S.today() ? 'Exercise you did today' : `Exercise you did on ${dateText(day, { weekday: 'long', day: 'numeric', month: 'long' })}` });
 }
 
 function openOther(day) {
@@ -99,13 +101,13 @@ function editItem(day, at) {
 }
 
 // All exercises for one kind of equipment, by body part, with the calories for some minutes. Each body part opens with a press.
-function library(pick) {
+function library(pick, short) { // `short`: only the names, to add what was done
   const p = T.profile();
   let gear = p.move.styles.find((s) => GEAR[s]) || 'none';
   let mins = 30;
   const calOf = (id) => `${nice(kcalIn(id, mins, T.weightNow()))} cal`;
   return (redraw) => {
-    const tiles = (list) => h('div', { class: 'tiles many' }, list.map((e) => h('button', { type: 'button', class: 'tile', onclick: () => pick(e) }, picture({ id: e.id }), h('b', {}, joined(e.name)), h('small', { 'data-burn': e.id }, calOf(e.id)))));
+    const tiles = (list) => h('div', { class: 'tiles many' }, list.map((e) => h('button', { type: 'button', class: 'tile', onclick: () => pick(e) }, picture({ id: e.id }), h('b', {}, joined(e.name)), !short && h('small', { 'data-burn': e.id }, calOf(e.id)))));
     const part = (id, { name, anim }, list) => fold(`lib:${id}`, { art: h('span', { class: 'shot' }, figure(anim, { still: true, label: '' })), title: name, small: `${list.length} exercises`, class: 'lib' }, () => {
       const [own, free] = [list.filter((e) => e.group || e.equip === gear), list.filter((e) => !e.group && e.equip !== gear)];
       return [tiles(own), free.length > 0 && [h('h3', {}, 'Without equipment'), tiles(free)]];
@@ -113,7 +115,7 @@ function library(pick) {
     const box = h('div', { class: 'stack' }, gear === 'cardio' ? tiles(cardioFor(p.move)) : (gear === 'calm' ? Object.entries(CALM).map(([id, look]) => part(id, look, CALM_MOVES.filter((e) => e.group === id)))
       : [...Object.entries(PARTS), ['hiit', KINDS.hiit]].map(([id, look]) => part(id, look, allFor(id, [gear])))));
     return [h('div', { class: 'chips' }, [...Object.entries(GEAR), ['cardio', 'Cardio'], ['calm', 'Yoga and stretching']].map(([id, name]) => chip(name, gear === id, () => { gear = id; redraw(); }))),
-      h('div', { class: 'card hard' }, stepper(mins, (v) => { mins = v; box.querySelectorAll('[data-burn]').forEach((n) => { n.textContent = calOf(n.dataset.burn); }); }, { min: 5, max: 120, step: 5, label: 'Minutes', text: (v) => `Calories in ${v} min` })), box];
+      !short && h('div', { class: 'card hard' }, stepper(mins, (v) => { mins = v; box.querySelectorAll('[data-burn]').forEach((n) => { n.textContent = calOf(n.dataset.burn); }); }, { min: 5, max: 120, step: 5, label: 'Minutes', text: (v) => `Calories in ${v} min` })), box];
   };
 }
 
@@ -185,8 +187,10 @@ function dayTab() {
   const myself = (label, kind) => button(label, () => openBuilder(day), { icon: 'plus', kind });
   const main = mainOf(list);
   // The warm-up and the cool-down. An old workout without them can get them here.
-  const around = (kind) => aroundCard(kind, list.filter((i) => i.part === kind), isPast ? {} : { open: (i) => editItem(day, list.indexOf(list.filter((x) => x.part === kind)[i])), drop: () => T.saveOn(day, list.filter((i) => i.part !== kind)), add: () => T.saveOn(day, withAround(list, p, [kind])), head: false });
+  const around = (kind) => aroundCard(kind, list.filter((i) => i.part === kind), locked ? {} : { open: (i) => editItem(day, list.indexOf(list.filter((x) => x.part === kind)[i])), drop: () => T.saveOn(day, list.filter((i) => i.part !== kind)), add: () => T.saveOn(day, withAround(list, p, [kind])), head: false });
   const isToday = day === today;
+  const canMark = day <= today; // done or skipped: today and every day before it
+  const locked = isPast && plans[index].own !== 'day'; // a workout of every week is not changed from a past day
   const now = moveState(day);
   const did = now.done.length > 0;
   const closed = !now.open.length;
@@ -195,32 +199,34 @@ function dayTab() {
     dayRow(dates.map((date, i) => { const did = T.workouts(date).some((r) => !r.data.pause); const free = !plans[i].list.length; return { top: DAYS[i], main: did ? icon('check') : String(Number(date.slice(8))), on: i === index, now: date === today, dot: !free && !did, label: `${dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${did ? 'done' : T.isSkipped('workout', date) ? 'skipped' : free ? 'rest day' : 'workout'}`, onclick: () => { T.ui.moveDay = i; T.ui.draw(); } }; })));
 
   // The minutes and calories count only the parts that are done.
-  const fact = (sign, n, all, unit) => h('div', {}, icon(sign, 'fill'), h('span', {}, isToday || did ? count(`hero-${sign}`, n) : h('strong', {}, nice(all)), h('small', {}, isToday || did ? `of ${nice(all)} ${unit}` : unit)));
+  const fact = (sign, n, all, unit) => h('div', {}, icon(sign, 'fill'), h('span', {}, canMark ? count(`hero-${sign}`, n) : h('strong', {}, nice(all)), h('small', {}, !canMark ? unit : n > all ? `${unit}, ${nice(all)} planned` : `of ${nice(all)} ${unit}`)));
   const hero = list.length ? h('section', { class: 'card move-hero' }, picture(main[0] || list[0], false), h('b', { class: 'title' }, titleOf(list)),
-    h('div', { class: 'hero-count' }, fact('timer', now.didMins, now.mins, 'min'), fact('fire', now.didKcal, now.kcal, 'cal'), (isToday || did) && bar('hero-done', now.mins ? now.didMins / now.mins : 0, 'big')),
-    isToday && (closed ? h('div', { class: 'row between hero-end' }, h('span', { class: did ? 'ok' : 'skip-word' }, did && h('i', { class: 'okmark' }, icon('check')), did ? 'Done today' : 'Skipped today'), button('Undo', () => openAll(day), { icon: 'undo', kind: 'small', 'aria-label': 'Open this workout again' }))
+    h('div', { class: 'hero-count' }, fact('timer', now.didMins, now.mins, 'min'), fact('fire', now.didKcal, now.kcal, 'cal'), canMark && bar('hero-done', now.mins ? Math.min(1, now.didMins / now.mins) : 0, 'big')),
+    canMark && (closed ? h('div', { class: 'row between hero-end' }, h('span', { class: did ? 'ok' : 'skip-word' }, did && h('i', { class: 'okmark' }, icon('check')), `${did ? 'Done' : 'Skipped'}${isToday ? ' today' : ''}`), button('Undo', () => openAll(day), { icon: 'undo', kind: 'small', 'aria-label': 'Open this workout again' }))
       : h('div', { class: 'row pair' }, button(did ? 'I did the rest' : 'I did all', () => setRest(day, 'done'), { kind: 'primary', icon: 'check' }), button(did ? 'Skip the rest' : 'Skip all', () => setRest(day, 'skipped'), { icon: 'skip' }))))
-    : h('section', { class: 'card move-hero empty-hero' }, picture({ id: 'dance' }, false), h('b', { class: 'title' }, isPast ? 'No workout on this day' : 'No workout yet'), !isPast && h('div', { class: 'row pair make-it' }, myself('Choose', 'primary'), askHelper(() => askWorkout(day), '', undefined, { 'aria-label': `Ask ${NAME} to make my workout` })));
+    : h('section', { class: 'card move-hero empty-hero' }, picture({ id: 'dance' }, false), h('b', { class: 'title' }, isPast ? 'No workout on this day' : 'No workout yet'), h('div', { class: `row ${isPast ? '' : 'pair '}make-it` }, myself('Choose', isPast ? 'primary wide' : 'primary'), !isPast && askHelper(() => askWorkout(day), '', undefined, { 'aria-label': `Ask ${NAME} to make my workout` })));
 
   // Every part is one closed row with its picture, minutes and calories, and is done or skipped on its own.
   const partFold = (part) => {
-    const box = fold(`part:${day}:${part.key}`, { art: h('span', { class: 'shot' }, picture(part.items[0])), title: part.name, small: part.state === 'skipped' ? 'Skipped' : `${part.mins} min, ${nice(part.kcal)} cal`, class: `part-fold ${part.state}`, right: part.state === 'done' && h('span', { class: 'okmark', title: 'Done' }, icon('check')) },
-      () => (['warmup', 'cooldown'].includes(part.kind) ? around(part.kind) : lines(part.items, !isPast && ((n) => editItem(day, list.indexOf(part.items[n]))))));
+    const box = fold(`part:${day}:${part.key}`, { art: h('span', { class: 'shot' }, picture(part.items[0])), title: part.name, small: part.state === 'skipped' ? 'Skipped' : `${part.did.mins}${part.real && part.did.mins < part.mins ? ` of ${part.mins}` : ''} min, ${nice(part.did.kcal)} cal`, class: `part-fold ${part.state}`, right: part.state === 'done' && h('span', { class: 'okmark', title: 'Done' }, icon('check')) },
+      () => (part.real ? lines(part.did.items) : ['warmup', 'cooldown'].includes(part.kind) ? around(part.kind) : lines(part.items, !locked && ((n) => editItem(day, list.indexOf(part.items[n]))))));
     const set = (state) => () => setPart(day, part.key, state);
-    if (isToday) box.children[0].after(h('div', { class: 'part-acts' }, part.state === 'open' ? [button('Done', set('done'), { icon: 'check', kind: 'small yes', 'aria-label': `${part.name} is done` }), button('Skip', set('skipped'), { icon: 'skip', kind: 'small', 'aria-label': `Skip ${part.name}` })] : button('Undo', set('open'), { icon: 'undo', kind: 'small text', 'aria-label': `${part.name} is open again` })));
+    if (canMark) box.children[0].after(h('div', { class: 'part-acts' }, part.state === 'open' ? [button('Done', set('done'), { icon: 'check', kind: 'small yes', 'aria-label': `${part.name} is done` }), button('Skip', set('skipped'), { icon: 'skip', kind: 'small', 'aria-label': `Skip ${part.name}` }), button('I did it differently', () => openDid(day, part.key, library), { icon: 'edit', kind: 'small other', 'aria-label': `I did ${part.name} differently` })]
+      : [part.state === 'done' && button('Change', () => openDid(day, part.key, library), { icon: 'edit', kind: 'small', 'aria-label': `Change what I did in ${part.name}` }), button('Undo', set('open'), { icon: 'undo', kind: 'small text', 'aria-label': `${part.name} is open again` })]));
     return box;
   };
-  const lacks = (kind) => !isPast && main.length > 0 && !list.some((i) => i.part === kind);
+  const lacks = (kind) => !locked && main.length > 0 && !list.some((i) => i.part === kind);
   return page(band('Exercise', null, { small: dateText(day, { weekday: 'long', day: 'numeric', month: 'long' }) }), h('div', { class: 'side-main move-page' },
     h('div', { class: 'stack side' }, week,
-      list.length > 0 && !isPast && h('div', { class: 'stack tools-below' }, askHelper(() => askWorkout(day), 'wide', `Ask ${NAME} for a new one`), myself('Make a new one', 'wide'))),
+      list.length > 0 && h('div', { class: 'stack tools-below' }, !isPast && askHelper(() => askWorkout(day), 'wide', `Ask ${NAME} for a new one`), myself('Make a new one', 'wide'))),
     h('div', { class: 'stack main' },
-      tools(['🗓️', 'My week plan', 'c-lav', () => open('week')], ['📅', 'My month plan', 'c-pnk', () => { T.ui.moveMonth = 0; open('month'); }], ['📚', 'All exercises', 'c-yel', () => open('all')], list.length > 0 && ['🔁', 'Copy to other days', 'c-mint', () => openRepeat(list, isPast ? today : day)], ['🏃', 'I did something else', 'c-sky', () => openCardio(today)], ['⭐', 'What I have done', 'c-cor', () => open('log')]),
+      tools(['🗓️', 'My week plan', 'c-lav', () => open('week')], ['📅', 'My month plan', 'c-pnk', () => { T.ui.moveMonth = 0; open('month'); }], ['📚', 'All exercises', 'c-yel', () => open('all')], list.length > 0 && ['🔁', 'Copy to other days', 'c-mint', () => openRepeat(list, isPast ? today : day)], ['🏃', 'I did something else', 'c-sky', () => openCardio(isPast ? day : today)], ['⭐', 'What I have done', 'c-cor', () => open('log')]),
       hero,
+      isToday && fastCard(day),
       list.some((i) => !canDo(thing(i), p.conditions)) && h('p', { class: 'note warn' }, 'Some of these may not suit your health answers. Change them, or ask your doctor first.'),
       main.length > 0 && !isPast && harderCard(day, list),
       list.length > 0 && h('div', { class: 'folds' }, now.parts.map(partFold)),
-      list.length > 0 && !isPast && h('div', { class: 'small-acts' }, lacks('warmup') && around('warmup'), lacks('cooldown') && around('cooldown'), button('Add exercise', () => addTo(day), { icon: 'plus', kind: 'small' }), button('Remove this workout', () => openDrop(day), { icon: 'trash', kind: 'small danger' })),
+      list.length > 0 && !locked && h('div', { class: 'small-acts' }, lacks('warmup') && around('warmup'), lacks('cooldown') && around('cooldown'), button('Add exercise', () => addTo(day), { icon: 'plus', kind: 'small' }), button('Remove this workout', () => openDrop(day), { icon: 'trash', kind: 'small danger' })),
       isToday && breakRow())));
 }
 

@@ -13,7 +13,7 @@ export const JUICE_INGREDIENTS = {
   sunseed: ['Sunflower seeds', 584, 20.8, 11.4, 51.5, 8.6],
   dryanjeer: ['Dry anjeer', 249, 3.3, 54.1, 0.9, 9.8],
   orange: ['Orange', 47, 0.9, 9.4, 0.1, 2.4],
-  grapes: ['Black grapes', 69, 0.7, 17.2, 0.2, 0.9],
+  grapes: ['Grapes', 69, 0.7, 17.2, 0.2, 0.9],
   pineapple: ['Pineapple', 50, 0.5, 11.7, 0.1, 1.4],
   guava: ['Guava', 68, 2.6, 8.9, 1, 5.4],
   amla: ['Amla', 44, 0.9, 5.9, 0.6, 4.3],
@@ -27,6 +27,8 @@ export const JUICE_INGREDIENTS = {
   karela: ['Karela', 17, 1, 1.9, 0.2, 2.8],
   litchi: ['Litchi, no seeds', 66, 0.8, 15.2, 0.4, 1.3],
   strawberry: ['Strawberries', 32, 0.7, 5.7, 0.3, 2],
+  plumfruit: ['Plum', 46, 0.7, 10, 0.3, 1.4],
+  peachfruit: ['Peach', 39, 0.9, 8, 0.3, 1.5],
 };
 
 const L = (id, name, grams, mins, ing, spice, steps, flags = [], more = {}) => ({ id, name, icon: 'laddu', type: 'v', tags: [], unit: 'laddu', grams, mins, ing, spice, steps, flags, group: 'Laddus', portion: [1, 2, 1], usual: 1, ...more });
@@ -90,9 +92,27 @@ export const JUICES = [
   J('cool', 'pineapplejuice', 'Pineapple juice', { pineapple: 180 }, 'Peel and cut the ripe pineapple.', 'Pudina, black pepper'),
   J('cool', 'litchijuice', 'Litchi juice', { litchi: 150 }, 'Peel the litchi and take out the seeds.', 'Lemon, pudina'),
   J('cool', 'jamunjuice', 'Jamun juice', { jamun: 130 }, 'Wash the jamun and take out the seeds.', 'Roasted jeera, a pinch of black salt'),
+  J('skin', 'carrotapplejuice', 'Carrot apple juice', { carrot: 110, apple: 90 }, 'Wash and cut the gajar and the apple.', 'Lemon, a small piece of ginger'),
+  J('skin', 'carrotgingerjuice', 'Carrot ginger juice', { carrot: 190 }, 'Wash, peel and cut the gajar.', 'A bigger piece of ginger, black pepper, lemon'),
+  J('skin', 'plaintomatojuice', 'Tomato juice', { tomato: 210 }, 'Wash and cut the ripe tomatoes.', 'Black pepper, roasted jeera, a pinch of black salt'),
+  J('skin', 'peachjuice', 'Peach juice', { peachfruit: 190 }, 'Wash the peaches, cut them and take out the seed.', 'Lemon'),
+  J('energy', 'carrotbeetjuice', 'Carrot beetroot juice', { carrot: 120, beetroot: 70 }, 'Peel and cut the gajar and the beetroot.', 'Lemon, a small piece of ginger', { tip: 'It can turn urine pink. That is harmless.' }),
+  J('energy', 'beetapplejuice', 'Beetroot apple juice', { beetroot: 70, apple: 110 }, 'Peel the beetroot. Cut it and the apple.', 'Lemon', { tip: 'It can turn urine pink. That is harmless.' }),
+  J('energy', 'anarapplejuice', 'Anar apple juice', { pomegranate: 90, apple: 90 }, 'Take the pearls out of the anar. Cut the apple.', 'Lemon'),
+  J('energy', 'mangojuice', 'Mango juice', { mango: 140 }, 'Peel a ripe mango and cut it.', 'Elaichi', { tip: 'The mango is sweet enough. Do not add sugar.' }),
+  J('tummy', 'papayapineapplejuice', 'Papaya pineapple juice', { papaya: 110, pineapple: 80 }, 'Cut the ripe papaya and the pineapple.', 'Pudina'),
+  J('tummy', 'palakpineapplejuice', 'Palak pineapple juice', { spinach: 50, pineapple: 120 }, 'Wash the palak three times. Peel and cut the pineapple.', 'Pudina, lemon', { tip: 'If you had kidney stones, do not drink it often.' }),
+  J('tummy', 'plumjuice', 'Plum juice', { plumfruit: 170 }, 'Wash the plums and take out the seeds.', 'Roasted jeera, a pinch of black salt'),
+  J('vitc', 'beetorangejuice', 'Beetroot orange juice', { beetroot: 60, orange: 130 }, 'Peel the beetroot and the orange. Take out the seeds.', 'A small piece of ginger', { tip: 'It can turn urine pink. That is harmless.' }),
+  J('vitc', 'guavaorangejuice', 'Guava orange juice', { guava: 80, orange: 110 }, 'Cut the ripe guava. Peel the orange.', '', { steps: ['Cut the ripe guava. Peel the orange and take out the seeds.', 'Blend with half a glass of boiled and cooled water.', 'Strain out the hard guava seeds and drink it fresh.'] }),
+  J('vitc', 'kiwicucumberjuice', 'Kiwi cucumber juice', { kiwi: 100, cucumber: 110 }, 'Peel the kiwi. Cut the kiwi and the cucumber.', 'Pudina'),
+  J('cool', 'cucumberapplejuice', 'Cucumber apple juice', { cucumber: 130, apple: 80 }, 'Wash and cut the cucumber and the apple.', 'Lemon, pudina'),
+  J('cool', 'pineapplemintjuice', 'Pineapple pudina juice', { pineapple: 150, cucumber: 40 }, 'Peel and cut the pineapple and the cucumber.', 'A lot of pudina, lemon'),
+  J('cool', 'grapesmintjuice', 'Green grapes pudina juice', { grapes: 150 }, 'Wash the green grapes very well.', 'A lot of pudina, lemon'),
+  J('cool', 'rawmangojuice', 'Raw mango pudina juice', { rawmango: 90 }, 'Peel the raw mango and cut it.', 'Pudina, roasted jeera, a pinch of black salt', { tip: 'It is sour. Drink it slowly.' }),
 ];
 // Almost no fruit sugar in these.
-const GREEN = ['tomatojuice', 'palakjuice', 'laukijuice', 'pethajuice', 'karelajuice', 'cucumberjuice', 'amlajuice'];
+const GREEN = ['tomatojuice', 'palakjuice', 'laukijuice', 'pethajuice', 'karelajuice', 'cucumberjuice', 'amlajuice', 'plaintomatojuice', 'rawmangojuice'];
 export const JUICE_IDS = [...JUICES.map((f) => f.id), 'orangejuice', 'juice'];
 export const FRUIT_JUICE_IDS = JUICE_IDS.filter((id) => !GREEN.includes(id));
 export const LADDU_IDS = [...LADDUS.map((f) => f.id), 'dryfruitladdu', 'tilladdu'];

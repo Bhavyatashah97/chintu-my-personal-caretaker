@@ -31,7 +31,7 @@ function openPlace(food) {
   sheet(old ? `Change ${food.name}` : `Add ${food.name}`, ({ redraw, close }) => {
     const kcal = kcalOf(pick.slot);
     const name = SLOTS[pick.slot].name.toLowerCase();
-    const most = Math.min(3, mostOf(food, kcal));
+    const most = Math.min(20, mostOf(food, kcal));
     pick.qty = Math.min(pick.qty, most);
     const tried = T.tryFixed({ id: food.id, ...pick }, cut);
     const full = pick.days.filter((d) => !tried[d].after);
@@ -81,16 +81,21 @@ function problemPage(id) {
   const foods = T.allFoods();
   const care = CARE[id];
   const mine = conditions.includes(id);
-  const helps = !!CONDITIONS[id] || care.avoid?.length > 0; // only these change the food or the exercise
+  const helps = !!CONDITIONS[id] || care.plan || care.avoid?.length > 0; // only these change the food or the exercise
   const list = care.foods.filter(([food]) => usableWith([...conditions, id])(food));
+  const remedies = (care.remedies || []).filter(([food]) => usableWith([...conditions, id])(food));
   const shown = T.ui.careAll ? list : list.slice(0, FIRST);
   const points = (title, art, items, kind) => items.length > 0 && h('section', { class: `card points ${kind}` }, h('header', {}, pic(art), h('h2', {}, title)), h('ul', {}, items.map((text) => h('li', {}, icon(kind === 'avoid' ? 'x' : 'check'), saying(text)))));
   const have = (on) => T.saveProfile({ conditions: on ? [...conditions, id] : conditions.filter((x) => x !== id) });
   return page(band(care.name, null, { back: () => open(null) }),
     h('section', { class: 'card about-it' }, h('div', { class: 'row' }, pic(care.icon, 'l'), h('p', { class: 'grow' }, care.about)), id === 'diabetes' && plateArt(),
-      h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: mine, onchange: (e) => have(e.target.checked) }), h('span', {}, id === 'pregnant' ? 'I am pregnant' : id === 'breastfeeding' ? 'I am breastfeeding' : 'I have this', h('small', {}, helps ? (mine ? 'Your plan thinks of it' : 'Then your plan thinks of it') : mine ? 'It comes first in Health' : 'Then it comes first in Health')))),
+      h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: mine, onchange: (e) => have(e.target.checked) }), h('span', {}, id === 'pregnant' ? 'I am pregnant' : id === 'breastfeeding' ? 'I am breastfeeding' : care.wish || 'I have this', h('small', {}, helps ? (mine ? 'Your plan thinks of it' : 'Then your plan thinks of it') : mine ? 'It comes first in Health' : 'Then it comes first in Health')))),
+    care.first && h('p', { class: 'note warn' }, pic('🩺', 's'), h('span', { class: 'grow' }, care.first)),
+    care.why && points(care.whyTitle || 'Why it can happen', care.whyTitle ? '💐' : '🩸', care.why, 'also why'),
     conditions.includes('kidney') && id !== 'kidney' && h('p', { class: 'note warn' }, 'You have a kidney problem. Ask your doctor before you add any of these foods.'),
     list.length > 0 && h('section', { class: 'stack' }, h('h2', {}, 'Food that helps'), h('div', { class: 'foods' }, shown.map(([food, why]) => helpCard(foods[food], why))), shown.length < list.length && button(`See all ${list.length}`, () => { T.ui.careAll = true; T.ui.draw(); }, { kind: 'wide' })),
+    remedies.length > 0 && h('section', { class: 'stack' }, h('h2', {}, care.remedyTitle || 'Kadha and home remedies'), care.remedyNote && h('p', { class: 'note' }, pic('💡', 's'), h('span', { class: 'grow' }, care.remedyNote)), h('div', { class: 'foods' }, remedies.map(([food, why]) => helpCard(foods[food], why))),
+      care.herbs && h('p', { class: 'note warn' }, pic('🌿', 's'), h('span', { class: 'grow' }, care.herbs))),
     h('div', { class: 'halves' }, h('div', { class: 'stack' }, points(care.lessTitle || 'Eat less of this', '🚫', care.less, 'avoid')), h('div', { class: 'stack' }, points('This helps too', '💪', care.also, 'also'))),
     h('section', { class: 'card points' }, h('header', {}, pic('🩺'), h('h2', {}, 'See a doctor')), saying(care.doctor)),
     care.from.length > 0 && button('Where this comes from', () => sources(care.from), { kind: 'text wide', icon: 'book' }));
@@ -122,6 +127,7 @@ export function healthPage(go) {
   const sorted = [...list].sort(([a], [b]) => mine(b) - mine(a));
   return page(band('Health', 'Tap to see which food helps', { phoneBack: () => go('settings') }),
     workRow(p),
+    sex === 'm' && linkRow('🌸', 'c-pnk', 'Her periods', 'For your partner, friend or sister', () => go('cycle')),
     h('div', { class: 'tiles health' }, sorted.map(([id, c]) => h('button', { type: 'button', class: `tile ${mine(id) ? 'on' : ''}`, 'data-care': id, 'aria-label': mine(id) ? `${c.name}, you have this` : c.name, onclick: () => open(id) }, pic(c.icon), h('b', {}, c.short || c.name), mine(id) && tickBox()))),
     h('p', { class: 'muted small center' }, 'Food helps, but it is not treatment.'));
 }

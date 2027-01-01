@@ -2,7 +2,7 @@
 // `protein` grams for each kilo of body weight, `best` puts the dishes that help most first.
 const lean = (f) => (f.protein / Math.max(f.kcal, 1)) * 100;
 export const GOALS = {
-  lose: { name: 'Lose weight', art: '🪶', hint: 'A little less food, more moving', way: 'lose', protein: 1.2, best: (f) => lean(f) - f.kcal / 100, eat: 'Eat this to lose weight' },
+  lose: { name: 'Lose weight', art: '🪶', hint: 'A little less food, more moving', way: 'lose', protein: 1.3, best: (f) => lean(f) - f.kcal / 100, eat: 'Eat this to lose weight' },
   tone: { name: 'Lose fat, get toned', art: '🏋️‍♀️', hint: 'More protein, strength exercise', way: 'lose', pace: 0.25, protein: 1.6, best: lean, eat: 'Eat this to lose fat and get toned' },
   maintain: { name: 'Stay the same', art: '⚖️', hint: 'Keep my weight', way: 'maintain', protein: 1, eat: 'Eat this to stay the same' },
   gain: { name: 'Gain weight', art: '🍌', hint: 'More healthy food', way: 'gain', protein: 1.4, best: (f) => f.kcal / 40 + f.protein / 2, eat: 'Eat this to gain weight' },

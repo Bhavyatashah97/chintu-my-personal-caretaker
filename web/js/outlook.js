@@ -3,7 +3,7 @@ import * as S from './store.js';
 import * as T from './state.js';
 import { h, icon, button, chip, segment, sheet, nice, dateText } from './ui.js';
 import { wayChart } from './charts.js';
-import { planOutlook, countedExercise } from './health.js';
+import { planOutlook, countedExercise, extraBurn } from './health.js';
 import { kilos } from './goal.js';
 import { kcalAll } from './swap.js';
 import { kcalIn } from './exercises.js';
@@ -18,7 +18,10 @@ export const outlook = (span, extra = 0) => {
     return { day, food: food.total.kcal, ready: food.total.kcal >= plan.target * 0.75 || ['breakfast', 'lunch', 'dinner'].every((slot) => food.meals[slot].rows.length), exercise: Math.max(kcalAll(T.planOn(day).list), T.exerciseBurn(day)) };
   });
   if (!rows.some((r) => r.ready)) for (const row of rows) Object.assign(row, { food: plan.target, ready: true });
-  return planOutlook(rows, { tdee: plan.tdee, weight: T.weightNow(), counted: countedExercise(T.profile(), T.weightNow()), extra });
+  // Someone with a fast plan moves every day. What the planned workouts do not burn of it is added.
+  const lift = Math.max(0, plan.move - extraBurn(T.profile(), T.weightNow(), rows.reduce((n, r) => n + r.exercise, 0) / span));
+  const out = planOutlook(rows, { tdee: plan.tdee, weight: T.weightNow(), counted: countedExercise(T.profile(), T.weightNow()), extra: extra + lift });
+  return { ...out, lift };
 };
 const same = (kcal) => Math.abs(kcal) < 20;
 const signed = (kcal) => (same(kcal) ? '0 g' : `${kcal > 0 ? '−' : '+'}${kilos(kcal)}`);
@@ -26,14 +29,14 @@ const signed = (kcal) => (same(kcal) ? '0 g' : `${kcal > 0 ? '−' : '+'}${kilos
 function openDays(out) {
   sheet('Day by day', () => [
     h('div', { class: 'card day-table out-table' }, h('table', {}, h('thead', {}, h('tr', {}, ['Day', 'Eat', 'Burn', 'Change', 'Weight'].map((t) => h('th', { scope: 'col' }, t)))),
-      h('tbody', {}, out.days.map((d) => h('tr', {}, h('th', { scope: 'row' }, d.day === S.today() ? 'Today' : dateText(d.day, { weekday: 'short' }), h('small', {}, dateText(d.day))), h('td', {}, nice(d.eat)), h('td', {}, nice(d.burn)), h('td', { class: d.gap > 0 ? 'less' : '' }, signed(d.gap)), h('td', {}, d.kg.toFixed(1))))))),
+      h('tbody', {}, out.days.map((d) => h('tr', {}, h('th', { scope: 'row' }, d.day === S.today() ? 'Today' : dateText(d.day, { weekday: 'short' }), h('small', {}, dateText(d.day))), h('td', {}, nice(d.eat)), h('td', {}, nice(d.burn + out.lift)), h('td', { class: d.gap > 0 ? 'less' : '' }, signed(d.gap)), h('td', {}, d.kg.toFixed(1))))))),
     h('p', { class: 'muted small center' }, 'This is an estimate. The scale also moves with water and salt.')], { full: true, hint: 'If you follow your plan' });
 }
 
 // The first day the goal weight is reached, or -1. The prediction does not go past it.
 const reached = (out, goal) => { const way = goal && Math.sign(T.weightNow() - goal); return way ? out.days.findIndex((d) => (d.kg - goal) * way <= 0) : -1; };
-// The fewest calories the plan may have: the safe floor, and not more than half a kilo a week
-const least = (plan) => Math.max(plan.floor, plan.tdee - 550) - 5;
+// The fewest calories the plan may have: the safe floor, and not more than the speed allows
+const least = (plan) => Math.max(plan.floor, plan.tdee - (plan.fast ? 750 : 550)) - 5;
 
 const tried = { food: 0, walk: 0 };
 export function outlookCard() {
@@ -68,7 +71,7 @@ export function outlookCard() {
         Math.abs(less) >= 0.1 && h('b', { class: `pill ${(less > 0) !== gain ? 'good' : ''}` }, icon(less > 0 ? 'down' : 'up'), `${Math.abs(less).toFixed(1)} kg`)),
       wayChart(pointsOf(out, there), extra ? pointsOf(usual, reached(usual, goal)) : null),
       usual.eat < plan.floor - 50 && h('p', { class: 'note warn' }, `Your food plan is below ${nice(plan.floor)} calories a day, your safe limit. Please add some food.`),
-      Math.abs(perWeek) > 1 && h('p', { class: 'note warn' }, 'This is more than 1 kg a week. That is too fast. Slower is safer.'),
+      Math.abs(perWeek) > 1.05 && h('p', { class: 'note warn' }, 'This is more than 1 kg a week. That is too fast. Slower is safer.'),
       open && h('b', {}, 'What if I…'),
       open && h('div', { class: 'chips tries' }, [100, 200].map((n) => pick(`Eat ${n} ${gain ? 'more' : 'less'}`, 'food', n, !safe(n))), !gain && [15, 30, 60].map((n) => pick(`Walk ${n} min`, 'walk', n))),
       open && !safe(100) && h('small', {}, 'You already eat the least that is safe. Walking helps.'),

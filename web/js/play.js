@@ -1,5 +1,5 @@
 // Play with Chintu: the page with his games. There are no levels: he goes on as long as he has hearts, and the record is there to be broken.
-// Both games have their own files (cloudgame.js and adventure.js), loaded when they are opened.
+// Every game has its own files (cloudgame.js, adventure.js and commando.js), loaded when they are opened.
 import { band, calm, h, helper, page, pic } from './ui.js';
 import { ready } from './alive.js';
 import { NAME } from './helper.js';
@@ -28,6 +28,8 @@ export async function openGame(id) {
   try {
     wakeSound();
     if (id === 'adventure') await (await import('./adventure.js')).openAdventure({ best: () => bestOf('adventure'), save: (n) => saveBest('adventure', n) });
+    else if (id === 'commando') await (await import('./commando.js')).openCommando({ best: () => bestOf('commando'), save: (n) => saveBest('commando', n) });
+    else if (id === 'crate') await (await import('./crate.js')).openCrate({ best: () => bestOf('crate'), save: (n) => saveBest('crate', n) });
     else await (await import('./cloudgame.js')).openClouds({ best: () => bestOf('jump'), save: (n) => saveBest('jump', n) });
     document.querySelector('dialog.game')?.addEventListener('close', () => document.querySelectorAll('.game-pick').forEach((x) => { x.querySelector('small').textContent = bestText(x.dataset.id); }));
   } finally { opening = false; }
@@ -64,6 +66,33 @@ function adventurePicture() {
     gold.put(ctx, 66, -44 + sin(t * 2.4) * 4, 0.9); gold.put(ctx, 112, -66 + sin(t * 2.4 + 1) * 4, 0.9);
   };
 }
+// He carries a crate of apples through the bazaar, and a burger runs away from it.
+function cratePicture() {
+  const [him, gold, burger, apple] = [hero(112), goldStar(), picture('1f354'), picture('1f34e')];
+  const walk = (dt, x, y, ctx) => { him.do('walk', 1, 1.4); him.draw(ctx, x, y, dt); };
+  const wood = (ctx, x, y) => { for (const d of [-15, 15, 0]) apple(ctx, x + d, y - 24 - (d ? 0 : 6), 32); ctx.fillStyle = '#8f4a1e'; ctx.beginPath(); ctx.roundRect(x - 33, y - 20, 66, 52, 7); ctx.fill(); for (const [i, c] of ['#e79a55', '#d5843a', '#e79a55'].entries()) { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x - 30, y - 17 + i * 16, 60, 14, 3); ctx.fill(); } };
+  return (ctx, dt, t) => {
+    const colours = ['#ff4f6d', '#fff6e6', '#ffb52e', '#fff6e6'];
+    for (let i = 0; i < 26; i += 1) { const x = ((((i * 44 - t * 26) % 1144) + 1144) % 1144) - 572; ctx.fillStyle = colours[i % 4]; ctx.beginPath(); ctx.moveTo(x, -128); ctx.lineTo(x + 44.5, -128); ctx.lineTo(x + 44.5, -92); ctx.arc(x + 22, -92, 22.2, 0, Math.PI); ctx.fill(); }
+    ctx.fillStyle = '#f0b46c'; ctx.fillRect(-600, 76, 1200, 400); ctx.fillStyle = '#fff3d8'; ctx.fillRect(-600, 74, 1200, 10);
+    const bob = Math.abs(sin(t * 7)) * 4; walk(dt, -44, 78 - bob * 0.5, ctx); wood(ctx, 22, 34 - bob);
+    burger(ctx, 112, 50 - Math.abs(sin(t * 8)) * 14, 54, sin(t * 8) * 0.16);
+    gold.put(ctx, 74, -34 + sin(t * 2.4) * 4, 0.9); gold.put(ctx, 122, -54 + sin(t * 2.4 + 1) * 4, 0.9);
+  };
+}
+// He shoots lemons at a flying donut and a burger.
+function commandoPicture() {
+  const [him, burger, donut, lemon] = [hero(112), picture('1f354'), picture('1f369'), picture('1f34b')]; him.c.band = true;
+  return (ctx, dt, t) => {
+    ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(88, -52, 34, 0, 7); ctx.fill();
+    ctx.fillStyle = '#8d3f8f'; ctx.beginPath(); ctx.moveTo(-600, 400); for (let x = -600; x <= 600; x += 12) ctx.lineTo(x, 34 + sin((x + t * 14) / 70) * 26); ctx.lineTo(600, 400); ctx.fill();
+    ctx.fillStyle = '#46c46a'; ctx.fillRect(-600, 72, 1200, 14); ctx.fillStyle = '#5c2b3c'; ctx.fillRect(-600, 84, 1200, 400);
+    him.aim('shoot', { yaw: 0.42, still: 0, back: 0, front: true, lx: 0.3, ly: 0.5, rx: 0.8, ry: 0.44, mo: 0.7 }); him.draw(ctx, -84, 78, dt);
+    for (let i = 0; i < 3; i += 1) lemon(ctx, -10 + ((t * 0.7 + i / 3) % 1) * 104, 44, 22, t * 8);
+    for (const [colour, x, y, w, tall] of [['#38c768', -56, 34, 40, 15], ['#ffd034', -18, 36, 10, 11], ['#ff7a1a', -9, 33, 6, 17]]) { ctx.fillStyle = colour; ctx.beginPath(); ctx.roundRect(x, y, w, tall, 5); ctx.fill(); }
+    burger(ctx, 112, 48 - Math.abs(sin(t * 6)) * 6, 56, sin(t * 6) * 0.1); donut(ctx, 34, -30 + sin(t * 2.4) * 8, 46, sin(t * 2) * 0.2);
+  };
+}
 // Draws only while the button is in sight and somebody uses the app
 async function bringAlive(canvas, make) {
   await ready();
@@ -91,6 +120,8 @@ async function bringAlive(canvas, make) {
 
 const GAMES = {
   adventure: [`${NAME}'s Adventure`, adventurePicture, () => pic('🍔')],
+  commando: [`${NAME} Commando`, commandoPicture, () => pic('🍕')],
+  crate: [`${NAME}'s Crate Bash`, cratePicture, () => pic('🍎')],
   jump: [`${NAME} Jump`, jumpPicture, () => helper('cheer')],
 };
 const gameTiles = () => h('div', { class: 'games' }, Object.entries(GAMES).map(([id, [name, picture]]) => {

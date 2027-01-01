@@ -5,6 +5,7 @@ import { JUICE_INGREDIENTS, LADDUS, JUICES, MORE_FRUITS, SHOP_LADDUS } from './j
 // Food values are for one serving as people eat it. Home cooking varies, so treat them as good estimates.
 // Dishes with a recipe get their values from their ingredients, so the recipe and the numbers always agree.
 
+import { NEW_INGREDIENTS, NEW_DISHES, NEW_FRUITS } from './newfoods.js';
 import { HOME, homeRaw } from './homerecipes.js';
 // Raw ingredients, per 100 g: calories, protein, carbs, fat, fibre. A dish has the energy of what goes into it, and its `grams` are the
 // weight of the cooked serving, so all calories in the app are for food as it is on the plate.
@@ -91,7 +92,7 @@ export const INGREDIENTS = {
   seviyan: ['Wheat seviyan', 340, 10.4, 71.4, 0.5, 9.6],
   makki: ['Makki flour', 334, 8.8, 64.8, 3.8, 12.2],
   sarson: ['Sarson leaves', 30, 3.5, 2.4, 0.5, 3.9],
-  ...MORE_INGREDIENTS, ...JUICE_INGREDIENTS,
+  ...MORE_INGREDIENTS, ...JUICE_INGREDIENTS, ...NEW_INGREDIENTS,
 };
 
 // What people can say they like. Vegetarians are never shown the `n` ones.
@@ -507,7 +508,15 @@ const DAY_TEAS = [
   D('greentea', 'Green tea', 2, 4, [['Green tea', '1 teaspoon or 1 bag'], ['Hot water', '1 cup']], ['Let the boiled water stand for 2 minutes.', 'Pour it over the tea and wait 2 to 3 minutes.', 'Strain it. No sugar.'], 'It has a little caffeine, so not in the evening. Drink it 1 hour away from meals, because tea blocks iron.'),
   D('chamomiletea', 'Chamomile tea', 2, 6, [['Dried chamomile flowers', '1 teaspoon or 1 bag'], ['Hot water', '1 cup']], ['Pour the hot water over the flowers and cover the cup.', 'Wait 5 minutes, then strain it.'], 'Skip it if daisies or marigold give you an allergy. Pregnant, breastfeeding, or on blood thinner or birth control tablets: ask your doctor first.'),
 ].map((f) => ({ ...f, unit: 'cup', grams: 200 }));
-export const HERB_TEAS = [...TEAS, ...DAY_TEAS].map((f) => f.id);
+// Home kadhas with a little gud. None is proven to do more than warm you, and every tip says who should leave it.
+const NOT_NOW = 'One glass of kadha a day is enough. Not in pregnancy, or when you could be pregnant.';
+export const KADHAS = [
+  D('adrakgudkadha', 'Adrak, dalchini and gud kadha', 40, 10, [['Adrak', '1 inch, crushed'], ['Dalchini', '1 small piece, half an inch'], ['Gud', '2 teaspoons (10 g)'], ['Water', '1½ glasses']], ['Boil adrak and dalchini in the water for 8 minutes, till 1 glass is left.', 'Turn off the gas and stir in the gud.', 'Strain it and drink it warm.'], `${NOT_NOW} With a liver problem, diabetes or blood thinner tablets ask your doctor first. Skip it if you have acidity.`),
+  D('ajwaingudkadha', 'Ajwain gud kadha', 40, 8, [['Ajwain', 'half a teaspoon'], ['Gud', '2 teaspoons (10 g)'], ['Water', '1½ glasses']], ['Boil the ajwain in the water for 5 minutes.', 'Turn off the gas and stir in the gud.', 'Strain it and drink it warm.'], NOT_NOW),
+  { ...D('tilgudkadha', 'Til gud kadha', 91, 10, [['Til', '1 tablespoon (9 g)'], ['Gud', '2 teaspoons (10 g)'], ['Water', '1½ glasses']], ['Roast the til for 2 minutes and crush it.', 'Boil it in the water for 5 minutes.', 'Turn off the gas, stir in the gud and drink it warm with the til.'], NOT_NOW), protein: 1.8, fat: 4.3, fibre: 1.2 },
+  D('suvawater', 'Suva (shepu seed) water', 4, 8, [['Suva seeds', '1 teaspoon'], ['Water', '1½ glasses']], ['Crush the seeds lightly.', 'Boil them in the water for 5 minutes.', 'Strain it and drink it warm.'], NOT_NOW),
+].map((f) => ({ ...f, carbs: f.kcal > 9 ? 10 : 1, grams: 200 }));
+export const HERB_TEAS = [...TEAS, ...DAY_TEAS, ...KADHAS].map((f) => f.id);
 export const MORNING_DRINKS = [...MORNING, ...TEAS].map((f) => f.id);
 // Meal 1 offers coconut water too. It has calories, so the app never picks it by itself.
 export const FIRST_DRINKS = [...MORNING_DRINKS, 'coconutwater'];
@@ -644,15 +653,15 @@ export function oilFor(food, qty = 1) {
 }
 
 // These go bad in a day without a fridge.
-const FRESH = { paneer: 'paneer', tofu: 'tofu', curd: 'curd', milk: 'milk', soymilk: 'soya milk', chicken: 'chicken', fish: 'fish', prawn: 'prawns', mutton: 'mutton', goat: 'mutton keema', cream: 'cream' };
+const FRESH = { paneer: 'paneer', tofu: 'tofu', curd: 'curd', milk: 'milk', soymilk: 'soya milk', chicken: 'chicken', fish: 'fish', prawn: 'prawns', mutton: 'mutton', goat: 'mutton keema', cream: 'cream', lowpaneer: 'paneer', skimmilk: 'milk', hungcurd: 'curd', tempeh: 'tempeh', salmon: 'fish', bangda: 'fish', rohu: 'fish', crab: 'crab', squid: 'squid', turkey: 'turkey', liver: 'chicken liver' };
 export function freshNote(food) {
-  const names = Object.keys(food.ing || {}).filter((key) => FRESH[key]).map((key) => FRESH[key]);
+  const names = [...new Set(Object.keys(food.ing || {}).filter((key) => FRESH[key]).map((key) => FRESH[key]))];
   return names.length ? `No fridge? Buy the ${names.join(' and ')} fresh and use it the same day.${names.includes('milk') ? ' Boil the milk as soon as you bring it.' : ''}` : '';
 }
 
 // Drawn pictures for Indian dishes: what it is served in, its colour, and the colour of the pieces.
-export const FOODS = [...RECIPES.map(fromIngredients), ...TREATS.map(fromIngredients), ...SIMPLE, ...MORNING, ...TEAS, ...DAY_TEAS, CHIA,
-  ...[...SHAKES, ...COOLERS, ...DISHES].map(fromIngredients), ...FRUITS].map((f) => ({ ...f, ...OLD[f.id] })).concat([...MORE_DISHES, ...LADDUS, ...JUICES].map(fromIngredients), MORE_SIMPLE, MORE_FRUITS, SHOP_LADDUS).map((f) => (f.recipe || !HOME[f.id] ? f : { ...f, cook: true, mins: HOME[f.id].mins, steps: HOME[f.id].steps }));
+export const FOODS = [...RECIPES.map(fromIngredients), ...TREATS.map(fromIngredients), ...SIMPLE, ...MORNING, ...TEAS, ...DAY_TEAS, ...KADHAS, CHIA,
+  ...[...SHAKES, ...COOLERS, ...DISHES].map(fromIngredients), ...FRUITS].map((f) => ({ ...f, ...OLD[f.id] })).concat([...MORE_DISHES, ...LADDUS, ...JUICES, ...NEW_DISHES].map(fromIngredients), MORE_SIMPLE, MORE_FRUITS, NEW_FRUITS, SHOP_LADDUS).map((f) => (f.recipe || !HOME[f.id] ? f : { ...f, cook: true, mins: HOME[f.id].mins, steps: HOME[f.id].steps }));
 // Somebody can cook it at home, and the app says how.
 export const cookable = (food) => !!(food?.recipe || food?.cook);
 export const FOOD = Object.fromEntries(FOODS.map((food) => [food.id, food]));
@@ -697,7 +706,7 @@ export function mixRoti(mix, name = mixName(mix)) {
   return fromIngredients({ name, icon: ing.makki || ing.besan ? 'missiroti' : ing.bajra ? 'bajraroti' : ing.jowar ? 'jowarroti' : ing.ragi ? 'ragiroti' : 'roti', type: 'v', tags: ['roti'], unit: 'roti', grams: Math.round((flour * 4) / 3), mins: 15, ing, spice: 'Salt', flags: ing.atta ? ['gluten'] : [],
     steps: ['Mix the flours with salt. Knead a soft dough with warm water and rest it 10 minutes.', ing.atta ? 'Roll it round with a little dry flour.' : 'Pat it round between wet hands, because there is no wheat to hold it.', 'Cook both sides on a hot tawa on medium heat.'], group: 'Roti and rice', bread: true, portion: [1, 5, 1], usual: 4 });
 }
-const GRAINS = 'atta besan makki rajgira kuttu riceflour maida rice brownrice poha suji daliya oats ragi bajra jowar toor moongdal masoor chanadal urad rajma chana kalachana moong lobia soya kulthi moth vatana sabudana samai pasta seviyan dryn'.split(' ');
+const GRAINS = 'atta besan makki rajgira kuttu riceflour maida rice brownrice poha suji daliya oats ragi bajra jowar toor moongdal masoor chanadal urad rajma chana kalachana moong lobia soya kulthi moth vatana quinoa sabudana samai pasta seviyan dryn'.split(' ');
 // What goes into the pot raw: the dry grain or dal of a dish and its meat, egg or paneer, or its vegetables. No oil, spice, onion or tomato.
 // Plain bread and rice have no recipe here, so their flour or rice is worked out from the carbs.
 const FROM = { alooparatha: { atta: 40, potato: 60 }, paneerparatha: { atta: 45, paneer: 40 }, idli: { rice: 11, urad: 4 }, dosa: { rice: 26, urad: 9 }, uttapam: { rice: 35, urad: 12 }, masaladosa: { rice: 30, urad: 10, potato: 100 }, dalmakhani: { urad: 42, rajma: 10 }, butterchicken: { chicken: 130 }, grilledchicken: { chicken: 135 } };

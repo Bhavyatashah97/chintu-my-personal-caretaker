@@ -5,12 +5,12 @@ import * as T from './state.js';
 import * as S from './store.js';
 import { h, howMuch, weighs, icon, button, sheet, stepper, toast, nice, pic, dateText, segment, spoonText, riceStepper, rotiStepper, SPOON_HINT, dishTile, calBar, picStack, twoLines, fly, numberInput, field, askHelper } from './ui.js';
 import { NAME } from './helper.js';
-import { PARTS, MOST, byHand, optionsFor, fullMenu, tabsOf, CHEAT_TABS, isBread, isRoti, suggestBread, breadSteps, usualBread, needsBread, portionFor, fitsIn } from './mealplan.js';
+import { PARTS, MOST, DINNER_MAX, byHand, optionsFor, fullMenu, tabsOf, CHEAT_TABS, isBread, isRoti, suggestBread, breadSteps, usualBread, needsBread, portionFor, fitsIn, proteinFoods, sandwichKind } from './mealplan.js';
 import { allowed, suggestable, oilFor, calories, isRice, SPOONS, cookable, FLOURS, mixName, mixRoti } from './foods.js';
 import { JUICE_GOALS } from './juices.js';
 import { openAvoid } from './avoid.js';
 import { openRoom } from './limit.js';
-import { askLeft } from './leftover.js';
+import { ENOUGH, answered, askNow, openIdeas } from './leftover.js';
 import { allJobFoods } from './jobs.js';
 import { openRecipe } from './food.js';
 
@@ -25,13 +25,18 @@ const inSpoons = () => T.profile().riceIn === 'spoon';
 const breadName = (food) => food.name.replace(/^Cooked r/, 'R');
 const much = (food, qty) => (isRice(food) && inSpoons() ? spoonText(qty) : isRoti(food) && qty % 1 === 0 ? `${qty} roti` : howMuch(food, qty));
 
+// By hand there is no most of a food: only the calories of the meal decide. Chintu's own plans keep usual portions.
+// Two things keep a limit for the health: chia, and the detox drinks with spices.
+const MANY = 50;
+const healthMost = (food) => (food.id === 'chia' || food.most ? food.most || 1 : 0);
 // Minus and plus for any food: roti in pieces, rice in bowls or spoons, the rest in its own steps.
 export function amountStepper(food, qty, change, away) {
   const more = { label: breadName(food), away };
-  if (isRice(food)) return riceStepper(qty, change, { ...more, spoons: inSpoons(), min: inSpoons() ? 1 / SPOONS : 0.5, max: breadSteps(food)[1] });
-  if (isRoti(food)) return rotiStepper(food, qty, change, more);
-  const [min, max, step] = isBread(food.id) ? breadSteps(food) : food.id === 'salad' ? [1, 2, 1] : byHand(food);
-  return stepper(qty, change, { ...more, min: Math.min(min, qty), max: Math.max(max, qty), step, text: (v) => twoLines(much(food, v)) });
+  if (isRice(food)) return riceStepper(qty, change, { ...more, spoons: inSpoons(), min: inSpoons() ? 1 / SPOONS : 0.5, max: MANY });
+  if (isRoti(food)) return rotiStepper(food, qty, change, { ...more, max: MANY });
+  const [min, , step] = isBread(food.id) ? breadSteps(food) : food.id === 'salad' ? [1, 1, 1] : byHand(food);
+  const most = healthMost(food);
+  return stepper(qty, change, { ...more, min: Math.min(min, qty), max: Math.max(most || MANY, qty), step, onmax: () => toast(most ? `${much(food, most)} in one meal is enough of this for your health` : 'That is the most'), text: (v) => twoLines(much(food, v)) });
 }
 // Rice in bowls or in spoons, as the person likes to count it.
 export const riceIn = (food, redraw) => isRice(food) && h('div', { class: 'under' }, segment([['bowl', 'Bowl'], ['spoon', 'Spoon']], inSpoons() ? 'spoon' : 'bowl', (id) => { T.saveProfile({ riceIn: id }); redraw(); }, `Count ${breadName(food).toLowerCase()} in`), inSpoons() && h('small', {}, SPOON_HINT));
@@ -84,7 +89,7 @@ function flourMix(done) {
 }
 
 // The usual portion of a food in this meal. It leaves room for the salad, and beside a dal or sabzi for the usual roti or rice.
-const ownCap = (slot, day) => T.capOf(slot, day) - T.loansOf(slot, day).reduce((n, l) => n + l.need, 0);
+const ownCap = (slot, day) => T.capBack(slot, day) - T.loansOf(slot, day).reduce((n, l) => n + l.need, 0);
 export function usualFor(slot, day, who = T.planProfile(T.dietPlan().side), foods = T.allFoods()) {
   const cap = ownCap(slot, day);
   const roti = usualBread(slot, who, foods).reduce((n, id) => n + calories(foods[id], suggestBread(foods[id], cap)), 0);
@@ -93,21 +98,25 @@ export function usualFor(slot, day, who = T.planProfile(T.dietPlan().side), food
 }
 
 const YOU = 'For you';
+const PROTEIN = 'High protein';
 const MINE = 'My food';
 // Short names for the menu, so they fit under a small picture
 const SHORT = { 'Breakfast dishes': 'Breakfast', 'Paneer, soya and tofu': 'Paneer, soya', 'Khichdi, daliya and pulao': 'Khichdi, pulao', 'Egg, chicken and fish': 'Egg, chicken', 'Milk and dry fruits': 'Milk, nuts', 'Have with it': 'On the side' };
 
-// One meal of one date. What is eaten already stays. On a past day everything that is picked was eaten.
+// One meal of one date. What is eaten already stays. Saving is always only saving, on every day: "I ate this" and "Skip" stand on the card.
+// Left-over calories of the day that dinner cannot take
+const spareAbove = (day, loans) => (T.maxOf('dinner', day) === Infinity || T.capOf('dinner', day) - T.loansOf('dinner', day).reduce((n, l) => n + l.need, 0) + loans.reduce((n, l) => n + l.need, 0) < DINNER_MAX - 1 ? 0 : T.dinnerSpare(day) - T.dinnerExtra(day));
 export function openMeal(slot, day = S.today(), done, extra) {
   const past = day < S.today();
   const { side } = T.dietPlan();
   const meal = T.mealOn(slot, day);
   const eaten = meal.rows.filter((r) => r.rec);
-  const stops = T.limited();
+  const stops = T.limited(); // on every day, no meal goes above its calories
   const whole = ownCap(slot, day);
   let who = T.planProfile(side);
   let picked = meal.left.filter((r) => r.qty > 0).map(({ id, qty }) => ({ id, qty }));
-  let loans = extra || T.loansOf(slot, day); // calories from other meals, saved together with this one
+  const gift = extra || (slot === 'dinner' && T.dinnerLoans(day)); // left-over calories stay on this page until it is saved
+  let loans = gift || T.loansOf(slot, day); // calories from other meals, saved together with this one
   let agreed = loans; // what the person said yes to on this page, so the same thing is not asked again
   let tab = YOU;
   let query = '';
@@ -116,6 +125,8 @@ export function openMeal(slot, day = S.today(), done, extra) {
   // Lunch and dinner start with a plate of salad.
   if (!meal.rows.length && ['lunch', 'dinner'].includes(slot) && optionsFor(slot, whole, who, T.allFoods()).along.some((f) => f.id === 'salad')) picked.push({ id: 'salad', qty: 1 });
 
+  let saidNo = false; // the left-over calories were asked about on this page already
+  let askMore = null; // after Chintu picked the food: what to do with the calories that are left over
   const box = sheet(PARTS[slot].title, ({ close, redraw }) => {
     let foods = T.allFoods();
     const plate = h('div', { class: 'plate-lines' });
@@ -158,13 +169,13 @@ export function openMeal(slot, day = S.today(), done, extra) {
       const go = (to) => { set(id, to); show(); if (!have && from) fly(from, foot.querySelector('.plates')); };
       if (!stops || qty <= have || need <= 0 || again(need)) { go(qty); return; }
       show(id); // the old amount stays until the person picks a way
-      const open = openRoom({ food: foods[id], qty, have, best: want(foods[id]), left: Math.max(0, left()), items: picked.filter((i) => i.id !== id), slot, day, loans }, (way) => {
+      const open = openRoom({ food: foods[id], qty, have, best: want(foods[id]), left: left(), items: picked.filter((i) => i.id !== id), slot, day, loans }, (way) => {
         way.changes?.forEach((c) => set(c.id, c.to));
         if (way.kind === 'out') set(way.id, 0);
         (way.gives || (way.give ? [way.give] : [])).forEach(take);
         go(way.portion || qty);
       });
-      if (!open) toast(`${PARTS[slot].name} is full`);
+      if (!open) toast(`${PARTS[slot].name} is full. Take something away first`);
     };
 
     // ---------- the plate ----------
@@ -178,27 +189,29 @@ export function openMeal(slot, day = S.today(), done, extra) {
           node.dataset.of = id;
           return h('div', { class: 'line plate-line' }, pic(food), h('span', { class: 'grow' }, h('b', {}, breadName(food)), h('small', {}, `${nice(calories(food, qty))} cal`, h('span', { class: 'weight' }, weighs(food, qty)))), node, riceIn(food, () => show()));
         }),
-        !picked.length && !eaten.length && h('div', { class: 'no-plate' }, pic('thali', 'xl'), h('p', {}, past ? 'Tap what you ate' : 'Tap what you want to eat')),
+        !picked.length && !eaten.length && h('div', { class: 'no-plate' }, pic('thali', 'xl'), h('p', {}, past ? 'Tap the food of this day' : 'Tap what you want to eat')),
       ].flat().filter(Boolean));
       if (rest) plate.querySelector(`[data-of="${CSS.escape(rest[0])}"]`)?.children[rest[1]]?.focus({ preventScroll: true });
       const all = [...picked];
       const oil = oilText(all, foods);
       const tips = all.flatMap((i) => (foods[i.id].tip ? [foods[i.id].tip.split(/(?<=\.) /).slice(0, 2).join(' ')] : []));
       sum.replaceChildren(calBar('meal', meal.eaten + kcal(picked), cap(), all.length > 0 && h('p', { class: 'good' }, h('span', {}, icon('bolt', 'fill'), `${Math.round(proteinOf(all, foods))} g protein`), oil.map((t) => h('span', {}, icon('water', 'fill'), t))),
+        slot === 'dinner' && spareAbove(day, loans) > 0 && h('p', { class: 'dinner-max' }, `${nice(spareAbove(day, loans))} cal more are left over, but dinner can have ${DINNER_MAX} at most.`),
         loans.length > 0 && h('div', { class: 'given' }, loans.map(({ slot: s, need: n }) => h('span', {}, pic(PARTS[s].icon), `${nice(n)} cal from ${PARTS[s].name.toLowerCase()}`)))));
       foot.replaceChildren(...[tips.map((t) => h('p', { class: 'note heed' }, t)), betterCard(picked, foods, who, (from, to) => { set(from, 0); put(to, want(foods[to])); }), h('button', { type: 'button', class: 'btn primary wide next', disabled: !picked.length && !meal.left.length, onclick: save },
-        h('span', { class: 'plates' }, picked.length > 0 && picStack(inOrder().slice(0, 4).map((i) => foods[i.id]))), h('span', {}, past ? 'I ate this' : 'Save'), h('span', { class: 'on-to' }, icon('check')))].flat().filter(Boolean));
+        h('span', { class: 'plates' }, picked.length > 0 && picStack(inOrder().slice(0, 4).map((i) => foods[i.id]))), h('span', {}, 'Save'), h('span', { class: 'on-to' }, icon('check')))].flat().filter(Boolean));
     };
+    askMore = () => { const spare = Math.floor(left()); if (gift && loans.length && spare >= ENOUGH) openIdeas(slot, day, () => ({ left: Math.floor(left()), have: [...eaten, ...picked].map((r) => r.id) }), (id, qty) => { set(id, qty); show(); }, null, () => { saidNo = true; }); };
     const save = () => {
       S.together(() => {
         T.lend(day, slot, loans);
         T.saveRows(slot, day, [...eaten, ...inOrder()]);
         T.giveBack(slot, day);
-        if (past) T.tickAll(slot, day);
       });
       close();
       done?.();
-      askLeft(day);
+      if (saidNo) answered(day, 'left'); // it was asked on this page already
+      askNow(day);
     };
 
     // ---------- the menu ----------
@@ -227,14 +240,15 @@ export function openMeal(slot, day = S.today(), done, extra) {
       const list = fullMenu(who, foods);
       const mine = list.filter((f) => f.mine && !isRoti(f));
       const groups = tabsOf(list.filter((f) => !f.mine || isRoti(f)), slot);
+      const strong = proteinFoods(groups.filter(([name]) => !CHEAT_TABS.includes(name)).flatMap(([, l]) => l));
       // First what goes with this meal: juice, laddus and fruits, or roti and rice. Then food that suits the person's work, then from every part of the menu what helps the goal most.
       const start = { breakfast: ['abcjuice', 'palakjuice', 'cucumberjuice'], snack: ['coconutladdu', 'dryfruitladdu', 'guava', 'apple'] }[slot] || [...bread, 'roti', 'rice'];
       const first = [...new Set(start)].filter((id) => list.some((f) => f.id === id)).slice(0, slot === 'snack' ? 4 : 2).map((id) => foods[id]);
-      const rest = groups.filter(([name]) => !['Roti and rice', 'Teas', 'Juices', 'Have with it', ...CHEAT_TABS].includes(name)).map(([name, l]) => [name, l.filter((f) => suggestable(f, who))]);
+      const rest = groups.filter(([name]) => !['Roti and rice', 'Teas', 'Juices', 'Have with it', 'Raita', ...CHEAT_TABS].includes(name)).map(([name, l]) => [name, l.filter((f) => suggestable(f, who) && !f.treat)]);
       const helps = (l) => { const top = (who.conditions || []).includes('kidney') ? [] : bestFor(who.goal, l); return top.length ? [...top, ...l.filter((f) => !top.includes(f))] : l; };
       const sorted = rest.map(([, l]) => helps(l));
       const best = [0, 1, 2, 3].flatMap((n) => sorted.map((l) => l[n])).filter(Boolean);
-      return [[YOU, [...new Set([...first, ...helps(list.filter((f) => works.has(f.id))).slice(0, 4), ...best])].slice(0, 12)], ...(mine.length ? [[MINE, mine]] : []), ...groups];
+      return [[YOU, [...new Set([...first, ...helps(list.filter((f) => works.has(f.id))).slice(0, 4), ...best])].slice(0, 12)], ...(mine.length ? [[MINE, mine]] : []), ...(strong.length ? [[PROTEIN, strong]] : []), ...groups];
     };
     const drawTabs = () => {
       strip.hidden = !!query;
@@ -244,9 +258,11 @@ export function openMeal(slot, day = S.today(), done, extra) {
     const drawMenu = () => {
       drawn.clear();
       const list = query ? T.searchFoods(query, Object.values(foods).filter((f) => allowed(f, who) && !(who.dislikes || []).includes(f.id))).slice(0, 40) : tabs.find(([name]) => name === tab)?.[1] || [];
-      // The juices stand under what they are good for.
-      const heads = !query && tab === 'Juices' ? JUICE_GOALS : [];
-      grid.replaceChildren(...(heads.length ? heads.flatMap(([id, name, art]) => { const some = list.filter((f) => f.good === id); return some.length ? [h('h3', { class: 'serves-head' }, pic(art), name), ...some.map(tile)] : []; }) : list.map(tile)));
+      // The juices stand under what they are good for, the sandwiches under how they are made, and protein food under who eats it.
+      const parts = query ? [] : tab === 'Juices' ? JUICE_GOALS.map(([id, name, art]) => [name, art, (f) => f.good === id])
+        : tab === 'Sandwiches' ? ['Not grilled', 'Grilled'].map((name) => [name, foods[name === 'Grilled' ? 'paneertikkasandwich' : 'kachchasandwich'], (f) => sandwichKind(f) === name])
+        : tab === PROTEIN && list.some((f) => f.type !== 'v') ? [['Veg', '🌱', (f) => f.type === 'v'], ['Egg, chicken, fish and mutton', '🍗', (f) => f.type !== 'v']] : [];
+      grid.replaceChildren(...(parts.length ? parts.flatMap(([name, art, is]) => { const some = list.filter(is); return some.length ? [h('h3', { class: 'serves-head' }, pic(art), name), ...some.map(tile)] : []; }) : list.map(tile)));
       const text = !list.length ? (query ? 'Not found. You can add it as your own food.' : 'Nothing here.') : '';
       line.textContent = text;
       line.hidden = !text;
@@ -254,7 +270,7 @@ export function openMeal(slot, day = S.today(), done, extra) {
     };
     // Only the dishes that changed are drawn again, so nothing jumps.
     const show = (id) => {
-      if (stops) loans = T.lessLoans(slot, day, loans, left()); // calories that are not needed any more go back
+      if (stops && !gift) loans = T.lessLoans(slot, day, loans, left()); // calories that are not needed any more go back
       drawPlate();
       for (const { food, qty, node } of [...drawn.values()]) if (food.id === id || qtyOf(food.id) !== qty || (qty && isRice(food))) node.replaceWith(tile(food));
     };
@@ -268,5 +284,5 @@ export function openMeal(slot, day = S.today(), done, extra) {
       h('section', { class: 'card choose-menu' }, h('label', { class: 'search' }, icon('search'), h('input', { type: 'search', placeholder: 'Search food', 'aria-label': 'Search dishes', value: query, oninput: (e) => { query = e.target.value.trim(); drawTabs(); drawMenu(); } })),
         strip, grid, flours, line, h('div', { class: 'menu-end' }, button('Add my own food', () => ownFood(slot, () => { tab = MINE; fresh(); }), { icon: 'plus', kind: 'small' }), button('Food I do not want', noFood, { icon: 'no', kind: 'small' }))));
   }, { full: true, color: 'choosing', hint: `Meal ${T.mealNo(slot)}, ${dateText(day, { weekday: 'long', day: 'numeric', month: 'long' })}`,
-    right: askHelper(() => { picked = T.mealIdea(slot, day).filter((i) => !eaten.some((r) => r.id === i.id)); loans = []; box.redraw(); }, 'small', `${NAME} picks it`) });
+    right: askHelper(() => { picked = T.mealIdea(slot, day).filter((i) => !eaten.some((r) => r.id === i.id)); loans = gift || (eaten.length ? T.loansOf(slot, day) : []); box.redraw(); askMore?.(); }, 'small', `${NAME} picks it`) });
 }

@@ -85,6 +85,7 @@ export const tile = (on, onclick, art, ...name) => h('button', { type: 'button',
 // A card that is closed until the person opens it. What is open stays open while the app is open.
 // `inside` is made only when it is needed.
 const opened = new Map();
+export const openFold = (id) => opened.set(id, true); // the next time it is drawn
 export const isWide = () => matchMedia('(min-width: 1000px)').matches;
 export function fold(id, { art, title, small, right, open = false, class: more = '', ...props }, inside) {
   const box = h('section', { class: `card fold ${more}`, ...props });
@@ -190,7 +191,7 @@ export function foodStrip(cards) {
 }
 // "250 of 370 cal" with a bar. It stays at the top while the page moves.
 export const calBar = (key, sum, max, ...more) => h('div', { class: `cal-bar ${sum > max + 1 ? 'over' : ''}`, role: 'status' },
-  h('div', { class: 'row between' }, h('span', {}, count(`${key}-n`, sum, nice, 'b'), ` of ${nice(max)} cal`), h('span', { class: 'left' }, `${nice(Math.max(0, max - sum))} left`)), bar(key, max ? sum / max : 0), more);
+  h('div', { class: 'row between' }, h('span', {}, count(`${key}-n`, sum, nice, 'b'), ` of ${nice(max)} cal`), h('span', { class: 'left' }, sum > max + 1 ? `${nice(sum - max)} over` : `${nice(Math.max(0, max - sum))} left`)), bar(key, max ? sum / max : 0), more);
 // Calories, protein, carbs and fat of one food
 export const factBoxes = (v) => h('div', { class: 'facts' }, [['cal', nice(v.kcal), ''], ['protein', `${Math.round(v.protein)} g`, 'protein'], ['carbs', `${Math.round(v.carbs)} g`, 'carbs'], ['fat', `${Math.round(v.fat)} g`, 'fat']].map(([name, n, c]) => h('div', { class: c }, h('b', {}, n), h('small', {}, name))));
 

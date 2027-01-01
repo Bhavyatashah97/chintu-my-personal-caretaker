@@ -31,7 +31,7 @@ test('losing half a kilo a week is 550 kcal under the daily need', () => {
 });
 
 test('the target never goes below the safe floor', () => {
-  for (const sex of ['f', 'm']) for (const height of [145, 160, 180]) for (const age of [18, 40, 78]) for (const activity of Object.keys(H.ACTIVITY)) for (const weight of [50, 70, 110]) {
+  for (const sex of ['f', 'm']) for (const height of [145, 160, 180]) for (const age of [15, 18, 40, 78]) for (const activity of Object.keys(H.ACTIVITY)) for (const weight of [50, 70, 110]) {
     const plan = H.dailyPlan(person({ sex, height, age, activity }), weight);
     assert.ok(plan.target >= Math.min(H.FLOOR[sex], plan.tdee), `${sex} ${height} ${age} ${weight} ${plan.target}`);
     assert.ok(plan.change >= -0.52);
@@ -236,7 +236,7 @@ test('the offline copy holds every file the app needs', async () => {
 test('the first screen loads all its code together', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  for (const file of readdirSync(new URL('../web/js/', import.meta.url))) if (!/^(adv|jump|skyworld|cloudgame|gamesound)/.test(file)) assert.ok(html.includes(`href="js/${file}"`), file);
+  for (const file of readdirSync(new URL('../web/js/', import.meta.url))) if (!/^(adv|jump|skyworld|cloudgame|gamesound|crate|cmd|commando)/.test(file)) assert.ok(html.includes(`href="js/${file}"`), file);
 });
 
 test('each meal has its own dishes and there are always snacks', () => {
@@ -375,7 +375,7 @@ test('lunch and dinner always have salad, and dal or sabzi comes with roti or ri
   for (const target of [1200, 1500, 2200]) for (let i = 1; i < 6; i++) for (const day of buildWeekPlan(p, { target, macros: { protein: target / 18 }, night: [{ id: 'haldimilk', qty: 1 }, { id: 'almonds', qty: 0.5 }, { id: 'walnuts', qty: 0.5 }] }, seeded(i * target))) for (const slot of ['lunch', 'dinner']) {
     const ids = day[slot].map((x) => x.id);
     assert.ok(ids.includes('salad'), `${target} ${slot}: ${ids}`);
-    assert.ok(ids.some(isBread) || /khichdi|daliya|pulao|chilla|rice|dhokli|roll/.test(ids.join()), `${target} ${slot}: ${ids}`);
+    assert.ok(ids.some(isBread) || /khichdi|daliya|pulao|chilla|rice|dhokli|roll|pasta/.test(ids.join()), `${target} ${slot}: ${ids}`);
   }
 });
 
@@ -423,7 +423,7 @@ test('the app never suggests more of a food than people usually eat', () => {
     for (const [slot, items] of Object.entries(day)) for (const { id, qty } of items) {
       const most = usual(FOOD[id], mealCalories(slot, { target }));
       assert.ok(qty <= most, `${target} ${slot}: ${qty} ${id}`);
-      if (/dal|curry|sabzi/.test(id) && !/khichdi|daldhokli|daliya/.test(id)) assert.ok(qty <= (target < 2200 ? 1 : 1.5), `${target} ${slot}: ${qty} ${id}`);
+      if (/dal|curry|sabzi/.test(id) && !/khichdi|daldhokli|daliya|chilla/.test(id)) assert.ok(qty <= (target < 2200 ? 1 : 1.5), `${target} ${slot}: ${qty} ${id}`);
     }
   }
 });
@@ -522,4 +522,9 @@ test('the live website and the laptop send the same protection', async () => {
   // Code may never stay old: only fonts and pictures are kept for long.
   assert.match(main['Cache-Control'], /max-age=0, must-revalidate/);
   for (const { source } of all.filter((x) => x.headers.some((e) => /max-age=[1-9]/.test(e.value) && e.key === 'Cache-Control'))) assert.match(source, /fonts|img|icons/);
+});
+
+test('people under 18 are told that the numbers are made for adults', () => {
+  const told = (age) => H.dailyPlan(person({ age }), 65).doctor.some((t) => t.includes('still growing'));
+  assert.deepEqual([15, 17, 18, 30].map(told), [true, true, false, false]);
 });

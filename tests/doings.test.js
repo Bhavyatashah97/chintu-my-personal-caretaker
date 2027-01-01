@@ -78,6 +78,11 @@ test('a wish of the language model is checked before it counts', () => {
   doAll(away);
   assert.equal(T.mealOn('breakfast', next).rows.length, 0);
   for (const a of [...list, ...checked([{ type: 'about', height: 162, stepGoal: 8000 }, { type: 'times', wake: '05:20' }, { type: 'messages', topic: 'water', on: false }, { type: 'food', name: 'Dabeli', qty: 2, kcal: 380 }]).list]) assert.ok(lineOf(a)[1], a.type);
+  // People from 15 years can use the app, and a height keeps two digits after the point.
+  const about = (more) => checked([{ type: 'about', ...more }]).list[0];
+  assert.equal(about({ height: 171.18 }).height, 171.18);
+  assert.equal(about({ age: 15 }).age, 15);
+  assert.equal(about({ age: 14 }), undefined);
   // Every kind the rules speak of gets through to the app.
   for (const [, type] of rules.matchAll(/\{"type":"(\w+)"/g)) assert.equal(answerOf(JSON.stringify({ reply: 'x', actions: [{ type, name: 'a', kcal: 5, ml: 100, kg: 60 }] })).actions.length, 1, type);
 });

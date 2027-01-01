@@ -37,7 +37,7 @@ export function wayNow() {
   const sign = { lose: -1, gain: 1 }[out.way];
   if (sign && p.goalWeight && (now - p.goalWeight) * sign >= 0) return { ...out, state: 'reached' };
   if (perWeek === null) return { ...out, state: 'new' };
-  if (Math.abs(perWeek) > 1) return { ...out, state: 'fast' };
+  if (Math.abs(perWeek) > (plan.fast ? 1.25 : 1)) return { ...out, state: 'fast' };
   if (!sign) return { ...out, state: Math.abs(perWeek) <= 0.2 ? 'good' : 'away' };
   const right = perWeek * sign;
   const asked = Math.abs(plan.change) || 0.25;
@@ -64,7 +64,7 @@ export function wayText(w = wayNow()) {
 }
 
 // ---------- what slows it down ----------
-const treats = (() => { const tabs = new Map(tabsOf(FOODS, 'lunch')); return new Set([...tabs.get('Junk food'), ...tabs.get('Sweets')].filter((f) => !f.home && !f.recipe).map((f) => f.id)); })();
+const treats = (() => { const tabs = new Map(tabsOf(FOODS, 'lunch')); return new Set([...tabs.get('Junk food'), ...tabs.get('Sweets'), ...tabs.get('Sandwiches').filter((f) => f.better)].filter((f) => f.treat || (!f.home && !f.recipe)).map((f) => f.id)); })();
 const SWEET_CUPS = new Set([...SWEET_DRINK_IDS, 'chai', 'coffee', 'nimbupani', 'filtercoffee']);
 const aMonth = (kcal) => { const kg = one((Math.abs(kcal) * 30) / KCAL_PER_KG); return `${kg} kg a month`; };
 const isStrength = (id) => !!EXERCISE[id] && !EXERCISE[id].group;
@@ -260,6 +260,7 @@ export function knows(share) {
     `Goes well: ${good(share)}`,
     `What slows the goal down, worked out by the app, most important first: ${list.join(' | ') || (knownFor() < 4 ? 'not known yet, the person is new' : 'nothing found')}`,
     share && w.has && `Weight: ${wayText(w)} Last weights: ${T.weights().slice(-8).map((x) => `${dateText(x.day)} ${x.kg} kg`).join(', ') || 'only the start'}. Planned change: ${one(T.plan().change)} kg a week.`,
+    share && T.plan().fast && `The person chose the speed Fast. Every day: eat ${T.plan().target} calories, not less, and burn ${T.plan().move} calories with exercise, such as ${T.plan().moveMins} minutes of brisk walking. Help them to do that, and never advise to eat less than this.`,
     !share && 'The weight is known to the app but not shared with you. When it matters, say that they can ask "how is my weight?" here, or switch on "Knows my weight, health and period" in Settings.',
   ].filter(Boolean);
 }

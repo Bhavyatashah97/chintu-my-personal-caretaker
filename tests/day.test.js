@@ -248,12 +248,12 @@ test('the assistant puts the same food before bed every night, and the other mea
   assert.equal(slots.reduce((sum, slot) => sum + mealCalories(slot, T.plan()), 0), T.plan().target);
 });
 
-test('food planned before the calories were shared again becomes smaller, food already eaten stays', () => {
+test('food planned before the calories were shared again keeps its amount and says it is over, food already eaten stays', () => {
   begin();
   const next = addDays(today, 1);
   plan('dinner', next, ['moongdalbowl', 2.5], ['roti', 4]);
-  assert.ok(T.mealOn('dinner', next).kcal <= mealCalories('dinner', T.plan()) + 1);
-  assert.deepEqual(ids('dinner', next), ['moongdalbowl', 'roti']);
+  assert.deepEqual(T.mealOn('dinner', next).rows.map((r) => [r.id, r.qty]), [['moongdalbowl', 2.5], ['roti', 4]]);
+  assert.equal(T.overOf('dinner', next), Math.round(T.mealOn('dinner', next).kcal - T.capOf('dinner', next)));
   T.logFood(FOOD.roti, 4, 'dinner');
   assert.equal(T.mealOn('dinner').kcal, FOOD.roti.kcal * 4);
 });
@@ -493,6 +493,6 @@ test('every feeling on the Period page has buttons that exist', async () => {
   const { readFileSync } = await import('node:fs');
   const names = (file, table) => { const text = readFileSync(new URL(`../web/js/${file}`, import.meta.url), 'utf8'); const part = text.slice(text.indexOf(`const ${table} = {`)); return [...part.slice(0, part.indexOf('\n};')).matchAll(/^ {2}(\w+): \[/gm)].map((m) => m[1]); };
   const have = [...names('calm.js', 'COMFORT'), ...names('play.js', 'GAMES')];
-  assert.deepEqual(have, ['yoga', 'breathe', 'warm', 'rain', 'adventure', 'jump']);
+  assert.deepEqual(have, ['yoga', 'breathe', 'warm', 'rain', 'adventure', 'commando', 'crate', 'jump']);
   for (const [name, care] of [BODY_CARE, MOOD_CARE, CRAVE_CARE].flatMap((x) => Object.entries(x))) for (const id of care.ease || []) assert.ok(have.includes(id), `${name}: ${id}`);
 });

@@ -91,7 +91,7 @@ function openBrain() {
 const colourName = () => { const look = choice(); return { light: 'Light', dark: 'Dark', season: look.season === 'auto' ? `Festival, now ${LOOKS[lookFor(S.today())].name}` : LOOKS[look.season].name }[look.mode]; };
 
 // Goes up with every release, together with package.json and CACHE in sw.js.
-const VERSION = '1.82.0';
+const VERSION = '1.89.2';
 // Everything about the app itself, in groups, like the settings of a phone.
 export function openSettings() {
   sheet('Settings', ({ redraw }) => {
@@ -101,7 +101,7 @@ export function openSettings() {
     const row = (art, color, title, value, act) => h('button', { type: 'button', class: 'link', onclick: act }, badge(art, color), h('b', { class: 'grow' }, title), value && h('small', { class: 'set-now' }, value), h('span', { class: 'go' }, icon('right')));
     const toggle = (art, color, title, on, act) => h('label', { class: 'link switch' }, badge(art, color), h('b', { class: 'grow' }, title), h('input', { type: 'checkbox', checked: on, onchange: (e) => { act(e.target.checked); redraw(); } }));
     return [
-      h('button', { type: 'button', class: 'card me', onclick: () => openAccount() }, h('span', { class: 'portrait' }, figure('resting', { still: true, label: '' })),
+      h('button', { type: 'button', class: 'card me', onclick: () => openAccount() }, h('span', { class: 'portrait' }, figure('portrait', { still: true, label: '' })),
         h('span', { class: 'grow' }, h('b', { class: 'title' }, 'My account'), h('small', {}, me?.email || p.name || '')), h('span', { class: 'go' }, icon('right'))),
       group('Set up', row('📱', 'c-mint', 'Complete app setup', null, openAppSetup)),
       group('Look', row('🎨', 'c-lav', 'Colours', colourName(), () => openLook(redraw))),
@@ -120,9 +120,9 @@ export function settingsPage(go) {
   const count = (list, one = 'food') => (list?.length ? `${list.length} ${list.length === 1 ? one : `${one}s`}` : 'Nothing picked');
   const tool = (art, name, act) => h('button', { type: 'button', class: 'tile', onclick: act }, art, h('b', {}, name));
   return page(band('More', null, { right: null }),
-    h('button', { type: 'button', class: 'card me', onclick: () => editStep(['you', 'body', 'active']) }, h('span', { class: 'portrait' }, figure('resting', { still: true, label: '' })),
+    h('button', { type: 'button', class: 'card me', onclick: () => editStep(['you', 'body', 'active']) }, h('span', { class: 'portrait' }, figure('portrait', { still: true, label: '' })),
       h('span', { class: 'grow' }, h('b', { class: 'title' }, p.name || 'About me'), h('small', {}, `${p.age} years, ${p.height} cm${T.hasWeight() ? `, ${T.weightNow()} kg` : ''}`)), h('span', { class: 'go' }, icon('edit'))),
-    h('div', { class: 'tiles tools', style: `--n:${p.cycle ? 4 : 3}` }, tool(pic('❤️'), 'Health', () => go('health')), p.cycle && tool(pic('🌸'), 'Period', () => go('cycle')), tool(helper(), NAME, () => openChintu(go)),
+    h('div', { class: 'tiles tools', style: `--n:${p.cycle || p.sex === 'm' ? 4 : 3}` }, tool(pic('❤️'), 'Health', () => go('health')), (p.cycle || p.sex === 'm') && tool(pic('🌸'), p.sex === 'm' ? 'Her periods' : 'Period', () => go('cycle')), tool(helper(), NAME, () => openChintu(go)),
       tool(pic('🎈'), `Play with ${NAME}`, () => go('play'))),
     h('div', { class: 'halves' },
       h('div', { class: 'stack' },

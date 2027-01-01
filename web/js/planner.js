@@ -3,6 +3,7 @@ import * as S from './store.js';
 import * as T from './state.js';
 import { h, button, iconButton, sheet, toast, ask, segment, field, nice, pic, rowPic, howMuch, dateText, linkRow, band, page, weekNav } from './ui.js';
 import { SLOTS, PARTS } from './mealplan.js';
+import { notCopied } from './food.js';
 import { addUp } from './foods.js';
 import { addDays } from './cycle.js';
 
@@ -121,7 +122,7 @@ export function previewTab(back, make) {
     const days = T.savedDays(open.data);
     const from = S.today();
     const range = rangeText(days[0].day, days.at(-1).day);
-    const again = () => ask(`Use this plan again, ${rangeText(from, addDays(from, days.length - 1))}? It replaces the food planned there.`, 'Yes, use it', () => { T.usePlan(open.data, from); T.ui.savedPlan = null; T.ui.draw(); }, { danger: false });
+    const again = () => ask(`Use this plan again, ${rangeText(from, addDays(from, days.length - 1))}? It replaces the food planned there.`, 'Yes, use it', () => { const { out } = T.usePlan(open.data, from); T.ui.savedPlan = null; T.ui.draw(); if (out.length) notCopied(out); }, { danger: false });
     return page(band(open.data.name, range, { back: () => { T.ui.savedPlan = null; T.ui.draw(); } }), bigTitle(open.data.name, range),
       h('div', { class: 'row pair tools no-print' }, button('Use it again', again, { kind: 'primary', icon: 'copy' }), tools(open.data.name, days)), table(days));
   }

@@ -67,6 +67,7 @@ test('a cheat meal takes its calories from the same day, and the day stays the s
   const caps = () => slots.map((s) => T.capOf(s, day));
   const before = caps();
   const want = before[slots.indexOf('dinner')] + 200;
+  T.saveProfile({ cheat: { day: T.weekday(day), slot: 'dinner' } });
   const { loans, rest } = borrow('dinner', day, 200);
   assert.equal(rest, 0);
   assert.ok(loans.length > 1, 'shared between meals');

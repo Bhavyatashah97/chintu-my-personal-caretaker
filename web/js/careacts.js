@@ -94,7 +94,7 @@ export const ACTS = {
   teeth: () => { teethDone(); return { pose: 'sleep', text: 'All clean! Only water after this. Phone away soon, and sleep tight.' }; },
   food: addFood, meal: (slot) => openMeal(slot, S.today()),
   ate: (slot) => { T.tickAll(slot, C.careDay()); return { pose: 'cheer', text: slot === 'bed' ? 'Yummy! Now only the teeth are left.' : 'Good! I wrote it down for you.' }; },
-  movecal: (slot, day) => { const list = T.takers(slot, day); const parts = T.divide(T.freeOf(slot, day), list); T.moveFree(slot, day, list); return { pose: 'cheer', text: `Done! ${Object.entries(parts).map(([s, n]) => `${PARTS[s].name} +${n}`).join(', ')}. Now you can add a little more there.` }; },
+  movecal: (slot, day) => { const list = T.takers(slot, day); const parts = T.divide(T.freeOf(slot, day), list, day); T.moveFree(slot, day, list); return { pose: 'cheer', text: `Done! ${Object.entries(parts).map(([s, n]) => `${PARTS[s].name} +${n}`).join(', ')}. Now you can add a little more there.` }; },
   choosecal: (slot, day) => { openMove(slot, day); return null; },
   hungry: () => ({ pose: 'love', text: 'Then please eat now. Your body needs it, and I wait here.' }),
   break: () => { openBreak(); return null; },

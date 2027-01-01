@@ -38,7 +38,7 @@ export function borrow(slot, date, need) {
     for (const s of from) {
       if (rest <= 0) break;
       const step = Math.min(rest, 20);
-      const give = T.givers(slot, date, step, loans).find((g) => g.slot === s);
+      const give = T.givers(slot, date, step, loans, Infinity).find((g) => g.slot === s);
       if (give) { loans = T.withLoan(loans, give); rest -= step; moved = true; }
     }
     if (!moved) break;

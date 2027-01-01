@@ -53,7 +53,7 @@ export const PARTS = {
 export const EXERCISES = [
   // No equipment
   E('squat', 'Squat', 'none', 'squat', 'squat', 1, 3.8, 'reps', 12, ['Feet as wide as your shoulders.', 'Sit back like on a chair.', 'Push the floor to stand up.']),
-  E('chairsquat', 'Chair squat', 'none', 'squat', 'squat', 1, 3.8, 'reps', 10, ['Stand in front of a chair.', 'Sit down slowly.', 'Stand up without using your hands.']),
+  E('chairsquat', 'Chair squat', 'none', 'squat', 'chairsquat', 1, 3.8, 'reps', 10, ['Stand in front of a chair.', 'Sit down slowly.', 'Stand up without using your hands.']),
   E('splitsquat', 'Split squat', 'none', 'squat', 'lunge', 2, 3.8, 'reps', 10, ['One foot in front, one behind.', 'Drop the back knee towards the floor.', 'Push up. Do both sides.'], ['joints']),
   E('jumpsquat', 'Jump squat', 'none', 'squat', 'jumpsquat', 3, 7.5, 'reps', 10, ['Squat down.', 'Jump up tall.', 'Land softly with bent knees.'], ['joints', 'pregnant', 'heart']),
   E('calfraise', 'Calf raise', 'none', 'squat', 'calf', 1, 3, 'reps', 15, ['Stand tall near a wall.', 'Rise up on your toes.', 'Come down slowly.']),
@@ -67,8 +67,8 @@ export const EXERCISES = [
   E('plank', 'Plank', 'none', 'core', 'plank', 1, 2.8, 'time', 25, ['Forearms and toes on the floor.', 'Body in one straight line.', 'Breathe and hold.'], ['pregnant', 'heart']),
   E('crunch', 'Crunch', 'none', 'core', 'crunch', 1, 2.8, 'reps', 12, ['Lie down, knees bent.', 'Lift only your shoulders.', 'Lower slowly.'], ['pregnant']),
   E('legraise', 'Leg raise', 'none', 'core', 'legraise', 2, 2.8, 'reps', 10, ['Lie flat, hands by your sides.', 'Lift straight legs up.', 'Lower without touching the floor.'], ['pregnant', 'joints']),
-  E('standingknee', 'Standing knee lift', 'none', 'core', 'march', 1, 3.5, 'time', 30, ['Stand tall.', 'Lift one knee to hip height.', 'Change legs, slow and steady.']),
-  E('dips', 'Close wall push-up', 'none', 'arms', 'wallpush', 1, 3, 'reps', 12, ['Hands close together on a wall.', 'Keep elbows near your body.', 'Push away.']),
+  E('standingknee', 'Standing knee lift', 'none', 'core', 'kneelift', 1, 3.5, 'time', 30, ['Stand tall.', 'Lift one knee to hip height.', 'Change legs, slow and steady.']),
+  E('dips', 'Close wall push-up', 'none', 'arms', 'closewall', 1, 3, 'reps', 12, ['Hands close together on a wall.', 'Keep elbows near your body.', 'Push away.']),
   E('highknees', 'March on the spot', 'none', 'jump', 'march', 1, 3.5, 'time', 40, ['Stand tall.', 'Lift your knees one by one.', 'Swing your arms.']),
   E('jacks', 'Jumping jacks', 'none', 'jump', 'jacks', 2, 7.5, 'time', 30, ['Start with feet together.', 'Jump feet wide, arms up.', 'Jump back.'], ['joints', 'pregnant', 'heart']),
   E('climbers', 'Mountain climbers', 'none', 'jump', 'climber', 2, 7.5, 'time', 30, ['Start in a push-up position.', 'Pull one knee to your chest.', 'Change legs quickly.'], ['pregnant', 'heart']),
@@ -93,13 +93,13 @@ export const EXERCISES = [
   E('bandrow', 'Band row', 'band', 'pull', 'rowband', 1, 3.5, 'reps', 12, ['Fix the band in front of you.', 'Pull your hands to your waist.', 'Go back slowly.']),
   E('bandapart', 'Band pull-apart', 'band', 'pull', 'pullapartband', 1, 3.5, 'reps', 15, ['Hold the band in front of you.', 'Pull it wide.', 'Squeeze your shoulder blades.']),
   E('bandcurl', 'Band curl', 'band', 'arms', 'curlband', 1, 3.5, 'reps', 12, ['Stand on the band.', 'Curl your hands up.', 'Lower slowly.']),
-  E('bandmarch', 'Band standing march', 'band', 'core', 'march', 1, 3.5, 'time', 40, ['Loop the band around your feet.', 'Lift one knee against the band.', 'Change legs slowly.']),
+  E('bandmarch', 'Band standing march', 'band', 'core', 'marchband', 1, 3.5, 'time', 40, ['Loop the band around your feet.', 'Lift one knee against the band.', 'Change legs slowly.']),
   // Kettlebell
   E('kbgoblet', 'Kettlebell squat', 'kettlebell', 'squat', 'gobletkb', 1, 5, 'reps', 12, ['Hold the kettlebell at your chest.', 'Sit back and down.', 'Push up tall.']),
   E('kbdeadlift', 'Kettlebell deadlift', 'kettlebell', 'hinge', 'hingekb', 1, 5, 'reps', 12, ['Kettlebell between your feet.', 'Hips back, hold the handle.', 'Stand up and squeeze your hips.']),
   E('kbswing', 'Kettlebell swing', 'kettlebell', 'hinge', 'swing', 2, 9.8, 'time', 25, ['Hips back, swing it between your legs.', 'Push your hips forward fast.', 'Let it float to chest height.'], ['joints', 'pregnant', 'heart']),
   E('kbpress', 'Kettlebell press', 'kettlebell', 'push', 'presskb', 2, 3.5, 'reps', 8, ['Kettlebell at one shoulder.', 'Press straight up.', 'Lower slowly. Do both sides.'], ['heart']),
-  E('kbfloorpress', 'Kettlebell floor press', 'kettlebell', 'push', 'floorpresskb', 1, 3.5, 'reps', 10, ['Lie on your back, knees bent.', 'Press the kettlebell up.', 'Lower slowly. Do both sides.'], ['pregnant']),
+  E('kbfloorpress', 'Kettlebell floor press', 'kettlebell', 'push', 'onefloorpresskb', 1, 3.5, 'reps', 10, ['Lie on your back, knees bent.', 'Press the kettlebell up.', 'Lower slowly. Do both sides.'], ['pregnant']),
   E('kbrow', 'Kettlebell row', 'kettlebell', 'pull', 'rowkb', 1, 3.5, 'reps', 10, ['Lean forward, back straight.', 'Pull the kettlebell to your waist.', 'Lower slowly. Do both sides.']),
   E('kbcurl', 'Kettlebell curl', 'kettlebell', 'arms', 'curlkb', 1, 3.5, 'reps', 10, ['Hold the handle with both hands.', 'Curl it to your chest.', 'Lower slowly.']),
   E('kbmarch', 'Kettlebell carry march', 'kettlebell', 'core', 'marchkb', 1, 3.5, 'time', 40, ['Hold the kettlebell by your side.', 'March slowly, stay tall.', 'Change hands halfway.']),
@@ -113,7 +113,7 @@ export const PACES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' };
 // place: home, out, or machine (only shown to people who have one). anim: how the 3D person moves. The others have a picture.
 export const CARDIO = [
   { id: 'homewalk', name: 'Walking at home', place: 'home', icon: '🚶‍♂️', anim: 'march', met: 3.5, hint: 'March on the spot or walk from room to room, swing your arms' },
-  { id: 'spot', name: 'Jogging on the spot', place: 'home', icon: '🏠', anim: 'run', met: 4.8, avoid: ['joints', 'pregnant', 'heart'], hint: 'Good at home, no space needed' },
+  { id: 'spot', name: 'Jogging on the spot', place: 'home', icon: '🏠', anim: 'jog', met: 4.8, avoid: ['joints', 'pregnant', 'heart'], hint: 'Good at home, no space needed' },
   { id: 'skip', name: 'Skipping rope', place: 'home', icon: '🪢', anim: 'skip', met: 8.3, avoid: ['joints', 'pregnant', 'heart'], hint: 'Counts the minutes you really skip. Long rests burn less.', paces: { easy: [8.3, 'Less than 100 skips a minute'], mid: [11.8, '100 to 120 skips a minute'], hard: [12.3, '120 to 160 skips a minute'] } },
   { id: 'dance', name: 'Dance', place: 'home', icon: '💃', anim: 'dance', met: 5.5, hint: 'Your favourite songs', paces: { easy: [4.8, 'Low steps, no jumps'], mid: [6.5, 'Like a Zumba class'], hard: [8, 'Fast, with jumps'] } },
   { id: 'zumba', name: 'Zumba', place: 'home', icon: '🎶', anim: 'zumba', met: 5.5, hint: 'Follow a video at home', paces: { easy: [5.5, 'With a video at home'], mid: [6.5, 'Like a Zumba class'] } },
@@ -128,7 +128,7 @@ export const CARDIO = [
   { id: 'stretch', name: 'Stretching', place: 'home', icon: '🙆', anim: 'sidestretch', met: 2.3, calm: true, hint: 'Hold each stretch for 20 to 30 seconds' },
   { id: 'walk', name: 'Walking', place: 'out', icon: '🚶', anim: 'walk', met: 3.8, hint: 'You can talk but not sing', paces: { easy: [2.8, 'Slow, about 3.5 km an hour'], mid: [3.8, 'Normal, about 5 km an hour'], hard: [4.8, 'Fast, about 6 km an hour'] } },
   { id: 'brisk', name: 'Brisk walking', place: 'out', icon: '🚶‍♀️', anim: 'walk', met: 4.8, hint: 'Fast steps, a little out of breath', paces: { easy: [3.8, 'About 5 km an hour'], mid: [4.8, 'About 6 km an hour'], hard: [5.5, 'About 6.8 km an hour'] } },
-  { id: 'jog', name: 'Jogging', place: 'out', icon: '🏃', anim: 'run', met: 7.5, avoid: ['joints', 'pregnant', 'heart'], hint: 'Slow and steady', paces: { easy: [6.5, 'About 6.5 km an hour'], mid: [7.5, 'Your own steady speed'], hard: [7.8, 'About 7.5 km an hour'] } },
+  { id: 'jog', name: 'Jogging', place: 'out', icon: '🏃', anim: 'jog', met: 7.5, avoid: ['joints', 'pregnant', 'heart'], hint: 'Slow and steady', paces: { easy: [6.5, 'About 6.5 km an hour'], mid: [7.5, 'Your own steady speed'], hard: [7.8, 'About 7.5 km an hour'] } },
   { id: 'run', name: 'Running', place: 'out', icon: '🏃‍♂️', anim: 'run', met: 8.5, avoid: ['joints', 'pregnant', 'heart'], hint: 'Walk for a minute when you need it', paces: { easy: [8.5, 'About 8 km an hour'], mid: [9.3, 'About 10 km an hour'], hard: [11, 'About 11 km an hour'] } },
   { id: 'cycle', name: 'Cycling', place: 'out', icon: '🚴', met: 6.8, avoid: ['pregnant'], hint: 'Easy, steady speed', paces: { easy: [6.8, '16 to 19 km an hour'], mid: [8, '19 to 22 km an hour'], hard: [10, '22 to 26 km an hour'] } },
   { id: 'swim', name: 'Swimming', place: 'out', icon: '🏊', met: 5.8, hint: 'Laps in the pool', paces: { easy: [5.8, 'Slow laps'], mid: [8, 'Steady laps'], hard: [9.8, 'Fast laps'] } },

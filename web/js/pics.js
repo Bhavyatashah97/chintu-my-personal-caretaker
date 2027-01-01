@@ -40,6 +40,39 @@ const FOODS = new Set(`
   sabudanakhichdi sabudanavada sabutmoong sahjan samakrice sandesh sattuparatha seekhkebab semsabzi seviyankheer sevpuri shahipaneer sheera shrikhand
   singhara sitaphal soanpapdi soyakeema springroll sugarcanejuice sujichilla suransabzi sweetcornsoup tamarindrice tandooriroti tehri thalipeeth
   thandai tomatochutney tomatorice undhiyu vegcutlet vegkolhapuri vegpuff vegstew
+  acharipaneer aloobhindi aloochana aloomatarsandwich aloomushroom alooparwal aloopattagobi aloopyaz alooraita aloosoya anarapplejuice anarcucumbersalad
+  anarraita applesandwich applewalnutsalad avocadosalad bananapbsandwich bananaraita bangdafry bathuaraita beanssalad beetapplejuice beetchilla
+  beetorangejuice beetraita beetrootsandwich belphal bengalikhichdi besantoast bhindikadhi blackberries boiledchicken boiledvegsalad bombaygrilled
+  broccolisalad broccolisoup brownricekhichdi cabbagesalad carrotapplejuice carrotbeetjuice carrotbeetsalad carrotcucumbersalad carrotgingerjuice
+  carrotlemonsalad carrotmoolisalad carrotmoongsalad carrotpeanutsalad carrotraisinsalad carrotraita chakotra chanadalcutlet chanadalkhichdi
+  chanadalsoup chanapaneersalad chanasandwich cheesechutneysandwich cheeseomelette chickenclubsandwich chickencornsoup chickencutlet chickendalsoup
+  chickenliver chickenmayosandwich chickenricebowl chickensalad chickenstew chickentikkasandwich chilkakhichdi chillicheesetoast chillisoya chillitofu
+  chocolatesandwich cholecutlet cholesoup coconutmalai corncheesesandwich cornsalad cornsandwich crabcurry cucumberapplejuice cucumberpeanutsalad
+  cucumbersandwich curdnutsbowl dahialoo dahisandwich dietsandwich drymoongdal edamame eggbhurjisandwich eggchaat eggcheesesandwich eggcutlet eggdosa
+  eggkhichdi eggmayosandwich eggsalad eggsoup eggwhitebhurji elaichibanana fishcutlet fishsoup fishtikka freshkhajoor gangaimli garlicprawns garlicraita
+  grapefruit grapesmintjuice greeksalad greenapple greengrapes grilledfish grilledsalmon guavaorangejuice gujaratikadhi harabharacutlet hariyalichicken
+  hummus jamrul jowarchilla jowarkhichdi kachchasandwich kadaichicken kaith kalachanacutlet kalachanasalad kalachanasoup kalimirchchicken karonda
+  kiwicucumberjuice kosambari kulthisoup lachhapyaz laukichilla laukikhichdi laukimoong laukimoongsoup laxmanphal lemonpepperchicken lettucesalad
+  lobiacutlet lobiasalad lobiasoup longan lowfatpaneer maharashtriankadhi mangojuice mangosalad mangosteen masalaeggs masalatoast masoorchilla
+  masoorcutlet masoorkhichdi masoorsoup matarsoup matartofu methichilla methikadhi methikhichdi mixdalchilla mixdalcutlet mixdalkhichdi mixdalsoup
+  mixsproutsusal moolisalad moongappe moongcurry moongdalfry moongdhokla moongidli moongkadhi moongkebab moongpalaksoup moongparatha moongsandwich
+  moongsprouts moongtikki moonguttapam mushroomcapsicumsandwich mushroomcheesesandwich mushroomchilla mushroomsandwich muttoncutlet muttonsoup nectarine
+  oatschilla oatskhichdi oatspaneercutlet onionraita orangebeetsalad palakchilla palakcornsandwich palakkadhi palakmoong palakomelette
+  palakpineapplejuice palakraita palaksalad palaktofu paneerbhurjisandwich paneercutlet paneerkhichdi paneermoongchilla paneeromelette paneerpepper
+  paneerproteinsalad paneerproteinsandwich paneersalad paneersoup paneertikkasandwich papayapineapplejuice pastasalad peachjuice peanutchaat
+  pineapplemintjuice pineappleraita pizzasandwich plaintomatojuice plantshake plumjuice prawncutlet prawnpepper prawnsoup proteinbar pudinaraita
+  quaileggs quinoachilla quinoacutlet quinoakhichdi quinoapulao quinoasalad quinoaupma ragichilla rajasthanikadhi rajmacutlet rajmasalad rajmasandwich
+  rajmasoup rambutan ramphal rasbhari raspberries ravatoast rawmangojuice rawpapayasalad redbanana rohucurry sabutkhichdi sabutmoongsoup sahjandalsoup
+  sattuchilla sattucutlet schezwanpaneersandwich seekhmutton sevsandwich sindhikadhi skimmedmilk soyachilla soyacutlet soyakeemasandwich soyanuts
+  soyapaneercutlet soyasalad soyasoup soyatikka soyaupma sproutsbhel sproutschilla sproutskhichdi sproutspoha sproutssalad sproutssandwich sproutssoup
+  squidfry steamedfish sukhialoo tawachicken tawapaneer tempehfry tofucutlet tofusalad tofusoup tofutikka tomatochilla tomatomasoorsoup tomatoonionsalad
+  toorkhichdi toorsoup tunacutlet tunasalad tunasandwich turkeytawa uradsoup vegchilla vegclubsandwich vegmayosandwich vegraita watermelonsalad
+  wheybananashake wheyoats
+  tandoorichaap seitanfry chaapmasala palakchaap valusal bhattdal pithla threebeans moringadal tofufriedrice lentilpastabowl fishbiryani prawnbiryani
+  proteinroti soyaparatha tofuparatha proteinpancake wheypancake peanutoats rajgiraporridge falafel matarchaat soyabhel seedmix hempseeds chaasprotein
+  milkpowdershake sattumilk duckeggs eggveggies chickenwrap chickenlegs chickenbroccoli chickensukka batertandoori muttonboti muttonchops duckcurry
+  saaggosht keemamatar muttonlivermasala katlacurry hilsacurry mathicurry clamsukka oystermasala lobstermasala pomfrettawa surmaitawa rawastikka
+  basalemon tilapiatawa nethilifry bombiltawa adrakgudkadha ajwaingudkadha tilgudkadha suvawater
 `.trim().split(/\s+/));
 const THINGS = new Set('bottle scale water'.split(' '));
 const EMOJI = new Set(`

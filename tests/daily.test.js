@@ -37,12 +37,20 @@ test('the calories of a skipped meal go to the later meals and nothing is lost',
 test('all calories can go to one meal, and the last meal has nobody to give them to', () => {
   begin();
   T.skip('breakfast');
+  const [free, was] = [T.freeOf('breakfast', day), T.capOf('snack', day)];
+  T.moveFree('breakfast', day, ['snack']);
+  assert.ok(Math.abs(T.capOf('snack', day) - was - free) <= 1);
+  assert.deepEqual(T.gotFrom('snack', day), [['breakfast', free]]);
+  T.skip('snack');
+  assert.equal(T.freeOf('snack', day) >= free, true);
+});
+test('a skipped meal gives dinner only what it has place for, the rest stays free', () => {
+  begin();
+  T.skip('breakfast');
   const [free, was] = [T.freeOf('breakfast', day), T.capOf('dinner', day)];
   T.moveFree('breakfast', day, ['dinner']);
-  assert.ok(Math.abs(T.capOf('dinner', day) - was - free) <= 1);
-  assert.deepEqual(T.gotFrom('dinner', day), [['breakfast', free]]);
-  T.skip('dinner');
-  assert.equal(T.freeOf('dinner', day) >= free, true);
+  assert.ok(Math.abs(T.capOf('dinner', day) - Math.min(400, was + free)) <= 1);
+  assert.ok(Math.abs(T.freeOf('breakfast', day) - Math.max(0, was + free - 400)) <= 1);
 });
 test('Chintu asks where the calories go, and divides them', () => {
   begin();

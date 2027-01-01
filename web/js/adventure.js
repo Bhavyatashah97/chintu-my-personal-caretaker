@@ -1,4 +1,4 @@
-// Chintu's Adventure: he runs through one world without an end, the person jumps and throws. Three lives, and an own record to beat.
+// Chintu's Adventure: he runs through one world without an end, the person jumps and throws. Five lives, and an own record to beat.
 // The rules are in advworld.js, the drawing in advpaint.js and advplaces.js, the music in advsound.js. Only loaded when somebody opens it (play.js).
 import { calm, h } from './ui.js';
 import { ready } from './alive.js';

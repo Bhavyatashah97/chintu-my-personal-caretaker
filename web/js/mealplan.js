@@ -2,6 +2,7 @@
 import { JUICE_GOALS } from './juices.js';
 import { MORNING_DRINKS, HERB_TEAS, SMOOTHIES, FOOD, FOODS, allowed, suggestable, addUp, scaled, calories, isRice, SPOONS } from './foods.js';
 import { MORE_DISHES, MORE_SIMPLE } from './morefoods.js';
+import { NEW_DISHES, NEW_FRUITS } from './newfoods.js';
 import { clash } from './care.js';
 
 // The four meals the person picks food for. They share what is left of the day after the fixed meal before bed.
@@ -49,33 +50,36 @@ const BREAKFAST = [
   ['tofubhurji', 'bread'], ['paneerparatha', 'curd'], ['alooparatha', 'curd'], ['sproutschaat', 'bread'],
   ['thepla', 'curd'], ['thepla'], ['missiroti', 'curd'], ['missiroti', 'greekcurd'], ['sattudrink', 'banana'], ['uttapam', 'sambar'], ['uttapam', 'coconutchutney'], ['paratha', 'curd'],
   ['pesarattu', 'coconutchutney'], ['pesarattu'], ['sujichilla', 'curd'], ['gobiparatha', 'curd'], ['mooliparatha', 'curd'], ['methiparatha', 'curd'], ['sattuparatha', 'curd'], ['dalparatha', 'curd'], ['pongal', 'sambar'], ['ravadosa', 'coconutchutney'], ['paneerdosa', 'sambar'], ['appam', 'vegstew'], ['thalipeeth', 'curd'], ['sabudanakhichdi'], ['breadupma'], ['breadomelette'], ['ravaidli', 'sambar'], ['ravaidli', 'coconutchutney'], ['ragiidli', 'sambar'], ['ragiidli', 'coconutchutney'], ['vegseviyan'], ['vegappe', 'coconutchutney'], ['eggparatha', 'curd'], ['eggparatha'],
+  ['kachchasandwich', 'boiledegg'], ['dietsandwich'], ['dahisandwich'], ['sproutssandwich'], ['chanasandwich'], ['rajmasandwich'], ['moongsandwich'], ['paneerproteinsandwich'], ['bananapbsandwich'], ['mushroomsandwich'], ['cornsandwich'], ['palakcornsandwich'], ['paneertikkasandwich'], ['paneerbhurjisandwich'], ['soyakeemasandwich'], ['soyaparatha', 'curd'], ['tofuparatha'], ['proteinpancake'], ['peanutoats'], ['rajgiraporridge'], ['besantoast'], ['eggbhurjisandwich'], ['chickentikkasandwich'],
+  ['moongidli', 'sambar'], ['moongdhokla'], ['moongappe', 'coconutchutney'], ['moonguttapam', 'coconutchutney'], ['moongparatha', 'curd'], ['sproutspoha'], ['soyaupma'], ['quinoaupma'], ['eggdosa', 'sambar'], ['palakomelette', 'bread'], ['paneeromelette'], ['eggwhitebhurji', 'roti'],
+  ...['vegchilla', 'palakchilla', 'methichilla', 'tomatochilla', 'laukichilla', 'oatschilla', 'beetchilla', 'mushroomchilla', 'mixdalchilla', 'sproutschilla', 'masoorchilla', 'sattuchilla', 'ragichilla', 'jowarchilla', 'quinoachilla'].map((id) => [id, 'curd']), ['paneermoongchilla'], ['soyachilla'],
   ['sattubananashake', 'sproutschaat'], ['oatsbananashake', 'sproutschaat'], ['soyabananashake', 'sproutschaat'], ['sattubananashake', 'boiledegg'], ['oatsbananashake', 'boiledegg'],
 ];
 const BREAKFAST_SIDES = ['milk', 'soymilk', 'boiledegg', 'banana', 'papaya', 'apple', 'guava', 'orange', 'almonds', 'greekcurd'];
 // Lunch is the bigger meal, dinner the lighter one. They have different dishes.
 const MAINS = {
-  lunch: ['toordal', 'chanadaltadka', 'uraddal', 'rajmacurry', 'chole', 'lobiacurry', 'panchmel', 'kulthidal', 'matkiusal', 'kalachanacurry', 'ghugni', 'kadhi', 'gattecurry', 'besanshimla', 'matarpaneer', 'kadaipaneer', 'soyacurry', 'soyamatar', 'soyasaute', 'soyaboiled', 'eggcurry', 'chickencurry', 'fishcurry', 'prawnmasala', 'muttoncurry'],
-  dinner: ['moongdalbowl', 'masoordal', 'dalpalak', 'laukichana', 'sabutmoong', 'dalmethi', 'soyakeema', 'paneerbhurji', 'palakpaneer', 'paneertikka', 'palaksoya', 'soyabhurji', 'soyasaute', 'soyaboiled', 'tofusabzi', 'tofubhurji', 'pitla', 'eggbhurji', 'chickentikka', 'grilledchicken', 'fishtawa'],
+  lunch: ['toordal', 'chanadaltadka', 'uraddal', 'rajmacurry', 'chole', 'lobiacurry', 'panchmel', 'kulthidal', 'matkiusal', 'kalachanacurry', 'ghugni', 'kadhi', 'gattecurry', 'besanshimla', 'matarpaneer', 'kadaipaneer', 'soyacurry', 'soyamatar', 'soyasaute', 'soyaboiled', 'eggcurry', 'chickencurry', 'fishcurry', 'prawnmasala', 'muttoncurry', 'moongdalfry', 'moongcurry', 'mixsproutsusal', 'moongsprouts', 'gujaratikadhi', 'rajasthanikadhi', 'palakkadhi', 'methikadhi', 'matartofu', 'aloosoya', 'kadaichicken', 'rohucurry', 'crabcurry', 'valusal', 'bhattdal', 'threebeans', 'moringadal', 'chaapmasala', 'saaggosht', 'keemamatar', 'katlacurry', 'mathicurry', 'clamsukka'],
+  dinner: ['moongdalbowl', 'masoordal', 'dalpalak', 'laukichana', 'sabutmoong', 'dalmethi', 'soyakeema', 'paneerbhurji', 'palakpaneer', 'paneertikka', 'palaksoya', 'soyabhurji', 'soyasaute', 'soyaboiled', 'tofusabzi', 'tofubhurji', 'pitla', 'eggbhurji', 'chickentikka', 'grilledchicken', 'fishtawa', 'palakmoong', 'laukimoong', 'drymoongdal', 'paneerpepper', 'tawapaneer', 'palaktofu', 'tofutikka', 'soyatikka', 'eggwhitebhurji', 'tawachicken', 'lemonpepperchicken', 'hariyalichicken', 'grilledfish', 'steamedfish', 'garlicprawns', 'tandoorichaap', 'palakchaap', 'pithla', 'eggveggies', 'chickenlegs', 'chickenbroccoli', 'chickensukka', 'muttonboti', 'pomfrettawa', 'surmaitawa', 'rawastikka', 'basalemon', 'tilapiatawa'],
 };
 const SABZI = {
-  lunch: ['aloomatar', 'bhindi', 'aloogobi', 'gobimatar', 'baingan', 'alooshimla', 'gajarmatar', 'beansaloo', 'matarmushroom', 'aloopalak', 'karela', 'kathalsabzi', 'arbisabzi', 'sevtamatar', 'aloocurry', 'sarsonsaag', 'kachakela', 'gobimasala', 'jeeraaloo', 'aloobaingan', 'gawarphali', 'semsabzi', 'kamalkakdi', 'suransabzi', 'beansporiyal', 'mushroommasala', 'sahjan'],
+  lunch: ['aloomatar', 'bhindi', 'aloogobi', 'gobimatar', 'baingan', 'alooshimla', 'gajarmatar', 'beansaloo', 'matarmushroom', 'aloopalak', 'karela', 'kathalsabzi', 'arbisabzi', 'sevtamatar', 'aloocurry', 'sarsonsaag', 'kachakela', 'gobimasala', 'jeeraaloo', 'aloobaingan', 'gawarphali', 'semsabzi', 'kamalkakdi', 'suransabzi', 'beansporiyal', 'mushroommasala', 'sahjan', 'aloobhindi', 'sukhialoo', 'aloopattagobi', 'alooparwal', 'aloomushroom'],
   dinner: ['laukisabzi', 'torisabzi', 'mixsabzi', 'palaksabzi', 'methisabzi', 'pattagobi', 'tindasabzi', 'kaddusabzi', 'parwalsabzi', 'aloomethi', 'moolisabzi', 'lalsaag', 'bathuasaag', 'cabbageporiyal', 'babycornmasala'],
 };
 const WHOLE = {
-  lunch: ['khichdi', 'palakkhichdi', 'masalakhichdi', 'soyakhichdi', 'bajrakhichdi', 'daliyakhichdi', 'daliyaveg', 'vegpulao', 'soyapulao', 'curdrice', 'lemonrice', 'daldhokli', 'rajmarice', 'chickenpulao', 'matarpulao', 'bisibele', 'tomatorice', 'tehri'],
-  dinner: ['khichdi', 'palakkhichdi', 'masalakhichdi', 'soyakhichdi', 'bajrakhichdi', 'daliyakhichdi', 'daliyaveg'],
+  lunch: ['khichdi', 'palakkhichdi', 'masalakhichdi', 'soyakhichdi', 'bajrakhichdi', 'daliyakhichdi', 'daliyaveg', 'vegpulao', 'soyapulao', 'curdrice', 'lemonrice', 'daldhokli', 'rajmarice', 'chickenpulao', 'matarpulao', 'bisibele', 'tomatorice', 'tehri', 'chilkakhichdi', 'sabutkhichdi', 'toorkhichdi', 'masoorkhichdi', 'mixdalkhichdi', 'sproutskhichdi', 'paneerkhichdi', 'brownricekhichdi', 'methikhichdi', 'bengalikhichdi', 'quinoapulao', 'chickenricebowl', 'tofufriedrice', 'lentilpastabowl', 'fishbiryani', 'prawnbiryani'],
+  dinner: ['khichdi', 'palakkhichdi', 'masalakhichdi', 'soyakhichdi', 'bajrakhichdi', 'daliyakhichdi', 'daliyaveg', 'chilkakhichdi', 'laukikhichdi', 'oatskhichdi', 'quinoakhichdi', 'jowarkhichdi', 'mixdalkhichdi'],
 };
 // A roll is a whole meal by itself, without roti or rice.
 const ROLLS = { lunch: ['soyaroll'], dinner: ['paneerroll', 'eggroll'] };
 const LIGHT = { lunch: [], dinner: ['ragisoup', 'vegbasket', 'moongsoup', 'soup', 'tomatosoup', 'lemoncoriandersoup'] };
 const CHILLA = ['besanchilla', 'moongchilla'];
 // Roti and rice are there in every lunch and dinner, also when they were not ticked as liked.
-const GRAINS = ['roti', 'rice', 'rotighee', 'jeerarice', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'brownrice'];
+const GRAINS = ['roti', 'rice', 'rotighee', 'jeerarice', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'proteinroti', 'brownrice'];
 // Small healthy foods that go with a meal. They are not a meal by themselves.
 const EXTRAS = ['milkwalnut', 'warmmilk', 'haldimilk', 'flax', 'chia', 'pumpkinseeds', 'sunflowerseeds', 'til', 'raisins', 'amla', ...MORNING_DRINKS];
 const SNACKS = [['roastedchana'], ['sattudrink'], ['makhana'], ['sproutschaat'], ['kalachanachaat'], ['apple', 'almonds'], ['banana', 'peanuts'], ['guava', 'peanuts'], ['curd', 'papaya'], ['greekcurd', 'apple'],
   ['buttermilk', 'roastedchana'], ['boiledegg', 'orange'], ['peanuts'], ['milk', 'banana'], ['soymilk', 'banana'], ['papaya', 'almonds'], ['paneertikka'], ['dhokla', 'buttermilk'], ['banana'], ['apple'], ['guava'],
-  ['chanasalad'], ['fruitbowl', 'almonds'], ['pear', 'peanuts'], ['pomegranate', 'curd'], ['grapes', 'roastedchana']];
+  ['chanasalad'], ['fruitbowl', 'almonds'], ['pear', 'peanuts'], ['pomegranate', 'curd'], ['grapes', 'roastedchana'], ['soyabhel'], ['matarchaat'], ['seedmix'], ['sattumilk'], ['peanutchaat'], ['sproutsbhel'], ['moongtikki'], ['hummus'], ['edamame'], ['soyanuts'], ['eggchaat'], ['sproutssalad'], ['kalachanasalad'], ['proteinbar']];
 // Cool drinks, one glass at a time.
 const COOLERS = ['beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna'];
 
@@ -86,7 +90,7 @@ const PLAIN_SOYA = ['soyaboiled', 'soyasaute'];
 export function usual(food, kcal = 0) {
   const big = kcal > 700;
   if (food.usual) return food.usual;
-  if (['roti', 'rotighee', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'idli', 'ragiidli'].includes(food.id)) return big ? 6 : 4;
+  if (['roti', 'rotighee', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'proteinroti', 'idli', 'ragiidli'].includes(food.id)) return big ? 6 : 4;
   if (['sattudrink', 'milk', 'soymilk', 'greekcurd', 'buttermilk', 'almonds', 'peanuts', 'walnuts', 'coconutchutney', ...SMOOTHIES, ...COOLERS].includes(food.id)) return 1;
   const [lo, hi, step] = range(food);
   // A heavy piece or plate, like a stuffed paratha or a biryani: about 450 calories of it
@@ -102,7 +106,7 @@ function limits(food, kcal) {
 function range(food) {
   if (food.portion) return food.portion;
   if (PLAIN_SOYA.includes(food.id)) return [0.5, 1.25, 0.25];
-  if (['roti', 'rotighee', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'thepla'].includes(food.id)) return [1, 5, 1];
+  if (['roti', 'rotighee', 'bajraroti', 'jowarroti', 'makkiroti', 'missiroti', 'proteinroti', 'thepla'].includes(food.id)) return [1, 5, 1];
   if (['idli', 'ragiidli'].includes(food.id)) return [2, 6, 1];
   if (['bread', 'dosa', 'adai', 'paneerchilla', 'ragidosa', 'besanchilla', 'moongchilla', 'dhokla', 'uttapam', 'pesarattu', 'ravaidli'].includes(food.id)) return [1, 4, 1];
   if (['vegsandwich', 'paneersandwich', 'eggsandwich', 'chickensandwich', 'paneerparatha', 'alooparatha', 'tofusandwich', 'paratha', 'boiledegg', 'sattudrink', 'eggparatha', 'paneerroll', 'soyaroll', 'eggroll', 'chikki', 'dryfruitladdu'].includes(food.id)) return [1, 2, 1];
@@ -115,7 +119,7 @@ function range(food) {
 // Protein dishes, khichdi and daliya are always offered in their meal. Diet and allergies still decide. Snacks always show everything.
 const ALWAYS = {
   breakfast: ['soyaboiled', 'soyasaute', 'daliyaveg', 'daliyamilk', 'soyabhurji', 'sproutschaat', 'kalachanachaat', 'soyapoha', 'tofusandwich', 'besanchilla', 'moongchilla', 'adai', 'paneersandwich', 'sattudrink', 'tofubhurji', 'paneerchilla', 'paneerbhurji', 'eggwhiteomelette', 'omelette', 'eggbhurji', 'boiledegg', 'pesarattu', 'eggparatha', ...SMOOTHIES],
-  lunch: ['khichdi', 'daliyakhichdi', 'daliyaveg', 'soyaboiled', 'soyasaute', 'soyacurry', 'soyamatar', 'soyapulao', 'chole', 'matarpaneer', 'rajmacurry', 'toordal', 'rajmarice', 'soyaroll'],
+  lunch: ['khichdi', 'daliyakhichdi', 'daliyaveg', 'soyaboiled', 'soyasaute', 'soyacurry', 'soyamatar', 'soyapulao', 'chole', 'matarpaneer', 'rajmacurry', 'toordal', 'rajmarice', 'soyaroll', 'chickenwrap'],
   snack: [],
   dinner: ['khichdi', 'daliyakhichdi', 'daliyaveg', 'soyaboiled', 'soyasaute', 'soyabhurji', 'palaksoya', 'tofusabzi', 'dalpalak', 'moongdalbowl', 'palakpaneer', 'boiledegg', 'paneerroll', 'eggroll'],
 };
@@ -127,6 +131,7 @@ const DRINKS = ['buttermilk', 'chai', 'chainosugar', 'coffee', 'blackcoffee', 'g
 export const highProtein = (food) => food.protein >= 2 && food.protein / food.kcal >= 0.042;
 const density = (food) => food.protein / Math.max(food.kcal, 1);
 
+const lean = (ids) => { const t = mealTotal(ids.map((id) => ({ id, qty: 1 }))); return t.protein / Math.max(t.kcal, 1); };
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
 // Tries every sensible amount and keeps the one closest to the calories, with enough protein.
@@ -153,13 +158,26 @@ export function fit(ids, kcal, protein) {
   return best;
 }
 
-export function buildMeal(slot, profile, plan, { random = Math.random, avoid = [], wantNonVeg = false } = {}) {
+// Where the protein of a dish comes from. A good day takes it from different places: dal, beans, curd or paneer, and soya now and then.
+export const isSoya = (id) => { const f = FOOD[id]; return !!f && (/^soy/.test(id) || f.tags.some((t) => ['soya', 'tofu'].includes(t))); };
+const SOURCES = [['meat', ['chicken', 'fish', 'prawn', 'mutton']], ['egg', ['egg']], ['paneer', ['paneer']], ['beans', ['rajma', 'chana', 'sprouts']], ['dal', ['dal']], ['besan', ['besan']]];
+export const sourceOf = (id) => (isSoya(id) ? 'soya' : SOURCES.find(([, tags]) => FOOD[id]?.tags.some((t) => tags.includes(t)))?.[0] || null);
+const sources = (ids) => new Set(ids.map(sourceOf).filter(Boolean));
+
+// The protein is spread over the whole day. The rest is in the milk and nuts before bed.
+const PROTEIN = { breakfast: 0.25, lunch: 0.31, snack: 0.14, dinner: 0.25 };
+// `avoid` are the dishes of today, `older` the ones of the last days, `had` the protein sources of today and `last` those of yesterday. Without `soya` he takes none.
+export function buildMeal(slot, profile, plan, { random = Math.random, avoid = [], older = [], had = [...sources(avoid)], last = [], soya = !had.includes('soya'), wantNonVeg = false, extra = 0 } = {}) {
   const chosen = profile.menu?.[slot]?.add || [];
   const hidden = profile.menu?.[slot]?.hide || [];
-  const ok = (id) => !hidden.includes(id) && (suggestable(FOOD[id], profile) || (chosen.includes(id) && allowed(FOOD[id], profile) && !(profile.dislikes || []).includes(id)));
+  const free = (id) => soya || !isSoya(id);
+  const ok = (id) => free(id) && !hidden.includes(id) && (suggestable(FOOD[id], profile) || (chosen.includes(id) && allowed(FOOD[id], profile) && !(profile.dislikes || []).includes(id)));
   const only = (ids) => ids.filter(ok);
   const kcal = mealCalories(slot, plan);
-  const protein = plan.macros.protein * { breakfast: 0.25, lunch: 0.33, snack: 0.1, dinner: 0.27 }[slot];
+  const protein = plan.macros.protein * PROTEIN[slot] + extra; // `extra` is what the meals before did not reach
+  // 0 when a normal plate has enough protein, 1 when nearly a third of the energy has to be protein (losing fast, toned, muscle).
+  const keen = Math.min(1, Math.max(0, ((plan.macros.protein * 4) / plan.target - 0.19) / 0.08));
+  const strongest = (list) => { const one = pick(list, random); if (random() >= keen) return one; return [one, pick(list, random), pick(list, random)].sort((a, b) => density(FOOD[b]) - density(FOOD[a]))[0]; };
   const tries = [];
 
   if (slot === 'breakfast') {
@@ -172,20 +190,23 @@ export function buildMeal(slot, profile, plan, { random = Math.random, avoid = [
     if (new Set(strong.map((ids) => ids[0])).size >= 3) sets = strong;
     const sides = only(BREAKFAST_SIDES);
     for (let i = 0; i < 30; i++) {
-      const base = pick(sets, random);
+      const base = [pick(sets, random), ...(random() < keen ? [pick(sets, random), pick(sets, random)] : [])].sort((a, b) => lean(b) - lean(a))[0];
       const side = pick(sides, random);
-      tries.push(random() < 0.75 && side && !base.includes(side) ? [...base, side] : base);
+      tries.push(random() < 0.75 && side && !base.includes(side) && !(side === 'greekcurd' && base.includes('curd')) ? [...base, side] : base);
     }
   } else if (slot === 'snack') {
-    const snacks = menuFor('snack', profile).map((f) => f.id);
+    const snacks = menuFor('snack', profile).map((f) => f.id).filter(free);
     const sets = [...SNACKS.filter((ids) => ids.every((id) => snacks.includes(id))), ...snacks.filter((id) => FOOD[id]?.kcal > 40 && !EXTRAS.includes(id)).map((id) => [id])];
     // A big snack is two small ones together, not a double portion.
-    for (let i = 0; i < 14 && sets.length; i++) tries.push(kcal > 200 ? [...pick(sets, random), ...pick(sets, random)] : pick(sets, random));
+    for (let i = 0; i < 20 && sets.length; i++) tries.push(kcal > 200 ? [...pick(sets, random), ...pick(sets, random)] : pick(sets, random));
   } else {
     const menu = menuFor(slot, profile).map((f) => f.id).filter((id) => FOOD[id] && (ok(id) || GRAINS.includes(id)));
+    const milky = ['curd', 'greekcurd', 'raita'].filter(ok);
     const other = [...Object.values(WHOLE).flat(), ...Object.values(ROLLS).flat()];
     let mains = menu.filter((id) => MAINS[slot].includes(id) || (chosen.includes(id) && !WITH.includes(id) && !GRAINS.includes(id) && !other.includes(id) && !Object.values(SABZI).flat().includes(id)));
     if (wantNonVeg && mains.some((id) => FOOD[id].type === 'n')) mains = mains.filter((id) => FOOD[id].type === 'n');
+    // Most dishes of the list are dal. Half of the tries take a dish with another protein than the meals before.
+    const fresh = mains.filter((id) => !had.includes(sourceOf(id)));
     const staples = menu.filter((id) => GRAINS.includes(id));
     const likedGrains = staples.filter((id) => suggestable(FOOD[id], profile));
     // Plain roti and rice come most often, like in most homes.
@@ -194,23 +215,28 @@ export function buildMeal(slot, profile, plan, { random = Math.random, avoid = [
     let whole = menu.filter((id) => other.includes(id));
     if (wantNonVeg) whole = whole.filter((id) => FOOD[id].type === 'n');
     const sabzi = menu.filter((id) => Object.values(SABZI).flat().includes(id) || LIGHT[slot].includes(id));
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 48; i++) {
       if (whole.length && random() < 0.22) {
-        tries.push([pick(whole, random), ...only(['raita', 'salad'])]);
+        tries.push([strongest(whole), ...only(['raita', 'salad'])]);
         tries.push([tries.at(-1)[0], ...only(['salad'])]);
         continue;
       }
       const set = [];
-      if (mains.length) set.push(pick(mains, random));
-      if (sabzi.length && (random() < 0.8 || !mains.length)) set.push(pick(sabzi, random));
+      if (mains.length) set.push(strongest(i % 2 && fresh.length ? fresh : mains));
+      // Mostly dal and a sabzi. Sometimes a second protein dish of another kind, like dal with paneer.
+      const other = mains.length && random() < 0.25 + 0.4 * keen && strongest(mains);
+      if (other && sourceOf(other) !== sourceOf(set[0])) set.push(other);
+      else if (sabzi.length && (random() < 0.8 || !mains.length)) set.push(pick(sabzi, random));
       if (grains.length && !(set.length && set.every((id) => CHILLA.includes(id)))) set.push(...(both && random() < 0.35 ? ['roti', 'rice'] : [pick(grains, random)]));
-      if (slot === 'lunch' && ok('curd') && random() < 0.3) set.push('curd');
+      if (milky.length && random() < (slot === 'lunch' ? 0.6 : 0.4)) set.push(strongest(milky));
       if (ok('salad')) set.push('salad');
       tries.push(set);
     }
   }
 
   let best = null;
+  const big = slot === 'lunch' || slot === 'dinner';
+  const greens = new Set([...Object.values(SABZI).flat(), ...Object.values(LIGHT).flat(), ...Object.values(WHOLE).flat()]);
   for (const ids of tries) {
     const unique = [...new Set(ids)];
     if (!unique.length) continue;
@@ -222,27 +248,90 @@ export function buildMeal(slot, profile, plan, { random = Math.random, avoid = [
     let found = null;
     for (const set of smaller) if ((found = fit(set, kcal, protein))) break;
     if (!found) continue;
-    const repeat = unique.filter((id) => avoid.includes(id) && !GRAINS.includes(id) && id !== 'salad').length;
+    const repeat = unique.filter((id) => avoid.includes(id) && !GRAINS.includes(id) && !['salad', 'curd', 'milk'].includes(id)).length;
     const alone = bread.length > 0 && !found.items.some((i) => GRAINS.includes(i.id)); // a dal or sabzi without roti or rice
-    const cost = found.cost + (alone ? 1 : 0) + repeat * 0.6 + random() * 0.25;
+    const again = unique.filter((id) => older.includes(id) && !avoid.includes(id) && !GRAINS.includes(id) && !WITH.includes(id)).length;
+    const from = [...sources(found.items.map((i) => i.id))];
+    const same = from.filter((x) => had.includes(x)).reduce((n, x) => n + (['dal', 'beans'].includes(x) ? 0.28 : 0.3), 0); // the protein of an earlier meal of the day once more
+    const got = mealTotal(found.items);
+    const weak = Math.max(0, protein - got.protein) / Math.max(protein, 1);
+    const heavy = (profile.conditions || []).includes('kidney') ? Math.max(0, got.protein - protein * 1.1) / protein : 0; // too much is not good for weak kidneys
+    const small = Math.max(0, 0.96 - got.kcal / kcal);
+    const dry = big && ok('salad') && !found.items.some((i) => i.id === 'salad');
+    const rich = from.includes('paneer') && last.includes('paneer'); // paneer has a lot of fat, so not day after day
+    const none = big && !from.length; // lunch and dinner always have a protein dish
+    const bare = big && !found.items.some((i) => greens.has(i.id)); // and a vegetable, next to the salad
+    const cost = found.cost + (alone ? 1 : 0) + repeat * 0.6 + again * 0.3 + same + weak * (1.2 + 2 * keen) + heavy * 1.5 + small * 6 + (dry ? 1 : 0) + (rich ? 0.3 : 0) + (none ? 0.4 : 0) + (bare ? 0.15 : 0) + random() * 0.25;
     if (!best || cost < best.cost) best = { cost, items: found.items };
   }
-  return best ? best.items : [];
+  if (!best) return [];
+  // A big meal that is still too small gets a fruit, curd or a few nuts on the side
+  const items = [...best.items];
+  for (let gap; kcal > 500 && items.length < MOST && (gap = kcal - mealTotal(items).kcal) > kcal * 0.07;) {
+    const side = only(['curd', 'milk', 'boiledegg', 'banana', 'apple', 'guava', 'papaya', 'orange', 'peanuts', 'almonds'])
+      .filter((id) => !items.some((i) => i.id === id) && calories(FOOD[id], 1) <= gap + 0.5).sort((x, y) => avoid.includes(x) - avoid.includes(y) || calories(FOOD[y], 1) - calories(FOOD[x], 1));
+    if (!side.length) break;
+    items.push({ id: pick(side.slice(0, 3), random), qty: 1 });
+  }
+  return items;
 }
 
-export function buildDay(profile, plan, options = {}) {
+// One day. `recent` are the days before it, the newest first, `next` the food of the day after, and `kept` the meals that are there already, like { lunch: [ids] }.
+// Soya comes in one meal of a day at most, and never two days in a row.
+export function buildDay(profile, plan, { recent = [], next = [], kept = {}, avoid = [], ...options } = {}) {
+  const random = options.random || Math.random;
   const day = {};
-  const seen = [...(options.avoid || [])];
-  const nonVegSlot = profile.diet === 'nonveg' ? pick(['lunch', 'dinner'], options.random || Math.random) : null;
-  for (const slot of Object.keys(SLOTS)) {
-    day[slot] = buildMeal(slot, profile, plan, { ...options, avoid: seen, wantNonVeg: slot === nonVegSlot });
-    seen.push(...day[slot].map((item) => item.id));
+  const slots = Object.keys(SLOTS);
+  const there = Object.values(kept).flat();
+  const yesterday = [...(recent[0] || []), ...avoid];
+  const seen = [...there];
+  const nonVegSlot = profile.diet === 'nonveg' ? pick(['lunch', 'dinner'], random) : null;
+  const rest = [...there, ...yesterday, ...next].some(isSoya);
+  const soyaSlot = rest ? null : pick(['breakfast', 'lunch', 'lunch', 'dinner'], random);
+  const last = [...sources(yesterday)];
+  let extra = 0;
+  for (const slot of slots) {
+    day[slot] = buildMeal(slot, profile, plan, { random, avoid: [...yesterday, ...seen], older: recent.slice(1).flat(), had: [...sources(seen)], last, extra, soya: slot === soyaSlot, wantNonVeg: slot === nonVegSlot });
+    extra = Math.min(18, Math.max(0, extra + plan.macros.protein * PROTEIN[slot] - mealTotal(day[slot]).protein));
+    if (!kept[slot]) seen.push(...day[slot].map((item) => item.id));
   }
-  return balance(day, plan);
+  return strengthen(balance(day, plan), profile, plan, kept);
 }
 
 export const mealTotal = (items, foods = FOOD) => addUp(items.filter((i) => foods[i.id]).map((item) => scaled(foods[item.id], item.qty)));
 export const dayTotal = (day, foods = FOOD) => addUp(Object.values(day).map((items) => mealTotal(items, foods)));
+
+// When the day still has too little protein: a little more of a protein dish and a little less roti, rice or sabzi, or a protein side in
+// place of some of them. The calories of the meal stay, and no portion gets bigger than usual.
+const SIDES = ['greekcurd', 'skimmedmilk', 'lowfatpaneer', 'boiledegg', 'roastedchana'];
+const PLAIN_SIDES = ['curd', 'raita', 'milk', 'buttermilk', 'banana', 'apple', 'guava', 'papaya', 'orange', 'almonds', 'walnuts', 'peanuts'];
+function strengthen(day, profile, plan, kept) {
+  const need = plan.macros.protein * 0.95 - mealTotal(plan.night || []).protein;
+  for (let n = 0; n < 14 && dayTotal(day).protein < need; n++) {
+    let best = null;
+    for (const [slot, items] of Object.entries(day)) {
+      if (kept[slot] || !items.length) continue;
+      const cap = Math.max(mealCalories(slot, plan), mealTotal(items).kcal);
+      const now = mealTotal(items);
+      const more = items.filter((i) => highProtein(FOOD[i.id])).map((i) => { const [, hi, step] = limits(FOOD[i.id], cap); return i.qty + step <= hi + 1e-9 && [i.id, i.qty + step]; }).filter(Boolean);
+      const sides = items.length < MOST ? SIDES.filter((id) => suggestable(FOOD[id], profile) && !(profile.menu?.[slot]?.hide || []).includes(id) && !items.some((i) => i.id === id || (id === 'greekcurd' && /curd|raita/.test(i.id) && i.id !== 'curd') || (id === 'skimmedmilk' && /milk|shake/.test(i.id))) && !Object.values(day).flat().some((i) => i.id === id)).map((id) => [id, 1]) : [];
+      const less = [null, ...items.filter((i) => i.id !== 'salad').map((i) => { const [lo, , step] = limits(FOOD[i.id], cap); return i.qty - step >= lo - 1e-9 ? [i.id, i.qty - step] : PLAIN_SIDES.includes(i.id) && [i.id, 0]; }).filter(Boolean)];
+      for (const up of [...more, ...sides]) for (const down of less) {
+        if (down && down[0] === up[0]) continue;
+        const next = items.map((i) => ({ ...i, qty: i.id === up[0] ? up[1] : down && i.id === down[0] ? down[1] : i.qty }));
+        if (up[0] === 'greekcurd' && next.some((i) => i.id === 'curd' && i.qty)) continue;
+        if (!next.some((i) => i.id === up[0])) next.push({ id: up[0], qty: up[1] });
+        const t = mealTotal(next);
+        const gain = t.protein - now.protein;
+        if (t.kcal > cap + 0.5 || t.kcal < now.kcal - cap * 0.05 || gain < 1) continue;
+        if (!best || gain > best.gain) best = { gain, slot, next };
+      }
+    }
+    if (!best) break;
+    day[best.slot] = best.next.filter((i) => i.qty);
+  }
+  return day;
+}
 
 // Small steps on roti, rice or the main dish, so the day lands near the target. A meal never goes over its own calories.
 function balance(day, plan) {
@@ -268,7 +357,7 @@ function balance(day, plan) {
 }
 
 // Picking a meal: the person sees what fits the calories of that meal, picks, and gets the amount of each food.
-const WITH = ['curd', 'raita', 'salad', 'buttermilk', 'milk', 'soymilk', 'greekcurd', 'sambar', 'coconutchutney', 'chai', 'chainosugar', 'coffee', 'blackcoffee', 'greentea', 'chamomiletea', 'banana', 'apple', 'orange', 'papaya', 'guava', 'mango', 'watermelon', 'pomegranate', 'pear', 'grapes', 'almonds', 'peanuts', 'walnuts', 'dates', 'lassi', 'coconutwater', 'nimbupani', 'boiledegg', 'eggwhite', 'whey', ...COOLERS, ...EXTRAS, ...[...MORE_DISHES, ...MORE_SIMPLE].filter((f) => f.side).map((f) => f.id)];
+const WITH = ['curd', 'raita', 'salad', 'buttermilk', 'milk', 'soymilk', 'greekcurd', 'sambar', 'coconutchutney', 'chai', 'chainosugar', 'coffee', 'blackcoffee', 'greentea', 'chamomiletea', 'banana', 'apple', 'orange', 'papaya', 'guava', 'mango', 'watermelon', 'pomegranate', 'pear', 'grapes', 'almonds', 'peanuts', 'walnuts', 'dates', 'lassi', 'coconutwater', 'nimbupani', 'boiledegg', 'eggwhite', 'whey', ...COOLERS, ...EXTRAS, ...[...MORE_DISHES, ...MORE_SIMPLE, ...NEW_DISHES, ...NEW_FRUITS].filter((f) => f.side).map((f) => f.id)];
 const NEEDS_BREAD = [...LIGHT.dinner, ...Object.values(MAINS).flat(), ...Object.values(SABZI).flat(), 'dalmakhani', 'butterchicken', 'tandoorichicken'];
 export const isBread = (id) => GRAINS.includes(id) || id === 'bread' || !!FOOD[id]?.bread || String(id).startsWith('myroti');
 export const MOST = 6; // foods in one meal
@@ -293,12 +382,16 @@ export function menuFor(slot, profile, all = FOOD) {
 
 // Every meal has its own fixed calories, and together they are exactly the day's target.
 // `plan.shift` has the calories the person moved between the meals of one day.
+export const DINNER_MAX = 400; // a light dinner, for everyone. Only the cheat meal may be bigger.
 export const mealCalories = (slot, plan) => share(slot, plan) + (plan.shift?.[slot] || 0);
 function share(slot, plan) {
   const night = nightKcal(plan);
   if (slot === 'bed') return night;
   const rest = plan.target - night;
-  const part = (id) => Math.floor((rest * SLOTS[id].share) / 10) * 10;
+  const usual = Math.floor((rest * SLOTS.dinner.share) / 10) * 10;
+  const dinner = Math.min(DINNER_MAX, usual);
+  // What a big dinner would have above its limit goes to the other three, in their own shares.
+  const part = (id) => (id === 'dinner' ? dinner : Math.floor((dinner < usual ? ((rest - dinner) * SLOTS[id].share) / (1 - SLOTS.dinner.share) : rest * SLOTS[id].share) / 10) * 10);
   return slot === 'lunch' ? rest - part('breakfast') - part('snack') - part('dinner') : part(slot);
 }
 
@@ -458,9 +551,13 @@ export function groupsOf(slot, foods) {
     .map(([title, list]) => [title === 'Egg, chicken and fish' && list.every((f) => f.type === 'e') ? 'Egg' : title, list]);
 }
 // The menu is the same for every meal, because nobody knows what a person eats in the morning or at night. The app shows everything the person may eat.
-const TABS = ['Roti and rice', 'Dal and curry', 'Sabzi', 'Paneer, soya and tofu', 'Egg, chicken and fish', 'Khichdi, daliya and pulao', 'Breakfast dishes', 'Snacks', 'Fruits', 'Juices', 'Smoothies', 'Laddus', 'Junk food', 'Sweets', 'Drinks', 'Soups', 'Teas', 'Milk and dry fruits', 'Have with it'];
+const TABS = ['Roti and rice', 'Dal and curry', 'Sabzi', 'Paneer, soya and tofu', 'Egg, chicken and fish', 'Khichdi, daliya and pulao', 'Sandwiches', 'Chilla', 'Breakfast dishes', 'Snacks', 'Salads', 'Raita', 'Fruits', 'Juices', 'Smoothies', 'Laddus', 'Junk food', 'Sweets', 'Drinks', 'Soups', 'Teas', 'Milk and dry fruits', 'Have with it'];
 export const CHEAT_TABS = ['Junk food', 'Sweets', 'Drinks'];
-const tabOf = (f) => (isBread(f.id) ? 'Roti and rice' : f.group || (HERB_TEAS.includes(f.id) ? 'Teas' : LIGHT.dinner.includes(f.id) ? 'Soups' : KINDS.find(([, is]) => is(f))[0]));
+// Older foods that now stand with the others of their kind
+const MOVED = { Sandwiches: ['vegsandwich', 'paneersandwich', 'tofusandwich', 'eggsandwich', 'chickensandwich', 'grilledsandwich'], Chilla: ['besanchilla', 'paneerchilla', 'moongchilla', 'sujichilla'], Salads: ['salad', 'kachumber', 'beetsalad', 'chanasalad'], Raita: ['raita', 'laukiraita', 'boondiraita'] };
+export const sandwichKind = (f) => (f.grill || f.id === 'grilledsandwich' ? 'Grilled' : 'Not grilled');
+const tabOf = (f) => (isBread(f.id) ? 'Roti and rice' : Object.keys(MOVED).find((name) => MOVED[name].includes(f.id)) || tabBefore(f));
+const tabBefore = (f) => (isBread(f.id) ? 'Roti and rice' : f.group || (HERB_TEAS.includes(f.id) ? 'Teas' : LIGHT.dinner.includes(f.id) ? 'Soups' : KINDS.find(([, is]) => is(f))[0]));
 export function fullMenu(profile, all = FOOD) {
   const no = profile.dislikes || [];
   const herbal = (f) => MORNING_DRINKS.includes(f.id) && !HERB_TEAS.includes(f.id);
@@ -472,6 +569,10 @@ const goalNo = (f) => JUICE_GOALS.findIndex(([id]) => id === f.good);
 const loved = (f) => (f.home ? 99 : LOVED.includes(f.id) ? LOVED.indexOf(f.id) : 50);
 // Every meal has the same menu. What people often eat in that meal only comes first.
 const COMES_FIRST = { breakfast: ['Breakfast dishes', 'Juices', 'Fruits'], snack: ['Snacks', 'Laddus', 'Fruits'] };
+// Foods where at least a fifth of the energy is protein, and a serving has 7 g or more. The most protein stands first.
+// Food from the kitchen comes first, protein powders last.
+const powder = (f) => Object.keys(f.ing || {}).some((k) => /^(whey|plant|pea|soy)[a-z]*powder$/.test(k));
+export const proteinFoods = (foods) => foods.filter((f) => !f.better && f.protein >= 7 && (f.protein * 4) / f.kcal >= 0.2).sort((a, b) => powder(a) - powder(b) || b.protein - a.protein);
 export function tabsOf(foods, slot) {
   const tabs = new Map(TABS.map((name) => [name, []]));
   for (const f of foods) tabs.get(tabOf(f)).push(f);

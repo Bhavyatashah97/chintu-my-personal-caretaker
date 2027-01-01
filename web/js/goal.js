@@ -10,7 +10,7 @@ const finish = (days) => dateText(addDays(S.today(), days), { day: 'numeric', mo
 // Someone who should not count a food gap does not see one.
 export const showGap = () => !T.profile().conditions.some((c) => ['eating', 'pregnant', 'breastfeeding'].includes(c));
 
-const usual = () => ({ food: T.plan().target, extra: extraBurn(T.profile(), T.weightNow(), T.planBurn()) });
+const usual = () => ({ food: T.plan().target, extra: Math.max(T.plan().move, extraBurn(T.profile(), T.weightNow(), T.planBurn())) });
 export const daysToGoal = () => (showGap() && T.hasWeight() ? forecast(T.profile(), T.weightNow(), usual()) : null);
 
 // Every day: eaten, burned, and what it means for weight.

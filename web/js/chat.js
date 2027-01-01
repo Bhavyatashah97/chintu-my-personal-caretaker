@@ -2,7 +2,7 @@
 import * as S from './store.js';
 import * as T from './state.js';
 import { person, sync, ticket } from './cloud.js';
-import { h, icon, button, band, pic, helper, askHelper, chip, calm } from './ui.js';
+import { h, icon, button, band, pic, helper, askHelper, chip, calm, portionName } from './ui.js';
 import { NAME } from './helper.js';
 import { answer, facts, isUrgent } from './coach.js';
 import { addFoods } from './limit.js';
@@ -52,7 +52,7 @@ const IDEAS = [['🍽️', 'What should I eat now?'], ['😴', 'I am tired today
 const MAKE = { diet: ['Make my diet', () => askDiet()], workout: ['Make my workout', () => askWorkout()] };
 
 // What only opens something
-const OPEN = { reminders: () => openReminders(), care: () => openCaring(), brush: () => ACTS.brush(), breathe: () => openCalm(['breathe']), yoga: () => openCalm(['yoga']), rain: toggleRain, jump: () => openGame('jump'), adventure: () => openGame('adventure') };
+const OPEN = { reminders: () => openReminders(), care: () => openCaring(), brush: () => ACTS.brush(), breathe: () => openCalm(['breathe']), yoga: () => openCalm(['yoga']), rain: toggleRain, jump: () => openGame('jump'), adventure: () => openGame('adventure'), commando: () => openGame('commando'), crate: () => openGame('crate') };
 const show = (a) => (a.type === 'recipe' ? openRecipe(T.allFoods()[a.food]) : OPEN[a.page] ? OPEN[a.page]() : T.ui.go(a.page));
 
 const backs = new WeakMap(); // how to take back what a message did, as long as the app stays open
@@ -80,7 +80,7 @@ function addAll(message) {
     const place = places.shift();
     if (!place) { message.actions = all; mark(); return; }
     const [day, meal] = place.split(' ');
-    addFoods(foods.filter((a) => placeOf(a) === place).map(toFood), meal, day, { done: () => { message.actions = foods.filter((a) => placeOf(a) === place || places.includes(placeOf(a))); next(); } });
+    addFoods(foods.filter((a) => placeOf(a) === place).map(toFood), meal, day, { done: (added) => { const [only] = added; const a = foods.filter((x) => placeOf(x) === place); if (added.length === 1 && a.length === 1 && a[0].food && only.qty !== a[0].qty) Object.assign(a[0], { qty: only.qty, label: portionName(only.food, only.qty), kcal: Math.round(only.food.kcal * only.qty) }); message.actions = foods.filter((a) => placeOf(a) === place || places.includes(placeOf(a))); next(); } });
   };
   next();
 }

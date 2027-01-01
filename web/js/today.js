@@ -1,11 +1,12 @@
 // The first screen: the goals of today, water, steps, sleep and mood, a card for food and one for exercise.
+import { herNear, herLine } from './herperiod.js';
 import * as S from './store.js';
 import * as T from './state.js';
 import { h, helper, icon, button, iconButton, stepper, sheet, numberInput, field, nice, dateText, pic, band, bar, ring, linkRow, party, pop, showBad, lastSheet } from './ui.js';
 import { picture } from './swap.js';
 import { scene, activeLook, LOOKS, lookFor, wishFor } from './theme.js';
 import { foodCard, inviting } from './food.js';
-import { dayDone, moveState } from './dayparts.js';
+import { dayDone, moveState, fastDay } from './dayparts.js';
 import { goalsOn, HABITS, onDay } from './habits.js';
 import { openSleep } from './tracker.js';
 import { openSteps } from './steps.js';
@@ -100,7 +101,7 @@ function moveCard(day, act) {
   const { list } = T.planOn(day);
   const some = list?.length > 0;
   const now = moveState(day);
-  const [title, small] = !some ? ['Let us get moving', 'Yoga, dance, weights'] : dayDone(day) ? ['You did it today', titleOf(list)] : T.isSkipped('workout', day) ? ['Skipped today', titleOf(list)] : [titleOf(list), now.didMins ? `${now.didMins} of ${now.mins} min done` : `${now.mins} min, ${nice(now.kcal)} cal`];
+  const [title, small] = !some ? ['Let us get moving', fastDay(day)?.left ? `Burn ${nice(fastDay(day).left)} cal for your fast plan` : 'Yoga, dance, weights'] : dayDone(day) ? ['You did it today', titleOf(list)] : T.isSkipped('workout', day) ? ['Skipped today', titleOf(list)] : [titleOf(list), now.didMins ? `${now.didMins} of ${now.mins} min done` : `${now.mins} min, ${nice(now.kcal)} cal`];
   return h('button', { type: 'button', class: 'card explore move-card', onclick: act }, picture(some ? mainOf(list)[0] || list[0] : { id: 'jacks' }, false), ...inviting('move', 'Exercise', title, small));
 }
 
@@ -117,10 +118,11 @@ export function todayPage(go) {
   const info = p.cycle && T.cycleNow(day);
   const near = info && (info.bleeding || info.late > 0 || info.soon || info.daysToNext <= 3);
   const cycle = near && linkRow('🩸', 'c-pnk', 'Period', info.bleeding ? `Day ${info.cycleDay}, some care for you` : info.late > 0 ? `${info.late} days late` : info.soon ? 'Can start any day now' : `In ${info.daysToNext} ${info.daysToNext === 1 ? 'day' : 'days'}`, () => go('cycle'));
+  const hers = p.sex === 'm' && herNear(day).map(({ her, info }) => linkRow('🌸', 'c-pnk', her.name, herLine(her, info), () => { T.ui.her = her.id; go('cycle'); }));
   const slot = nextMeal(day);
   const warn = T.warnings();
   const seen = p.warnSeen === true || p.warnSeen === warn.join(' ');
   return h('main', { class: `page home ${LOOKS[look] ? 'festive' : ''} ${LOOKS[look]?.garland ? 'garlanded' : ''}` }, LOOKS[look] && scene(look), top, h('div', { class: 'body' },
     warn.length > 0 && !seen && h('div', { class: 'note warn' }, h('span', {}, warn[0]), iconButton('x', 'Hide', () => T.saveProfile({ warnSeen: warn.join(' ') }))),
-    goalsCard(day, go), habitTiles(day), foodCard(slot, day, () => go('food')), moveCard(day, () => go('move')), cycle));
+    goalsCard(day, go), habitTiles(day), foodCard(slot, day, () => go('food')), moveCard(day, () => go('move')), cycle, hers));
 }

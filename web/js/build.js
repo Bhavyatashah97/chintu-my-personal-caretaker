@@ -49,8 +49,8 @@ partHead(AROUND[kind].name, items()), h('span', { class: 'row' }, items().map((i
 // Says how the minutes add up, like "5 min warm-up + 30 min workout + 5 min cool-down"
 export const minutesText = (warm, main, cool) => [[warm, 'warm-up'], [main, 'workout'], [cool, 'cool-down']].filter(([m]) => m).map(([m, name], i) => h('span', {}, `${i ? '+ ' : ''}${m} min ${name}`));
 
-const shown = (day) => { T.ui.go('move'); T.ui.moveDay = T.weekday(day); T.ui.moveWeek = T.weekDays().includes(day) ? 0 : day < S.today() ? -1 : 1; T.ui.draw(); };
-const dayName = (day) => (day === S.today() ? 'Today' : day === addDays(S.today(), 1) ? 'Tomorrow' : dateText(day, { weekday: 'long' }));
+const shown = (day) => { T.ui.go('move'); T.ui.moveDay = T.weekday(day); T.ui.moveWeek = Math.round((new Date(`${T.weekDays(day)[0]}T12:00:00`) - new Date(`${T.weekDays()[0]}T12:00:00`)) / 604800000); T.ui.draw(); };
+const dayName = (day) => (day === S.today() ? 'Today' : day === addDays(S.today(), 1) ? 'Tomorrow' : day === addDays(S.today(), -1) ? 'Yesterday' : dateText(day, { weekday: 'long' }));
 
 // Puts a workout on other days: which days, and for how many weeks.
 export function openRepeat(items, date, after) {

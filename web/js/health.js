@@ -6,6 +6,14 @@ import { GOALS, wayOf } from './goals.js';
 export const KCAL_PER_KG = 7700;
 export const FLOOR = { f: 1200, m: 1500 };
 export const MAX_PACE = 0.5; // kg a week
+// Fast, 1 kg a week: only to lose weight, and only for healthy adults above a healthy weight. Food gives the first part,
+// moving the rest, so nobody eats far too little. 500 to 750 calories less a day is the advice of the 2013 AHA/ACC/TOS guideline.
+export const FAST = 1;
+const LESS = { usual: (MAX_PACE * KCAL_PER_KG) / 7, fast: 750 };
+const BRISK = 4.8; // MET of a brisk walk, 6 km an hour
+const CARBS_LEAST = 130; // grams a day
+const WALK_MOST = 60; // minutes a day that are asked for
+const SLOW_ONLY = ['pregnant', 'breastfeeding', 'eating', 'diabetes', 'heart', 'kidney', 'fattyliver', 'uric', 'scanty'];
 
 export const ACTIVITY = {
   sitting: { factor: 1.2, label: 'Mostly sitting', hint: 'Desk work, little walking' },
@@ -30,8 +38,16 @@ export const SOURCES = [
   { what: 'How exact that formula is', who: 'Frankenfield et al., J Am Diet Assoc, 2005 (PubMed)', url: 'https://doi.org/10.1016/j.jada.2005.02.005' },
   { what: 'Weight prediction: a lighter body burns less', who: 'Hall et al., The Lancet, 2011 (PubMed)', url: 'https://doi.org/10.1016/S0140-6736(11)60812-X' },
   { what: 'Safe speed of weight loss: half a kilo a week', who: 'ICMR guidelines, reported by The Week', url: 'https://www.theweek.in/web-stories/health-lifestyle/2024/05/18/rapid-weight-loss-in-mind-heres-what-icmr-guidelines-suggest.html' },
+  { what: 'Fast weight loss: not more than 1 to 2 pounds (about 0.5 to 1 kilo) a week', who: 'US Centers for Disease Control and Prevention', url: 'https://www.cdc.gov/healthy-weight-growth/losing-weight' },
   { what: 'Lowest daily calories: 1,200 for women, 1,500 for men', who: '2013 AHA/ACC/TOS obesity guideline, reported by Healio', url: 'https://www.healio.com/news/endocrinology/20131220/et1113ryan_10_3928_1081_597x_20131101_12_1319524' },
   { what: 'BMI ranges for Indian adults', who: 'ICMR-NIN dietary guidelines', url: 'https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI24thJune2024fin.pdf' },
+  { what: 'Which weight protein is counted from: the healthy weight and a quarter of the kilos above it', who: 'Hong and Ko, Nutrients, 2027', url: 'https://www.mdpi.com/2072-6643/19/1/96' },
+  { what: 'Protein while losing weight: above 1.3 g for each kilo keeps the muscles, under 1.0 g they shrink', who: 'Clin Nutr ESPEN, 2024 (PubMed)', url: 'https://pubmed.ncbi.nlm.nih.gov/39002131/' },
+  { what: 'Protein for Indians: 0.83 g for each kilo, 1 g with mostly roti, rice and dal. More in pregnancy and while breastfeeding', who: 'ICMR-NIN, 2020', url: 'https://www.nin.res.in/rdabook/brief_note.pdf' },
+  { what: 'Protein from age 65', who: 'PROT-AGE group, J Am Med Dir Assoc, 2013 (PubMed)', url: 'https://doi.org/10.1016/j.jamda.2013.05.021' },
+  { what: 'Protein with a kidney problem: 0.8 g for each kilo', who: 'KDIGO guideline, 2024, explained by NephJC', url: 'https://www.nephjc.com/news/kdigo-ckd-part2' },
+  { what: 'Fat under 30% of the calories, fibre 25 g or more', who: 'World Health Organization, 2023', url: 'https://www.who.int/news/item/17-07-2023-who-updates-guidelines-on-fats-and-carbohydrates' },
+  { what: 'Carbs: 130 g a day or more', who: 'US National Academies', url: 'https://www.nationalacademies.org/news/report-offers-new-eating-and-physical-activity-targets-to-reduce-chronic-disease-risk' },
   { what: 'Protein for building muscle: about 1.6 g for each kilo', who: 'Morton et al., Br J Sports Med, 2018 (PubMed)', url: 'https://doi.org/10.1136/bjsports-2017-097608' },
   { what: 'Waist of Indian adults: the health risk is high from 80 cm for women and 90 cm for men', who: 'Misra et al., Int J Obes, 2006 (PubMed)', url: 'https://doi.org/10.1038/sj.ijo.0803111' },
   { what: 'Weekly exercise: 150 minutes or more', who: 'World Health Organization', url: 'https://www.who.int/News-Room/Fact-Sheets/Detail/Physical-Activity' },
@@ -63,6 +79,13 @@ export const healthyRange = (height) => [
 ];
 
 const has = (profile, name) => (profile.conditions || []).includes(name);
+
+// Why this person cannot have Fast, or nothing when they can.
+export function fastStop(profile, weight) {
+  if (profile.age < 18) return 'Fast is only for people of 18 or older.';
+  if (SLOW_ONLY.some((name) => has(profile, name))) return 'Fast is not safe with your health answers. Ask your doctor before you go faster.';
+  return weight && bmi(weight, profile.height) < 23 ? 'Your weight is already healthy, so Fast is not for you.' : '';
+}
 
 // Full daily plan for one person. `tdeeShift` is the correction learned from real progress.
 export function dailyPlan(profile, weight) {
@@ -96,23 +119,30 @@ export function dailyPlan(profile, weight) {
     goal = 'maintain';
   }
 
-  const pace = clamp(GOALS[profile.goal]?.pace || profile.pace || 0.5, 0.1, MAX_PACE);
+  const wants = goal === 'lose' && profile.pace === FAST && !GOALS[profile.goal]?.pace;
+  const stop = wants ? fastStop(profile, weight) : '';
+  const fast = wants && !stop;
+  if (stop) notes.push(`${stop} Your speed is Normal, half a kilo a week.`);
+  const most = fast ? LESS.fast : LESS.usual; // calories less than the body uses
+  const pace = fast ? FAST : clamp(GOALS[profile.goal]?.pace || profile.pace || 0.5, 0.1, MAX_PACE);
   const daily = (pace * KCAL_PER_KG) / 7;
   let target = tdee;
   if (goal === 'lose') {
-    target = tdee - daily;
+    target = tdee - Math.min(daily, most);
     if (target < floor) {
       target = Math.min(tdee, floor);
-      notes.push('This is the safe limit, so your weight will drop slowly. Moving more helps.');
+      if (!fast) notes.push('This is the safe limit, so your weight will drop slowly. Moving more helps.');
     }
   }
   if (goal === 'gain') target = tdee + daily;
   // A target the person typed in themselves is used, but never below the safe floor.
   if (profile.ownTarget && goal === wayOf(profile.goal)) {
-    target = Math.max(profile.ownTarget, Math.min(tdee, floor), tdee - (MAX_PACE * KCAL_PER_KG) / 7);
+    target = Math.max(profile.ownTarget, Math.min(tdee, floor), tdee - most);
     if (target > profile.ownTarget + 5) notes.push('Your own target was too low to be safe, so I raised it.');
   }
   target = round(target, 10);
+  // What food does not give, a brisk walk or a workout of every day gives.
+  const move = fast ? round(clamp(daily - (tdee - target), 0, burned(BRISK, weight, WALK_MOST)), 5) : 0;
 
   for (const [name, text] of [
     ['diabetes', 'You have diabetes. Check food changes with your doctor, above all if you take insulin or tablets.'],
@@ -120,32 +150,55 @@ export function dailyPlan(profile, weight) {
     ['heart', 'You have a heart or blood pressure problem. Ask your doctor before you start exercise.'],
     ['thyroid', 'A thyroid problem can change how many calories you burn. Trust your weekly progress more than the formula.'],
   ]) if (has(profile, name)) doctor.push(text);
+  if (profile.age < 18) doctor.push('You are still growing, and these numbers are made for adults. Please check them with a doctor before you change how much you eat.');
   if (profile.age > 78) doctor.push('The formula was tested up to age 78. Please check these numbers with your doctor.');
 
-  const change = ((target - tdee) * 7) / KCAL_PER_KG;
+  const change = ((target - tdee - move) * 7) / KCAL_PER_KG;
+  if (fast && change > -0.95) notes.push(`For you, Fast is about ${Math.abs(change).toFixed(1)} kg a week. ${target <= floor + 5 ? `Eating less than ${floor.toLocaleString('en-IN')} calories a day is not safe.` : 'More than that is not safe.'}`);
   const safeGoal = profile.goalWeight && Math.max(profile.goalWeight, goal === 'lose' ? healthyRange(profile.height)[0] : 0);
   const left = safeGoal ? safeGoal - weight : 0;
   const weeks = goal !== 'maintain' && left && Math.abs(change) > 0.02 && Math.sign(left) === Math.sign(change)
-    ? Math.ceil(left / change) : null;
+    ? Math.ceil(fast ? fastWeeks(profile, weight, safeGoal, change) : left / change) : null;
 
   return {
-    bmr: round(base), tdee: round(tdee, 10), target, floor, goal, askedGoal: profile.goal, change, weeks, goalKg: goal !== 'maintain' && left ? safeGoal : null,
+    bmr: round(base), tdee: round(tdee, 10), target, floor, goal, askedGoal: profile.goal, fast, move, moveMins: move ? Math.min(WALK_MOST, walkMins(move, weight)) : 0, change, weeks, goalKg: goal !== 'maintain' && left ? safeGoal : null,
     bmi: Math.round(value * 10) / 10, band: bmiBand(value), range: healthyRange(profile.height),
-    macros: macros(profile, weight, target, goal), notes, doctor,
+    macros: macros(profile, weight, target, goal, fast), notes, doctor,
   };
 }
 
-export function macros(profile, weight, target, goal) {
-  // Above a healthy weight, protein follows the weight at BMI 23 so it does not grow with body fat.
-  const base = Math.min(weight, Math.max(weightAtBmi(23, profile.height), weight * 0.75));
+// From a healthy weight on the speed is Normal again.
+function fastWeeks(profile, weight, goal, change) {
+  const line = Math.max(goal, weightAtBmi(23, profile.height));
+  return (weight - line) / -change + (line - goal) / Math.min(MAX_PACE, -change);
+}
+// Minutes of brisk walking that burn this much
+export const walkMins = (kcal, weight) => Math.ceil(kcal / burned(BRISK, weight, 60) * 12 - 0.01) * 5;
+
+// The weight that protein is counted from. Body fat needs almost none, so of the kilos above the healthy weight only a quarter
+// counts: healthy weight + 0.25 x (weight - healthy weight), the adjusted body weight of dietitians (Nutrients 2027, 19(1), 96).
+// Healthy weight = BMI 23, the line for Indians.
+export const proteinWeight = (weight, height) => { const right = weightAtBmi(23, height); return weight > right ? right + 0.25 * (weight - right) : weight; };
+
+// Grams of protein for each of those kilos. Losing: 1.3 keeps the muscles, under 1.0 they shrink (Clin Nutr ESPEN 2024;63:417).
+// Fast 1.4. Toned or building muscle 1.6, more than that adds nothing (Br J Sports Med 2018;52:376). Same weight: 1.0, the amount
+// for Indian food (ICMR-NIN 2020). From 65 on 1.2 (PROT-AGE 2013). Kidney problem: 0.8 (KDIGO 2024).
+export function proteinPerKg(profile, kind, fast = false) {
+  if (has(profile, 'kidney')) return 0.8;
+  return Math.max(GOALS[kind].protein, fast ? 1.4 : 0, profile.age >= 65 ? 1.2 : 0);
+}
+export function macros(profile, weight, target, goal, fast = false) {
   // Where the plan could not follow the goal, for safety, the protein is the usual one.
   const kind = GOALS[profile.goal]?.way === goal || ['tone', 'muscle'].includes(profile.goal) && !['pregnant', 'breastfeeding', 'eating'].some((c) => has(profile, c)) ? profile.goal : goal;
-  const { protein: usual } = GOALS[kind];
-  const perKg = has(profile, 'kidney') ? 0.8 : usual;
-  const protein = Math.min(base * perKg, (target * (usual >= 1.6 ? 0.3 : 0.25)) / 4);
-  const fat = (target * 0.28) / 9;
+  const perKg = proteinPerKg(profile, kind, fast);
+  // With a baby the body needs more (ICMR-NIN 2020: 22 g in the last months, 17 g while breastfeeding).
+  const baby = has(profile, 'kidney') ? 0 : has(profile, 'pregnant') ? 22 : has(profile, 'breastfeeding') ? 17 : 0;
+  const protein = Math.min(proteinWeight(weight, profile.height) * perKg + baby, (target * (perKg >= 1.6 || fast ? 0.3 : 0.25)) / 4);
+  // Fat 28% of the energy (WHO: 30 or less), less when the carbs would fall under 130 g, the amount the brain needs, but never under 20%.
+  const fat = clamp(target - protein * 4 - CARBS_LEAST * 4, target * 0.2, target * 0.28) / 9;
   const carbs = (target - protein * 4 - fat * 9) / 4;
-  return { protein: round(protein), fat: round(fat), carbs: round(carbs), fibre: 25 };
+  // Fibre: 25 g at least (WHO 2023), and 14 g for every 1,000 calories for those who eat more.
+  return { protein: round(protein), fat: round(fat), carbs: round(carbs), fibre: round(Math.max(25, target * 0.014)), from: round(proteinWeight(weight, profile.height)), perKg, baby };
 }
 
 export const waterGoal = (profile) => profile.waterGoal || (profile.sex === 'm' ? 2500 : 2000);
@@ -182,7 +235,7 @@ export function forecast(profile, weight, { food, extra = 0 }) {
   const plan = dailyPlan(profile, weight);
   if (!plan.goalKg) return null;
   const down = plan.goal === 'lose';
-  const most = (MAX_PACE * KCAL_PER_KG) / 7;
+  const most = ((plan.fast ? FAST : MAX_PACE) * KCAL_PER_KG) / 7;
   const need = (kg) => bmr(profile, kg) * ACTIVITY[profile.activity].factor + (profile.tdeeShift || 0);
   const asked = down ? need(weight) + extra - food : food - need(weight) - extra;
   const fast = asked > most * 1.03;
@@ -191,7 +244,7 @@ export function forecast(profile, weight, { food, extra = 0 }) {
   if (gap < 20) return out;
   let kg = weight;
   for (let day = 1; day <= 1500; day++) {
-    kg += ((down ? -1 : 1) * (down ? Math.min(gap, need(kg) + extra - Math.min(food, plan.floor)) : gap)) / KCAL_PER_KG;
+    kg += ((down ? -1 : 1) * (down ? Math.min(plan.fast && bmi(kg, profile.height) < 23 ? Math.min(gap, LESS.usual) : gap, need(kg) + extra - Math.min(food, plan.floor)) : gap)) / KCAL_PER_KG;
     if (down ? kg <= plan.goalKg : kg >= plan.goalKg) { out.days = day; break; }
   }
   return out;

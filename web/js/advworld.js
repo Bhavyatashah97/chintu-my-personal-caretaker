@@ -1,14 +1,16 @@
-// The rules of Chintu's Adventure: one world without an end, three lives, and it slowly gets harder. Nothing is drawn here.
+// The rules of Chintu's Adventure: one world without an end, five lives, and it slowly gets harder. Nothing is drawn here.
 // x grows to the right, y grows upwards. One unit is about one pixel on a phone.
-export const LIVES = 3; export const METRE = 40;
-const G = 1750; const JUMP = 660; const RUN = 205; const LAND = 5200; // how long one place of the world is
+export const LIVES = 5; export const METRE = 40;
+const G = 1750; const JUMP = 660; const RUN = 250; const LAND = 5200; // how long one place of the world is
 const { max, min, abs, sin, exp, floor } = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
 
 // How hard it is at a place: 0 at the start, near 1 after some minutes. `more` never stops growing.
-export const hardAt = (x) => 1 - exp(-max(0, x) / 17000);
+export const hardAt = (x) => 1 - exp(-max(0, x) / 15000);
 const more = (x) => min(1, max(0, x - 40000) / 90000);
-export const paceAt = (x) => RUN + 160 * hardAt(x) + 60 * more(x);
+// After that it still gets a little faster, for ever
+const later = (x) => 22 * Math.log2(1 + max(0, x - 130000) / 130000);
+export const paceAt = (x) => RUN + 150 * hardAt(x) + 80 * more(x) + later(x);
 const restAt = (x) => 1.6 - 0.72 * hardAt(x) - 0.2 * more(x); // seconds between two dangers
 export const placeAt = (x) => max(0, floor(x / LAND));
 

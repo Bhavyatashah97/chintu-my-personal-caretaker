@@ -3,7 +3,7 @@ import * as S from './store.js';
 import { dailyPlan, waterGoal, extraBurn, weightAtBmi } from './health.js';
 import { FOOD, FOODS, mixRoti, MORNING_DRINKS, FIRST_DRINKS, addUp, scaled, allowed, isNonVeg } from './foods.js';
 import { clash } from './care.js';
-import { SLOTS, PARTS, nightFood, nightIdeas, buildDay, buildMeal, amountsFor, mealCalories, mealTotal, addFixed, withAlways, lessOf } from './mealplan.js';
+import { SLOTS, PARTS, nightFood, nightIdeas, buildDay, buildMeal, amountsFor, mealCalories, DINNER_MAX, mealTotal, addFixed, withAlways, lessOf, fitsIn, isBread, isSoya, sourceOf } from './mealplan.js';
 import { GEAR, kcalFor } from './exercises.js';
 import { addDays, cycleInfo } from './cycle.js';
 
@@ -30,7 +30,7 @@ export const clearWeight = () => S.together(() => {
 const mayHave = (p) => (id) => allowed(FOOD[id], p) && !(p.dislikes || []).includes(id) && !clash(id, p.conditions);
 export function plan() {
   const p = profile();
-  const now = dailyPlan(hasWeight() ? p : { ...p, goalWeight: null }, weightNow());
+  const now = dailyPlan(hasWeight() ? p : { ...p, goalWeight: null, pace: Math.min(p.pace || 0.5, 0.5) }, weightNow());
   return { ...now, night: nightFood(now.target, mayHave(p)) };
 }
 // What the person should know about the plan, doctor's advice first
@@ -42,18 +42,15 @@ export const twoSides = () => profile().diet === 'nonveg';
 export const eaten = (day) => S.list('food', day);
 export const eatenTotal = (day) => addUp(eaten(day).map((r) => r.data));
 export const water = (day) => S.list('water', day).reduce((sum, r) => sum + r.data.ml, 0);
-// Calories still free in a meal, after what is eaten and planned. The meal and the day both have a fixed amount, and the smaller one counts.
+// Calories still free in a meal, after what is eaten and planned. Every meal has a fixed amount. When too much was eaten in one meal, the others keep theirs.
 // People who should not be stopped from eating have no limit.
 export const FULL = 15; // fewer calories than this left counts as full
 export const limited = () => !profile().conditions.some((c) => ['eating', 'pregnant', 'breastfeeding'].includes(c));
 export function room(meal, day = S.today()) {
-  if (!limited() || meal === 'morning') return { left: Infinity, max: Infinity, by: 'meal' };
+  if (!limited() || meal === 'morning') return { left: Infinity, max: Infinity };
   const now = dayPlan(day);
   const max = mealCalories(meal, now);
-  const used = Object.fromEntries([...Object.keys(SLOTS), 'bed'].map((slot) => [slot, mealOn(slot, day).kcal]));
-  const inMeal = max - used[meal];
-  const inDay = now.target - Object.values(used).reduce((a, b) => a + b, 0);
-  return inDay < inMeal - 1 ? { left: Math.max(0, inDay), max: now.target, by: 'day' } : { left: Math.max(0, inMeal), max, by: 'meal' };
+  return { left: Math.max(0, max - mealOn(meal, day).kcal), max };
 }
 // Period: what is marked, and how the person says it comes. Nothing of this is sent anywhere.
 export const cycleNow = (day = S.today(), pattern = profile().cyclePattern) => cycleInfo(S.list('pday').map((r) => r.day), day, pattern, S.get('periodover')?.start);
@@ -76,7 +73,7 @@ export const lastDays = (n, end = S.today()) => Array.from({ length: n }, (_, i)
 export function loansOf(to, day) {
   const shift = shiftOn(day);
   let rest = Math.max(0, shift[to] || 0);
-  return Object.keys(SLOTS).reverse().flatMap((slot) => { const need = Math.min(rest, Math.max(0, -(shift[slot] || 0))); rest -= need; return need ? [{ slot, need }] : []; });
+  return [...Object.keys(SLOTS).reverse(), 'bed'].flatMap((slot) => { const need = Math.min(rest, Math.max(0, -(shift[slot] || 0))); rest -= need; return need ? [{ slot, need }] : []; });
 }
 const loanFrom = (loans, slot) => loans.find((l) => l.slot === slot)?.need || 0;
 // One more way in the list of loans. Every meal is there once.
@@ -86,7 +83,11 @@ export function lend(day, to, loans) {
   const now = loansOf(to, day);
   if (loans.length === now.length && loans.every((l) => !l.change && loanFrom(now, l.slot) === l.need)) return;
   S.together(() => {
-    const shift = { ...shiftOn(day) };
+    const real = both(day);
+    const shift = { ...real.shift };
+    // What a skipped meal gave is written down as it really counts, else a limit would take the same calories twice.
+    const skips = skipsOn(day);
+    if (Object.entries(real.moves).some(([from, to]) => Object.entries(to).some(([slot, n]) => n !== skips.moved[from][slot]))) S.put('skip', { ...skips, moved: { ...skips.moved, ...real.moves } }, { id: `skip:${day}`, day });
     const move = (slot, need) => { shift[slot] = (shift[slot] || 0) - need; shift[to] = (shift[to] || 0) + need; };
     now.forEach((l) => move(l.slot, -l.need));
     loans.forEach((l) => move(l.slot, l.need));
@@ -110,21 +111,23 @@ export function lessLoans(to, day, loans, free) {
   return left;
 }
 export function giveBack(slot, day) {
-  const loans = SLOTS[slot] ? loansOf(slot, day) : [];
+  const loans = slot === 'morning' ? [] : loansOf(slot, day);
   if (!loans.length) return;
   const { rows, kcal } = mealOn(slot, day);
   lend(day, slot, lessLoans(slot, day, loans, rows.length ? capOf(slot, day) - kcal : Infinity));
 }
 // The same for every meal of the days that still come
-export const giveBackAll = () => S.together(() => S.list('foodday').filter((r) => r.day >= S.today() && Object.values(r.data.shift || {}).some((n) => n)).forEach(({ day }) => Object.keys(SLOTS).forEach((slot) => giveBack(slot, day))));
+export const giveBackAll = () => S.together(() => S.list('foodday').filter((r) => r.day >= S.today() && Object.values(r.data.shift || {}).some((n) => n)).forEach(({ day }) => [...Object.keys(SLOTS), 'bed'].forEach((slot) => giveBack(slot, day))));
 // The other meals of a day that can give `need` calories, best first: what stayed over after eating, then the meals that still come.
 // On this same day a meal before this one may be over already, so it only gives what stayed over. For a coming day every meal can give.
 // A meal nobody planned yet keeps at least 6 of its 10 parts. In a planned meal one food gets smaller.
 // `loans` is what this meal has from others already. `total` is that and `need` together.
-export function givers(to, day, need, loans = loansOf(to, day)) {
+export function givers(to, day, need, loans = loansOf(to, day), max = maxOf(to, day)) {
   const order = Object.keys(SLOTS);
   const at = order.indexOf(to);
   const saved = loansOf(to, day);
+  const sumOf = (list) => list.reduce((n, l) => n + l.need, 0);
+  if (capOf(to, day) - sumOf(saved) + sumOf(loans) + need > max + 0.5) return [];
   const before = [...(at < 0 ? order : order.slice(0, at))].reverse();
   return [...(at < 0 ? [] : order.slice(at + 1)), ...before].map((slot) => {
     const meal = mealOn(slot, day);
@@ -202,64 +205,122 @@ export const saveSide = (side) => S.put('dietplan', { diet: profile().diet, side
 export const planProfile = (side) => (nonVegOk() && side === 'veg' ? { ...profile(), diet: 'veg' } : profile());
 
 // Calories the person moved from one meal to another on one date, like { lunch: 40, dinner: -40 }. Together they are always 0.
-export const shiftOn = (day) => S.get(`foodday:${day}`)?.shift ?? S.get(`foodweek:${weekday(day)}`)?.shift ?? {};
+const savedShift = (day) => S.get(`foodday:${day}`)?.shift ?? S.get(`foodweek:${weekday(day)}`)?.shift ?? {};
 // Calories of a skipped meal that go to later meals of the same day: { lunch: { snack: 100, dinner: 290 } }. They count only as long as the meal is skipped.
 const movesOn = (day) => Object.entries(skipsOn(day).moved || {}).filter(([slot]) => isSkipped(slot, day));
-export function movedOn(day) {
-  const out = {};
-  for (const [from, to] of movesOn(day)) for (const [slot, n] of Object.entries(to)) { out[from] = (out[from] || 0) - n; out[slot] = (out[slot] || 0) + n; }
-  return out;
-}
-export const dayPlan = (day) => { const shift = { ...shiftOn(day) }; for (const [slot, n] of Object.entries(movedOn(day))) shift[slot] = (shift[slot] || 0) + n; return { ...plan(), shift }; };
+const both = (day) => {
+  const shift = { ...savedShift(day) };
+  const moves = Object.fromEntries(movesOn(day).map(([from, to]) => [from, { ...to }]));
+  if (!Object.keys(moves).length && !Object.values(shift).some((n) => n < 0)) return { shift, moves };
+  const now = plan();
+  const all = [...Object.keys(SLOTS), 'bed'];
+  const got = (slot) => Object.values(moves).reduce((n, to) => n + (to[slot] || 0), 0);
+  const gave = (slot) => Object.values(moves[slot] || {}).reduce((a, b) => a + b, 0);
+  const has = (slot) => mealCalories(slot, now) + (shift[slot] || 0) + got(slot) - gave(slot);
+  // Dinner never has more than its limit. What was moved there above it goes back.
+  let high = has('dinner') - maxOf('dinner', day);
+  if (high > 0.01) {
+    for (const to of Object.values(moves)) if (to.dinner) { const less = Math.min(high, to.dinner); to.dinner -= less; high -= less; }
+    for (const from of all) { const less = Math.max(0, Math.min(high, shift.dinner || 0, -(shift[from] || 0))); if (less) { shift.dinner -= less; shift[from] += less; high -= less; } }
+  }
+  // After the target went down, a meal may have given more than it has now. No meal goes below 0, and the meals that got calories get less, so the day stays whole.
+  for (let pass = 0; pass < 6 && all.some((slot) => has(slot) < -0.01); pass++) for (const slot of all) {
+    let miss = -has(slot);
+    if (miss <= 0) continue;
+    for (const to of Object.keys(moves[slot] || {}).reverse()) { const less = Math.min(miss, moves[slot][to]); moves[slot][to] -= less; miss -= less; }
+    if (miss > 0 && shift[slot] < 0) for (const to of all) { const less = Math.max(0, Math.min(miss, -shift[slot], shift[to] || 0)); if (less) { shift[to] -= less; shift[slot] += less; miss -= less; } }
+  }
+  return { shift, moves };
+};
+export const shiftOn = (day) => both(day).shift;
+const movesNow = (day) => Object.entries(both(day).moves);
+const addMoves = (moves) => { const out = {}; for (const [from, to] of moves) for (const [slot, n] of Object.entries(to)) { out[from] = (out[from] || 0) - n; out[slot] = (out[slot] || 0) + n; } return out; };
+export const dayPlan = (day) => { const { shift, moves } = both(day); for (const [slot, n] of Object.entries(addMoves(Object.entries(moves)))) shift[slot] = (shift[slot] || 0) + n;
+  // A detox water with calories, like coconut water, is part of the day too: lunch has that much less.
+  const now = plan();
+  let drink = drinkKcal(day);
+  if (limited()) for (const slot of ['lunch', 'snack', 'breakfast', 'dinner']) { const less = Math.max(0, Math.min(drink, mealCalories(slot, { ...now, shift }))); if (less) { shift[slot] = (shift[slot] || 0) - less; drink -= less; } }
+  return { ...now, shift }; };
+export const drinkKcal = (day) => { const { kcal } = mealOn('morning', day); return kcal > 10 ? kcal : 0; };
 // What a skipped meal leaves free, and the later meals that can take it
 export const freeOf = (slot, day = S.today()) => (SLOTS[slot] && limited() && day >= S.today() && isSkipped(slot, day) ? Math.round(capOf(slot, day)) : 0);
-export const takers = (slot, day = S.today()) => { const order = Object.keys(SLOTS); return order.slice(order.indexOf(slot) + 1).filter((s) => !eatenIn(s, day).length && !isSkipped(s, day)); };
+export const takers = (slot, day = S.today()) => { const order = Object.keys(SLOTS); return order.slice(order.indexOf(slot) + 1).filter((s) => !eatenIn(s, day).length && !isSkipped(s, day) && maxOf(s, day) - capOf(s, day) >= FULL); };
+// The most calories a meal can have, also with calories from other meals
+export const maxOf = (slot, day) => (slot === 'dinner' && limited() && !isCheat(slot, day) ? DINNER_MAX : Infinity);
 // Divides calories over some meals, bigger meals get more. In steps of 10, together exactly the same.
-export function divide(kcal, slots) {
+export function divide(kcal, slots, day = S.today()) {
   const all = slots.reduce((n, s) => n + SLOTS[s].share, 0);
   const out = Object.fromEntries(slots.map((s) => [s, Math.round((kcal * SLOTS[s].share) / all / 10) * 10]));
   if (slots.length) out[slots.at(-1)] += kcal - Object.values(out).reduce((a, b) => a + b, 0);
+  // Dinner takes only what it has place for. The others get the rest, and alone it stays free.
+  const high = (out.dinner || 0) - (maxOf('dinner', day) - capOf('dinner', day));
+  if (high > 0) { out.dinner -= high; const rest = slots.filter((s) => s !== 'dinner'); if (rest.length) out[rest.at(-1)] += high; }
   return out;
 }
 export function moveFree(slot, day, slots) {
   const free = freeOf(slot, day);
   if (!free || !slots.length) return;
   const now = skipsOn(day);
-  S.put('skip', { ...now, moved: { ...now.moved, [slot]: divide(free, slots) } }, { id: `skip:${day}`, day });
+  S.put('skip', { ...now, moved: { ...now.moved, [slot]: Object.entries(divide(free, slots, day)).reduce((all, [to, n]) => ({ ...all, [to]: (all[to] || 0) + n }), { ...now.moved?.[slot] }) } }, { id: `skip:${day}`, day });
 }
 // Which skipped meals gave calories to this one: [['lunch', 290]]
-export const gotFrom = (slot, day) => movesOn(day).filter(([, to]) => to[slot] > 0).map(([from, to]) => [from, to[slot]]);
+export const gotFrom = (slot, day) => movesNow(day).filter(([, to]) => to[slot] > 0).map(([from, to]) => [from, to[slot]]);
 export const capOf = (slot, day = S.today()) => mealCalories(slot, dayPlan(day));
 // Calories nobody planned, once breakfast, lunch, snack and dinner are all chosen or skipped. An empty meal before bed keeps its own.
 export function leftOver(day = S.today()) {
   if (!limited() || day < S.today()) return 0;
   const { meals, total } = dayFood(day);
-  const open = (slot) => !meals[slot].rows.length && !meals[slot].skipped;
-  if (Object.keys(SLOTS).some(open)) return 0;
+  const open = (slot) => !meals[slot].rows.length && !isSkipped(slot, day);
+  if (Object.keys(SLOTS).some(open) || [...Object.keys(SLOTS), 'bed'].some((slot) => meals[slot].kcal > capOf(slot, day) + 1)) return 0;
   return Math.max(0, Math.round(plan().target - total.kcal - (open('bed') ? capOf('bed', day) : 0)));
 }
 // The meals that can still take them
-export const leftPlaces = (day = S.today()) => Object.keys(SLOTS).filter((slot) => { const meal = mealOn(slot, day); return !meal.skipped && meal.left.length > 0; });
+export const leftPlaces = (day = S.today()) => ['dinner', 'breakfast', 'lunch', 'snack'].filter((slot) => { const meal = mealOn(slot, day); return !meal.skipped && meal.left.length > 0; });
+// Dinner is the last meal, so it always gets what stayed over in breakfast, lunch and snack. A skipped meal is asked for apart, and food before bed never gets anything.
+// What was eaten too much somewhere is counted against it. Gives the loans dinner would have, nothing is saved here.
+export function dinnerLoans(day = S.today()) {
+  const now = loansOf('dinner', day);
+  if (!limited() || day < S.today() || isSkipped('dinner', day)) return now;
+  const free = Object.fromEntries(['snack', 'lunch', 'breakfast'].filter((slot) => mealOn(slot, day).rows.length).map((slot) => [slot, Math.floor(capOf(slot, day) - mealOn(slot, day).kcal + 0.01)]));
+  let want = Math.min(maxOf('dinner', day) - capOf('dinner', day), Object.values(free).reduce((a, b) => a + b, 0) - Math.max(0, mealOn('bed', day).kcal - capOf('bed', day)));
+  return Object.entries(free).reduce((loans, [slot, n]) => {
+    const need = Math.floor(Math.min(want, n));
+    if (need <= 0) return loans;
+    want -= need;
+    return withLoan(loans, { slot, total: loanFrom(loans, slot) + need });
+  }, now);
+}
+// All that stayed over in the meals before dinner, also what is too much for it
+export const dinnerSpare = (day) => (!limited() || day < S.today() ? 0 : Math.max(0, Math.floor(['breakfast', 'lunch', 'snack'].filter((slot) => mealOn(slot, day).rows.length).reduce((n, slot) => n + capOf(slot, day) - mealOn(slot, day).kcal, 0) - Math.max(0, mealOn('bed', day).kcal - capOf('bed', day)))));
+export const dinnerExtra = (day) => [dinnerLoans(day), loansOf('dinner', day)].map((list) => list.reduce((n, l) => n + l.need, 0)).reduce((a, b) => a - b);
+// What is still free in a dinner that is chosen or eaten, also when another meal of the day is still empty.
+// Its own calories and what stayed over before it, up to its limit. What was too much somewhere is taken off.
+export function dinnerLeft(day = S.today()) {
+  const meal = mealOn('dinner', day);
+  if (!limited() || day < S.today() || meal.skipped || !meal.rows.length || isCheat('dinner', day)) return 0;
+  const before = ['breakfast', 'lunch', 'snack'].filter((slot) => mealOn(slot, day).rows.length).reduce((n, slot) => n + capOf(slot, day) - mealOn(slot, day).kcal, 0) - Math.max(0, mealOn('bed', day).kcal - capOf('bed', day));
+  return Math.max(0, Math.floor(Math.min(maxOf('dinner', day), capOf('dinner', day) + before) - meal.kcal + 0.01));
+}
+// How many of the left-over calories a meal can take
+export const takesLeft = (slot, day = S.today()) => Math.min(leftOver(day), Math.round(maxOf(slot, day) - mealOn(slot, day).kcal));
 // What `to` has from the other meals when it gets everything that is left over. Nothing is saved here.
 export function leftLoans(to, day = S.today()) {
   const freeIn = (slot) => capOf(slot, day) - mealOn(slot, day).kcal;
-  let want = Math.floor((leftOver(day) - Math.max(0, freeIn(to))) / 10) * 10;
-  return Object.keys(SLOTS).filter((slot) => slot !== to).reverse().reduce((loans, slot) => {
-    const need = Math.min(want, Math.floor(freeIn(slot) / 10) * 10);
+  const giving = Object.keys(SLOTS).filter((slot) => slot !== to).reverse();
+  if (mealOn('bed', day).rows.length || isSkipped('bed', day)) giving.push('bed'); // small and planned already, so its rest is free
+  let want = Math.round(Math.min(leftOver(day) - freeIn(to), maxOf(to, day) - capOf(to, day)));
+  return giving.reduce((loans, slot) => {
+    const need = Math.min(want, Math.floor(freeIn(slot) + 0.01));
     if (need <= 0) return loans;
     want -= need;
     return withLoan(loans, { slot, total: loanFrom(loans, slot) + need });
   }, loansOf(to, day));
 }
-// A planned meal never has more than its calories, also after the target went down.
-function fitMeal(slot, items, day) {
-  if (!limited()) return items;
-  const kcal = capOf(slot, day) - Math.min(0, movedOn(day)[slot] || 0); // a skipped meal keeps its plan
-  const foods = allFoods();
-  if (mealTotal(items, foods).kcal <= kcal + 1) return items;
-  let ids = [...new Set(items.map((i) => i.id))].filter((id) => foods[id]);
-  while (ids.length) { const best = ids.length <= 6 && amountsFor(ids, kcal, foods); if (best) return best.items; ids = ids.slice(0, -1); }
-  return [];
+// How many calories a planned meal is over, for example after the target went down. The app never makes it smaller by itself, it says so and asks.
+export function overOf(slot, day = S.today()) {
+  if (slot === 'morning' || !limited() || day < S.today()) return 0;
+  const over = Math.round(mealOn(slot, day).kcal - capOf(slot, day));
+  return over >= FULL ? over : 0;
 }
 // The food of one date: what the person picked, or asked the helper to pick, for that date, else the food they repeat every week.
 // Nothing is there by itself, only a food they fixed on the Health page. Every food can be ticked as eaten.
@@ -282,7 +343,16 @@ export const skipsOn = (day) => S.get(`skip:${day}`) || {};
 export const isSkipped = (what, day = S.today()) => !!skipsOn(day)[what] && !(what === 'workout' ? workouts(day).some((r) => r.data.plan) : eatenIn(what, day).length);
 // Meals and the whole workout. A skipped part of a workout has its own key there, see dayparts.js.
 export const skippedOn = (day = S.today()) => Object.keys(skipsOn(day)).filter((what) => (SLOTS[what] || PARTS[what] || what === 'workout') && isSkipped(what, day));
+// What a meal can have when it is not skipped any more. Calories it gave to a meal that is eaten already stay there.
+const usedUp = (slot, day) => (!isSkipped(slot, day) || !limited() ? [] : Object.entries(both(day).moves[slot] || {}).map(([to, n]) => [to, eatenIn(to, day).length ? Math.max(0, Math.min(n, mealOn(to, day).kcal - capOf(to, day) + n)) : 0]).filter(([, n]) => n > 0));
+export const capBack = (slot, day = S.today()) => capOf(slot, day) + (isSkipped(slot, day) ? Object.values(both(day).moves[slot] || {}).reduce((a, b) => a + b, 0) - usedUp(slot, day).reduce((n, [, x]) => n + x, 0) : 0);
 export const skip = (what, day = S.today(), on = true) => {
+  const used = on ? [] : usedUp(what, day);
+  if (used.length) {
+    const shift = { ...shiftOn(day) };
+    for (const [to, n] of used) { shift[to] = (shift[to] || 0) + n; shift[what] = (shift[what] || 0) - n; }
+    putDay(day, { ...S.get(`foodday:${day}`), shift });
+  }
   const { [what]: _, moved = {}, ...rest } = skipsOn(day);
   // What this meal gave goes back. A later skipped meal that passed it on has to be asked again.
   const { [what]: gave = {}, ...others } = moved;
@@ -302,7 +372,6 @@ export function mealOn(slot, day = S.today()) {
   if (!items && (records.length || day < weekDays()[0])) items = [];
   if (!items) { by = 'week'; items = parts(S.get(`foodweek:${weekday(day)}`))?.[slot]; }
   if (!items) { by = 'none'; items = fixedOn(slot, day); }
-  if (!records.length && SLOTS[slot]) items = fitMeal(slot, items, day);
   const rows = items.map((i) => ({ id: i.id, qty: i.qty, rec: records.find((r) => r.id === i.eaten) })).filter((r) => r.rec || (foods[r.id] && allowed(foods[r.id], who)));
   rows.push(...records.filter((r) => !rows.some((x) => x.rec === r)).map((rec) => ({ id: rec.data.food, rec })));
   for (const row of rows) { row.data = row.rec ? row.rec.data : { ...foods[row.id], ...scaled(foods[row.id], row.qty) }; if (row.rec) row.qty = row.rec.data.qty; }
@@ -384,21 +453,34 @@ export function repeatDates(from, days, weeks) {
 }
 const foodOf = (day, slots) => Object.fromEntries(slots.map((slot) => [slot, plannedOn(slot, day).filter((r) => allFoods()[r.id]).map(({ id, qty }) => ({ id, qty }))]).filter(([, items]) => items.length));
 // Puts whole meals on a date. Meals with something eaten stay. `shift` comes along when nothing is eaten yet.
+// A meal that would have too many calories on that date is left out. Gives back which ones.
 function setMeals(day, meals, { shift, byAi = false } = {}) {
   const open = Object.entries(meals).filter(([slot]) => !eatenIn(slot, day).length);
-  if (!open.length) return;
-  putDay(day, withAi({ ...parts(S.get(`foodday:${day}`)), ...(shift && !eaten(day).length && { shift }), ...Object.fromEntries(open) }, open.map(([slot]) => slot), byAi));
+  if (!open.length) return [];
+  const old = parts(S.get(`foodday:${day}`)) || {};
+  putDay(day, withAi({ ...old, ...(shift && !eaten(day).length && { shift }), ...Object.fromEntries(open) }, open.map(([slot]) => slot), byAi));
+  open.forEach(([slot]) => giveBack(slot, day));
+  const out = open.map(([slot]) => slot).filter((slot) => overOf(slot, day));
+  if (out.length) {
+    const now = { ...S.get(`foodday:${day}`) };
+    for (const slot of out) if (old[slot]) now[slot] = old[slot]; else delete now[slot];
+    putDay(day, now);
+  }
+  return out.map((slot) => ({ slot, day }));
 }
 // Moved calories are copied only together with every meal they belong to.
 const shiftFor = (from, slots) => { const shift = shiftOn(from); return Object.keys(SLOTS).every((s) => slots.includes(s)) || (Object.keys(shift).length && Object.keys(shift).every((s) => slots.includes(s))) ? shift : undefined; };
-export const copyFood = (from, slots, dates) => S.together(() => { const meals = foodOf(from, slots); const shift = shiftFor(from, slots); dates.filter((day) => day !== from).forEach((day) => setMeals(day, meals, { shift })); });
+export const copyFood = (from, slots, dates) => S.together(() => { const meals = foodOf(from, slots); const shift = shiftFor(from, slots); return dates.filter((day) => day !== from).flatMap((day) => setMeals(day, meals, { shift })); });
 // Copies meals of one date to other days, for a number of weeks or for always (0).
 export function repeatFood(from, slots, days, weeks) {
   const undo = foodUndo();
-  if (weeks) copyFood(from, slots, repeatDates(from, days, weeks));
+  undo.out = [];
+  if (weeks) undo.out = copyFood(from, slots, repeatDates(from, days, weeks));
   else S.together(() => {
     const meals = foodOf(from, slots);
     const shift = shiftFor(from, slots);
+    // Every week has the calories of the meal itself, so a meal with more than that is left out
+    for (const slot of Object.keys(meals)) if (slot !== 'morning' && limited() && addUp(meals[slot].map((i) => scaled(allFoods()[i.id], i.qty))).kcal - Math.min(...days.map((d) => mealCalories(slot, { ...plan(), shift: shift || S.get(`foodweek:${d}`)?.shift || {} }))) >= FULL) { undo.out.push({ slot, day: from }); delete meals[slot]; }
     days.forEach((d) => S.put('foodweek', { ...parts(S.get(`foodweek:${d}`)), ...meals, ...(shift && { shift }) }, { id: `foodweek:${d}` }));
     forget(Object.keys(meals), (day) => day !== from && days.includes(weekday(day)));
   });
@@ -416,13 +498,31 @@ function forget(slots, on = () => true) {
 export function stopRepeat(d) { const undo = foodUndo(); S.remove(`foodweek:${d}`); return undo; }
 // What the helper would pick for one meal, within its own calories. It thinks of the other meals of that day.
 export function mealIdea(slot, day) {
+  const idea = wholeIdea(slot, day);
+  const meal = mealOn(slot, day);
+  if (!meal.eaten || !limited()) return idea;
+  // Something of this meal is eaten already: he only adds what still fits
+  let left = capOf(slot, day) - meal.eaten;
+  const had = meal.rows.filter((r) => r.rec).map((r) => r.id);
+  return idea.filter((i) => !had.includes(i.id) && !(isBread(i.id) && had.some(isBread))).flatMap((i) => { const food = allFoods()[i.id]; const qty = fitsIn(food, i.qty, left); if (!qty) return []; left -= scaled(food, qty).kcal; return [{ ...i, qty }]; });
+}
+// What stands on the plan of a day already, eaten or not, and the foods the person wants on that day of the week
+const idsOf = (slot, day) => mealOn(slot, day).rows.map((r) => r.id);
+const dayIds = (day) => Object.keys(SLOTS).flatMap((slot) => idsOf(slot, day));
+const fixedIds = (day, side) => fixedFoods(side).filter((x) => x.days.includes(weekday(day))).map((x) => x.id);
+// Soya today or yesterday: enough of it for now
+export const soyaLately = (day) => [...dayIds(day), ...dayIds(addDays(day, -1))].some(isSoya);
+function wholeIdea(slot, day) {
   if (slot === 'bed') return plan().night;
   const { side } = dietPlan();
-  const others = Object.keys(SLOTS).filter((s) => s !== slot).flatMap((s) => mealOn(s, day).rows.map((r) => r.id));
+  const others = [...Object.keys(SLOTS).filter((s) => s !== slot).flatMap((s) => idsOf(s, day)), ...fixedIds(day, side)];
+  const [yesterday, ...older] = [1, 2, 3].map((n) => dayIds(addDays(day, -n)));
+  const had = [...new Set(others.map(sourceOf).filter(Boolean))];
+  const soya = ![...others, ...yesterday, ...dayIds(addDays(day, 1))].some(isSoya);
   const loans = loansOf(slot, day).reduce((sum, l) => sum + l.need, 0);
   const { shift } = dayPlan(day);
   const own = { ...plan(), shift: { ...shift, [slot]: (shift[slot] || 0) - loans } };
-  return keepDay({ [slot]: buildMeal(slot, planProfile(side), own, { avoid: others }) }, weekday(day), side)[slot];
+  return keepDay({ [slot]: buildMeal(slot, planProfile(side), own, { avoid: [...others, ...yesterday], older: older.flat(), had, last: yesterday.map(sourceOf), soya }) }, weekday(day), side)[slot];
 }
 export const fillMeal = (slot, day) => saveRows(slot, day, mealIdea(slot, day), true);
 // Food the person picked themselves, and did not eat yet.
@@ -436,10 +536,11 @@ export function fillDates(dates, { keep = true } = {}) {
   const undo = foodUndo();
   const { side } = dietPlan();
   const drinks = drinksFor().filter(isDrink);
-  let before = [];
+  const stays = (slot, day) => isCheat(slot, day) || isSkipped(slot, day) || mealOn(slot, day).eaten > 0 || (keep && isOwn(slot, day));
+  const staying = (day) => Object.fromEntries(Object.keys(SLOTS).filter((slot) => stays(slot, day)).map((slot) => [slot, idsOf(slot, day)]));
   S.together(() => dates.forEach((day, i) => {
-    const day6 = { ...(drinks.length && { morning: [{ id: drinks[(i + weekday(day)) % drinks.length], qty: 1 }] }), ...keepDay(buildDay(planProfile(side), dayPlan(day), { avoid: before }), weekday(day), side), bed: plan().night };
-    before = Object.keys(SLOTS).flatMap((slot) => day6[slot].map((x) => x.id));
+    const after = addDays(day, 1);
+    const day6 = { ...(drinks.length && { morning: [{ id: drinks[(i + weekday(day)) % drinks.length], qty: 1 }] }), ...keepDay(buildDay(planProfile(side), dayPlan(day), { recent: [1, 2, 3].map((n) => dayIds(addDays(day, -n))), next: [...(dates.includes(after) ? Object.values(staying(after)).flat() : dayIds(after)), ...fixedIds(after, side)], kept: { ...staying(day), always: fixedIds(day, side) } }), weekday(day), side), bed: plan().night };
     setMeals(day, Object.fromEntries(Object.entries(day6).filter(([slot]) => !isCheat(slot, day) && !isSkipped(slot, day) && (!keep || !isOwn(slot, day)))), { byAi: true });
   }));
   return undo;
@@ -502,23 +603,20 @@ export function savedDays({ from, days }) {
   });
 }
 const planned = (items, who) => items.filter((x) => x.id && allowed(allFoods()[x.id], who)).map(({ id, qty }) => ({ id, qty }));
-// Follows a saved plan again, from `from`. Each meal still stays inside its calories.
+// Follows a saved plan again, from `from`, with the amounts that were saved. A meal that is too big now says so.
 export function usePlan(saved, from) {
   const undo = foodUndo();
   const who = planProfile(dietPlan().side);
-  S.together(() => savedDays(saved).forEach((d, i) => { const day = addDays(from, i); setMeals(day, Object.fromEntries(Object.entries(d.meals).map(([slot, m]) => [slot, SLOTS[slot] ? fitMeal(slot, planned(m.items, who), day) : planned(m.items, who)]))); }));
+  undo.out = [];
+  S.together(() => savedDays(saved).forEach((d, i) => { const day = addDays(from, i); undo.out.push(...setMeals(day, Object.fromEntries(Object.entries(d.meals).map(([slot, m]) => [slot, planned(m.items, who)])))); }));
   return undo;
 }
 
 const kcalOf = (slot) => (limited() ? mealCalories(slot, plan()) : Infinity);
 export const fixedFoods = (side) => { const foods = allFoods(); const who = planProfile(side); return (profile().always || []).filter((x) => foods[x.id] && allowed(foods[x.id], who) && !(who.dislikes || []).includes(x.id)); };
 export const keepDay = (day, i, side) => withAlways(day, i, fixedFoods(side).filter((x) => day[x.slot]), kcalOf, allFoods());
-// A meal that lost a fixed food may use its calories again.
-function without(items, id, slot) {
-  const rest = items.filter((i) => i.id !== id);
-  if (rest.length === items.length || !limited() || !rest.length || rest.length > 6) return rest;
-  return mealTotal(rest, allFoods()).kcal < kcalOf(slot) * 0.85 ? amountsFor(rest.map((i) => i.id), kcalOf(slot), allFoods())?.items || rest : rest;
-}
+// The other foods of the meal keep their amounts.
+const without = (items, id) => items.filter((i) => i.id !== id);
 // How the next meals look with this food in them. `cut` has meals where the person deleted something first.
 // A day without room gives null.
 export function tryFixed({ id, qty, slot, days }, cut = {}) {
@@ -544,7 +642,7 @@ function changeAll(act) {
 }
 function takeOut(old, day, d) {
   if (!old || !old.days.includes(d) || !day[old.slot]) return day;
-  const next = { ...day, [old.slot]: without(day[old.slot], old.id, old.slot) };
+  const next = { ...day, [old.slot]: without(day[old.slot], old.id) };
   return old.slot === 'breakfast' && isDrink(old.id) && day.morning ? { ...next, morning: day.morning.filter((i) => i.id !== old.id) } : next;
 }
 export function saveFixed(entry, cut = {}) {
@@ -590,7 +688,7 @@ const undoer = (ids) => { const old = ids.map((id) => [id, structuredClone(S.get
 export function saveOwn(list, days, weeks, from = S.today()) {
   const set = `${Date.now()}`;
   const dates = weekDays(from);
-  const first = (d) => (dates[d] < S.today() ? addDays(dates[d], 7) : dates[d]);
+  const first = (d) => (dates[d] < S.today() && dates[d] !== from ? addDays(dates[d], 7) : dates[d]); // a past day that was chosen gets its workout too
   const once = weeks ? days.flatMap((d) => Array.from({ length: weeks }, (_, k) => addDays(first(d), 7 * k))) : S.list('dayplan').filter((r) => r.day >= S.today() && days.includes(weekday(r.day))).map((r) => r.day);
   const undo = undoer([...once.map((d) => `dayplan:${d}`), ...(weeks ? [] : days.map((d) => `weekly:${d}`))]);
   if (weeks) once.forEach((day) => S.put('dayplan', { list, set }, { id: `dayplan:${day}`, day }));

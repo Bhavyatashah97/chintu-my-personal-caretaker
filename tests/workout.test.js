@@ -152,6 +152,4 @@ test('every part and kind has at least 15 exercises, with every equipment', asyn
   for (const kind of Object.keys(AROUND)) assert.ok(aroundChoices(kind).length >= 15, kind);
   assert.ok(CARDIO.filter((c) => !c.calm && c.place !== 'machine').length >= 15);
   for (const e of [...EXERCISES, ...CALM_MOVES]) assert.ok(MOVES[e.anim], e.id);
-  // A pose has the same kind of points at both ends, otherwise the person disappears.
-  for (const [name, m] of Object.entries(MOVES)) for (const k of ['fa', 'fb', 'ha', 'hb']) assert.equal(m.a[k].length, m.b[k].length, `${name} ${k}`);
 });

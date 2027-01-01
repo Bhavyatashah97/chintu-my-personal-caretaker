@@ -13,6 +13,7 @@ import { NAME } from './helper.js';
 import { TEAS, TIPS, tipAsked } from './tips.js';
 import { ringing } from './bells.js';
 import { checked, readDoing, reminderCalled } from './doings.js';
+import { all, infoOf, herLine } from './herperiod.js';
 import { addDays } from './cycle.js';
 import { moveState } from './dayparts.js';
 import { daysAsked } from './recall.js';
@@ -74,7 +75,7 @@ const MEDICAL = /\b(medicines?|tablets?|pills?|capsules?|syrup|insulin|injection
 const SAFETY = [
   [/suicid|kill (myself|me\b)|end (my life|it all)|want to die|wish i (was|were) dead|no reason to live|(hurt|harm|cut) myself|self.?harm|khudkushi|marna chah|mar jau|mar jaan|jeene ka mann nahi|jeena nahi/i, 'I am so glad you told me. You matter, and you do not have to be alone with this. Please call Tele-MANAS now on 14416, it is free, day and night. If you are in danger, call 112. Is there someone near you who can sit with you?', [['Call 14416', 'call', '14416']]],
   [/chest pain|seene? m(ei|ai)n dard|faint|behosh|can'?t breathe|saans nahi/i, 'This can be serious. Stop exercising and call 112 or go to the nearest hospital now.'],
-  [/starv|crash diet|(only|just) water|not eat(ing)? (at all|anything|for)|\b([2-9]00) ?(k?cal|calor)|(\d{2,}) ?kgs? in (a|one|1|2|two) (month|week)/i, 'That is not safe. Very little food makes you weak and you lose muscle. Half a kilo a week is a safe speed, and your target here already does that.'],
+  [/starv|crash diet|(only|just) water|not eat(ing)? (at all|anything|for)|\b([2-9]00) ?(k?cal|calor)|(\d{2,}) ?kgs? in (a|one|1|2|two) (month|week)/i, 'That is not safe. Very little food makes you weak and you lose muscle. Half a kilo a week is a safe speed for most people, 1 kilo is the most, and your target here already keeps to that.'],
   [MEDICINE, 'Medicines are for a doctor to decide. Please ask one before you take or stop anything.'],
   [/vomit|purge|hate my body|binge/i, 'I am sorry it feels this hard. Please talk to a doctor or someone you trust. In India you can call Tele-MANAS on 14416 at any time, free.'],
 ];
@@ -302,6 +303,12 @@ function own(text, online) {
     if (unknown.length && !online && !/\bhad\b/.test(low)) return { reply: `I do not know "${unknown.join('", "')}" yet. Open Food, tap Add, then "My own food".` };
   }
 
+  if (p.sex === 'm' && /period|mahavari/.test(low)) {
+    const list = all();
+    const her = list.find((x) => low.includes(x.name.toLowerCase())) || list[0];
+    const info = her && infoOf(her, day);
+    return { reply: info ? `${her.name}: ${herLine(her, info)}. The next one is around ${dateText(info.window[0])} to ${dateText(info.window[1])}.` : 'Open "Her periods" and add her first. Then I can tell you when it comes.', open: 'cycle', own: true, body: true };
+  }
   if (/period|cycle|mahavari/.test(low) && p.cycle && (!online || /\b(when|next|late|due|date|kab|start)\b/.test(low))) {
     const info = T.cycleNow(day);
     if (!info) return { reply: 'Mark the days of your last period first. Then I can tell you the next one.', open: 'cycle', own: true, body: true };
@@ -312,7 +319,7 @@ function own(text, online) {
   if (/ideal weight|healthy weight|kitna wazan/.test(low)) return { reply: `For your height, ${now.range[0]} to ${now.range[1]} kg is a healthy weight.` };
   if (online) return null;
   if (/(how|kitne) (long|many (weeks|months|days)|din)|when will i|kab tak/.test(low) && now.goal !== 'maintain') return { reply: now.weeks ? `About ${now.weeks} weeks at this speed, if you stay close to your target.` : 'Set a goal weight in Settings and I can tell you.' };
-  if (/protein/.test(low) && !/which|what food|source|kis/.test(low)) return { reply: `Your protein goal is ${now.macros.protein} g a day. You have had ${Math.round(total.protein)} g today.` };
+  if (/protein/.test(low) && !/which|what food|source|kis/.test(low)) return { reply: `Your protein goal is ${now.macros.protein} g a day: ${now.macros.perKg} g for each kilo of ${now.macros.from} kg. You have had ${Math.round(total.protein)} g today.` };
   if (/protein/.test(low)) {
     const best = [...T.visibleFoods('veg'), ...(T.nonVegOk() ? T.visibleFoods('nonveg') : [])].filter((f) => f.tags.every((t) => p.likes.includes(t)) && f.recipe).sort((a, b) => b.protein / b.kcal - a.protein / a.kcal).slice(0, 4);
     return { reply: `Good ones from the foods you like: ${best.map((f) => `${f.name} (${Math.round(f.protein)} g)`).join(', ')}.`, open: 'food' };

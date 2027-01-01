@@ -1,5 +1,6 @@
 // What the helper says by himself, and when. `dayNow` looks at the day of the person, `nextNudge` gives the one message
 // that is needed now, or null. Nothing here draws anything. Moods and the period stay on the person's own devices, or in their account after a login.
+import { herNear } from './herperiod.js';
 import { atBooks } from './study.js';
 import { findings } from './insight.js';
 import { remindText } from './moments.mjs';
@@ -9,6 +10,7 @@ import { FOOD, allowed } from './foods.js';
 import { OMEGA, OMEGA_FISH, clash } from './care.js';
 import { kindOf } from './jobs.js';
 import { TIPS, fits, tipsFor } from './tips.js';
+import { fastDay } from './dayparts.js';
 
 // The helper's day starts at 4 in the morning, so an evening after midnight still belongs to the day before.
 const START = 4 * 60;
@@ -34,6 +36,8 @@ export const stepGoal = () => T.profile().stepGoal || STEP_GOAL;
 export const doneOn = (day = careDay()) => S.get(`done:${day}`) || {};
 export const saveDone = (more, day = careDay()) => S.put('done', { ...doneOn(day), ...more }, { id: `done:${day}`, day });
 // `old` is the reminder that gets changed. It gets a new id, so one that was already done today comes again.
+// The first two days of her period, and the two days before it
+const herFor = (day) => { const x = herNear(day).find(({ info }) => (info.bleeding && info.cycleDay <= 2) || (!info.bleeding && info.daysToNext > 0 && info.daysToNext <= 2)); return x ? { name: x.her.name, now: x.info.bleeding, day: x.info.cycleDay } : null; };
 export function addOwn({ text, time, day, med }, old) {
   const own = settings().own.filter((r) => !r.day || r.day >= careDay());
   const mine = { id: S.newId(), text, time, ...(day && { day }), ...(med && { med }) };
@@ -109,10 +113,12 @@ export function dayNow(memory = {}, now = Date.now()) {
       const mine = all.filter((r) => r.day === day);
       return { open: T.planOn(day).list.length > 0 && !mine.some((r) => r.data.plan) && !T.isSkipped('workout', day), planned: T.planOn(day).list.length > 0, ago: since(lastOf(mine)), full: mine.some((r) => r.data.plan), idle: Math.min(daysAgo(all.at(-1)?.day), daysAgo(T.weights()[0]?.day)) };
     },
+    get fast() { return day === S.today() && fastDay(day); },
     mood: mood && { ...mood, ago: since(mood.at) },
     moodAgo: daysAgo(S.list('mood').at(-1)?.day),
     counts: S.list('steps').length > 0,
     get lows() { return S.list('mood').filter((r) => r.data.id === 'low' && daysAgo(r.day) < 14).length; },
+    hers: p.sex === 'm' ? herFor(day) : null,
     period: info && { day: info.bleeding ? info.cycleDay : 0, soon: !info.bleeding && info.daysToNext > 0 && info.daysToNext <= 2 },
     get finding() { return findings()[0]; },
     weightAgo: daysAgo(T.weights().at(-1)?.day),
@@ -181,6 +187,7 @@ const RULES = [
   { id: 'slept', group: 'sleep', when: (s) => s.slept === undefined && between(s, clock(5), clock(12)) && { pose: 'hi', text: one(s, 'slept', [`Good morning${s.name ? `, ${s.name}` : ''}! How long did you sleep?`, 'Good morning, sunshine! How many hours of sleep?']), ask: 'sleep' } },
   { id: 'period', group: 'mood', hush: true, when: (s) => s.period?.day > 0 && s.period.day <= 2 && between(s, clock(8), s.bed) && { pose: 'love', text: ['These days can be hard. Something warm, and slow steps today?', 'Be extra soft with yourself today. I made a cosy corner for you.'][s.period.day - 1], do: [['Comfort me', 'open', 'cycle'], ['I am fine', 'bye']] } },
   { id: 'periodsoon', group: 'mood', hush: true, days: 10, when: (s) => s.period?.soon && between(s, clock(8), s.bed) && { pose: 'love', text: 'Your period may come soon. Keep what you need in your bag.', do: [['Okay', 'bye']] } },
+  { id: 'hers', group: 'mood', hush: true, when: (s) => s.hers && between(s, clock(9), s.bed - 60) && { pose: 'love', text: s.hers.now ? `It is day ${s.hers.day} for ${s.hers.name}. Something warm and a kind word would make them smile.` : `${s.hers.name} may need some extra care soon. A little surprise ready?`, do: [['Show me ideas', 'open', 'cycle'], ['Okay', 'bye']] } },
   { id: 'mood', group: 'mood', hush: true, when: (s) => {
     // Nobody answered the last two times: ask less often.
     const asked = [...new Set(s.log.filter((l) => l.id === 'mood' && l.day !== s.day).map((l) => l.day))].sort();
@@ -227,6 +234,8 @@ const RULES = [
     return soft(s) ? { pose: 'love', text: 'Your workout is open, but today can be soft. A little yoga, or just rest?', do: [['Gentle yoga', 'calm', 'yoga'], ['I rest today', 'rest']] }
       : { pose: 'strong', text: one(s, 'move', ['Your workout is waiting for us. I have my headband on!', `${big(`${hey(s)}shall`)} we do our workout now? We both feel better after it.`, 'Tiny arms, big plans. Shall we start the workout?']), do: [['Open my workout', 'workout'], LATER] };
   } },
+  // Someone with a fast plan still has something to burn today, and no workout that does it.
+  { id: 'fast', group: 'move', when: (s) => between(s, clock(16), s.bed - 90) && !soft(s) && s.mood?.id !== 'unwell' && s.fast?.miss >= 40 && { pose: 'walk', text: `Your fast plan needs ${s.fast.mins} more minutes of fast walking today. Shall we go?`, do: [['Write my walk', 'steps'], ['Show my plan', 'workout'], LATER] } },
   { id: 'idle', group: 'move', days: 3, when: (s) => between(s, clock(9), s.bed - 120) && s.workout.idle >= 3 && !s.workout.planned && !soft(s) && s.mood?.id !== 'unwell' && { pose: 'strong', text: 'We did not move for some days. Shall we make a small workout?', do: [['Make my workout', 'makeworkout'], LATER] } },
   { id: 'steps', group: 'walk', when: (s) => {
     if (!between(s, clock(17), s.bed - 60) || s.steps.n === undefined || s.steps.n >= s.steps.goal || s.mood?.id === 'unwell') return null;

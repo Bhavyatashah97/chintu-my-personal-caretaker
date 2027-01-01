@@ -44,7 +44,7 @@ export function openAccount() {
   const who = C.person();
   const out = async (sure) => { try { await stopBells(); if (await C.logout(sure)) gone(); else ask('Some entries are not saved online yet. Log out anyway? They will be lost.', 'Log out', () => out(true)); } catch { toast('This did not work. Please try again.'); } };
   sheet('My account', () => [
-    h('div', { class: 'account-top' }, figure('resting', { still: true, label: '' }), living('hi')),
+    h('div', { class: 'account-top' }, figure('portrait', { still: true, label: '' }), living('hi')),
     h('div', { class: 'account-in' },
       h('div', { class: 'account-who' }, h('b', {}, who?.name || T.profile()?.name || 'Hello'), who?.email && h('span', {}, who.email)),
       who && !C.state.ok && h('p', { class: 'center muted', role: 'status' }, 'No connection right now. Your entries are safe on this device.'),

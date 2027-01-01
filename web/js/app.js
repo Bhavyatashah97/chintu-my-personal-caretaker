@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as T from './state.js';
+import { askNow } from './leftover.js';
 import { h, icon, field, helper, pic, calm } from './ui.js';
 import { NAME } from './helper.js';
 import { dock, undock } from './dock.js';
@@ -18,6 +19,7 @@ import { movePage } from './move.js';
 import { healthPage } from './healthpage.js';
 import { progressPage } from './progress.js';
 import { periodPage } from './period.js';
+import { herPage, all as hers } from './herperiod.js';
 import { chatPage, clearChat } from './chat.js';
 import { playPage } from './play.js';
 import { settingsPage, editStep } from './settings.js';
@@ -25,7 +27,7 @@ import { settingsPage, editStep } from './settings.js';
 const root = document.getElementById('app');
 const PAGES = {
   today: ['Home', 'home', todayPage], food: ['Food', 'food', foodPage], move: ['Exercise', 'move', movePage], progress: ['Progress', 'progress', progressPage],
-  health: ['Health', 'health', healthPage], cycle: ['Period', 'cycle', periodPage], chat: [NAME, 'helper', chatPage], play: ['Games', 'play', playPage], settings: ['More', 'settings', settingsPage],
+  health: ['Health', 'health', healthPage], cycle: ['Period', 'cycle', (go) => (T.profile().sex === 'm' ? herPage(go) : periodPage(go))], chat: [NAME, 'helper', chatPage], play: ['Games', 'play', playPage], settings: ['More', 'settings', settingsPage],
 };
 const MORE = ['health', 'cycle', 'chat', 'play', 'settings']; // on a phone these are inside More
 let setting = false;
@@ -46,6 +48,7 @@ function go(page, detail) {
   scrollTo(0, 0);
   root.querySelector('h1')?.setAttribute('tabindex', '-1');
   root.querySelector('h1')?.focus({ preventScroll: true });
+  if (page === 'food') askNow(S.today(), 700);
   if (detail) editStep(detail);
 }
 T.ui.go = go;
@@ -83,7 +86,7 @@ function mark(cycle) {
     const on = node.name === T.ui.page || (node.name === 'more' && more);
     node.classList.toggle('on', on);
     if (on) node.setAttribute('aria-current', 'page'); else node.removeAttribute('aria-current');
-    if (node.name === 'cycle') node.hidden = !cycle;
+    if (node.name === 'cycle') { node.hidden = !cycle; node.querySelector('span:last-child').textContent = T.profile()?.sex === 'm' ? 'Her periods' : 'Period'; }
   }
 }
 
@@ -94,11 +97,11 @@ function draw() {
   if (C.needed() && !C.person()) { login(); return; }
   const p = T.profile();
   if (!p) { setting = true; S.forget(); clearChat(); undock(); document.documentElement.dataset.page = 'setup'; onboarding(root, () => { setting = false; T.ui.finishing = false; T.ui.page = 'today'; enter(); draw(); if (isStudent()) openTimes(); }); return; }
-  if (T.ui.page === 'cycle' && !p.cycle) T.ui.page = 'today';
+  if (T.ui.page === 'cycle' && !p.cycle && p.sex !== 'm') T.ui.page = 'today';
   showAs(p.sex);
   const top = scrollY;
   document.documentElement.dataset.page = T.ui.page;
-  mark(p.cycle);
+  mark(p.sex === 'm' ? hers().length > 0 : p.cycle);
   const main = PAGES[T.ui.page][2](go);
   if (nav.parentNode !== root) root.replaceChildren(nav, main); else nav.nextSibling.replaceWith(main);
   scrollTo(0, top);
@@ -153,9 +156,12 @@ async function begin() {
   startBells();
   addEventListener('popstate', (e) => { if (e.state?.page) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); T.ui.page = e.state.page; enter(); draw(); } });
   // A new day: fresh numbers, and a new season look when it is time
-  setInterval(() => { if (S.today() !== shown) { shown = S.today(); T.ui.day = shown; apply(shown); draw(); } }, 30000);
+  const newDay = () => { if (S.today() !== shown) { shown = S.today(); Object.assign(T.ui, { day: shown, moveDay: null, moveWeek: 0 }); apply(shown); draw(); } };
+  setInterval(newDay, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); askNow(S.today(), 1200); } }); // left open overnight, it must not show yesterday
   // Opened again, everything is there at once, without the cards coming in one by one.
   draw();
+  askNow(S.today(), 1800);
   if (ask && T.profile() && !(C.needed() && !C.person())) openAsk(ask);
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((worker) => {
     // The rest of the pictures is kept for later, when the first pages are done

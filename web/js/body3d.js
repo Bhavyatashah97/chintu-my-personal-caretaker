@@ -1,230 +1,231 @@
 // The 3D person who shows each exercise, drawn live on the graphics chip.
 // The body is made of soft shapes (round cones and eggs). Each shape is a small net of points that is
 // pulled onto the melted surface of its neighbours, so joints stay smooth in every pose.
-import { between, solve } from './poses.js';
+import { skeleton as bones, add, sub, mul, dot, cross, len, unit, mix, UP } from './rig.js';
 
-const GROUND = 95.2; // where the soles are in the pose drawings
 const TAU = Math.PI * 2;
-const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
-const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const num = (a, b, t) => a + (b - a) * t;
-const ease = (lo, hi, v) => { const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
-const turnBy = (v, axis, deg) => { const r = (deg * Math.PI) / 180; const c = Math.cos(r); return add(add(mul(v, c), cross(axis, v), Math.sin(r)), axis, dot(axis, v) * (1 - c)); };
-const UP = [0, 0, 1];
-
-// Half shoulder and hip width, and how full the body parts are.
+// How full the body parts are. The lengths of the bones are in rig.js.
 const BODY = {
-  f: { shoulder: 6.6, hip: 3.7, chest: [6.9, 7.2, 4.9], waist: [5.3, 6.4, 4.1], belly: [6.35, 4.2, 5], pelvis: [6.2, 5.2, 4.9], arm: 1, leg: 1, neck: 1, top: '#ff6a4d', legs: '#3f4486', hair: '#2a1b17' },
-  m: { shoulder: 7.7, hip: 3.6, chest: [8, 7.6, 5.4], waist: [6.2, 6.6, 4.5], belly: [6.3, 4.4, 4.9], pelvis: [6, 5.2, 4.8], arm: 1.18, leg: 1.06, neck: 1.22, top: '#1fa7a0', legs: '#2f3550', hair: '#211815' },
+  f: { shoulder: 6.6, chest: [6.9, 7.2, 4.9], waist: [5.3, 6.4, 4.1], belly: [6.35, 4.2, 5], pelvis: [6.2, 5.2, 4.9], arm: 1, leg: 0.95, neck: 1, top: '#ff6a4d', legs: '#3f4486', hair: '#2a1b17' },
+  m: { shoulder: 7.7, chest: [8, 7.6, 5.4], waist: [6.2, 6.6, 4.5], belly: [6.3, 4.4, 4.9], pelvis: [6, 5.2, 4.8], arm: 1.18, leg: 1.06, neck: 1.22, top: '#1fa7a0', legs: '#2f3550', hair: '#211815' },
 };
-const COLOR = { skin: '#c98a62', eye: '#241a17', lip: '#b3604c', shoe: '#ffffff', sole: '#ff6a4d', mat: '#8f7bff', metal: '#30343f', grip: '#c9cfd8', rubber: '#7c5cff', box: '#efe9e1', bag: '#ffb648', strap: '#8a5a2c', hoop: '#ff4f9a', bottle: '#4fbdf5', cap: '#ffffff' };
+const COLOR = { skin: '#d79a70', eye: '#1d1310', white: '#ffffff', iris: '#5a3218', lip: '#c8524f', blush: '#e0543f', tie: '#ffd24a', shoe: '#ffffff', sole: '#ff6a4d', mat: '#8f7bff', metal: '#30343f', grip: '#c9cfd8', rubber: '#7c5cff', box: '#efe9e1', bag: '#ffb648', strap: '#8a5a2c', hoop: '#ff4f9a', bottle: '#4fbdf5', cap: '#ffffff', towel: '#fff1cf' };
 
-// The middle joint between a and b. `bend` is the way it should point.
-function reach(a, b, l1, l2, bend) {
-  const d = sub(b, a);
-  const L = len(d) || 1e-6;
-  const u = mul(d, 1 / L);
-  const D = Math.min(L, l1 + l2 - 0.05);
-  const along = (l1 * l1 - l2 * l2 + D * D) / (2 * D);
-  const off = Math.sqrt(Math.max(0, l1 * l1 - along * along));
-  const n = sub(bend, mul(u, dot(bend, u)));
-  return [add(add(a, u, along), len(n) > 1e-6 ? unit(n) : UP, off), add(a, u, D)];
-}
+const SKIN = new Map(); // how far the face stands out at a spot, worked out once
 
 // Where every joint is, for one moment of an exercise.
 export function skeleton(move, t, way = 1, sex = 'f') {
-  const B = BODY[sex];
-  const s = solve(move, t, way);
-  const at = (p, y = 0) => [p[0] - 50, p[2] ?? y, GROUND - p[1]];
-  const hip = at(s.hip);
-  const neck = at(s.neck);
-  const U = unit(sub(neck, hip));
-  let F = move.front ? [0, -1, 0] : [U[2], 0, -U[0]];
-  let L = move.front ? unit(cross(F, U)) : [0, -1, 0];
-  if (move.front && L[0] > 0) L = mul(L, -1);
-  if (move.roll) { F = turnBy(F, U, move.roll); L = turnBy(L, U, move.roll); }
-  const now = between(move, t);
-  const turned = move.turn ? num(move.turn[0], move.turn[1], t) : num(now.a.turn || 0, now.b.turn || 0, now.t);
-  const FS = turned ? turnBy(F, U, turned) : F; // the chest and arms can turn, the hips stay
-  const LS = turned ? turnBy(L, U, turned) : L;
-  const gaze = move.look ? num(move.look[0], move.look[1], t) : 0; // the head can look to a side, the chest stays
-  const [FH, side] = gaze ? [turnBy(FS, U, gaze), turnBy(LS, U, gaze)] : [FS, LS];
-  const bow = move.bow ? num(move.bow[0], move.bow[1], t) : 0; // the head bends to one side
-  const [UH, LH] = bow ? [turnBy(U, FH, bow), turnBy(side, FH, bow)] : [U, side];
-  const lifted = (move.shrug || 0) * (1 - t); // shoulders up to the ears
-  const spin = (p) => (turned && !move.front ? add(hip, turnBy(sub(p, hip), U, turned)) : p);
-  const one = ['db1', 'kb', 'bottle'].includes(move.prop) && !move.front;
-  const over = num(now.a.prone ? 1 : 0, now.b.prone ? 1 : 0, now.t); // how far the feet have rolled onto their backs
-  const round = move.round ? 2 * Math.sqrt(Math.max(0, t * (1 - t))) * way * move.round : 0; // hands that go around the body
-  const sides = [0, 1].map((k) => {
-    const g = k ? -1 : 1;
-    const shoulder = add(add(neck, U, -2.2 + lifted), LS, B.shoulder * g);
-    const hipJoint = add(hip, L, B.hip * g);
-    const [a, l] = [s.arms[k], s.legs[k]];
-    let elbow; let hand; let knee; let ankle; let toe = null;
-    if (move.front) {
-      const free = ease(9, 12, Math.abs(s.arms[0].end[0] - s.arms[1].end[0])); // hands that meet come to the front
-      hand = add(at(a.end, num(-3.2, -0.6, free)), LS, B.shoulder * 0.72 * g * free);
-      hand[1] -= round;
-      [elbow, hand] = reach(shoulder, hand, 12.6, 12.8, add(mul(LS, g), [0, 0.25, -0.35]));
-      ankle = add(at(l.end), L, B.hip * 0.55 * g);
-      ankle[2] = Math.max(ankle[2], 3.4);
-      [knee, ankle] = reach(hipJoint, ankle, 17.6, 17.6, add(mul(L, g * (move.open ? 2.2 : 0.55)), [0, -1, 0]));
-      toe = unit([L[0] * g * (move.open ? 1.1 : 0.38), -0.92, 0]);
-    } else {
-      const wide = one ? 1.6 : B.shoulder * 0.95;
-      hand = add(at(a.end), L, a.end[2] === undefined ? wide * g : 0);
-      hand[1] -= round;
-      const middle = add(at(a.mid), L, B.shoulder * 1.12 * g);
-      let bend = sub(middle, mix(shoulder, hand, 0.5));
-      if (len(bend) < 0.8) bend = add(add(mul(F, -0.6), U, -0.4), L, g * 0.3);
-      bend = add(bend, L, g * 0.25 * len(bend));
-      if (move.roll) bend = k ? [0, 0.3, -1] : L;
-      [elbow, hand] = reach(shoulder, spin(hand), 12.6, 12.8, turned ? turnBy(bend, U, turned) : bend);
-      ankle = add(at(l.end), L, l.end[2] === undefined ? B.hip * g : 0);
-      ankle[2] = Math.max(ankle[2], 3.2);
-      bend = sub(add(at(l.mid), L, B.hip * 1.2 * g), mix(hipJoint, ankle, 0.5));
-      if (l.end[2] !== undefined) bend = add(bend, [0, l.end[2], 0], 0.6);
-      [knee, ankle] = reach(hipJoint, ankle, 17.6, 17.6, len(bend) < 0.8 ? F : bend);
-    }
-    return { g, shoulder, elbow, hand, hip: hipJoint, knee, ankle, ...foot(move, F, knee, ankle, toe, over, k) };
-  });
-  const palms = sides.map((x) => add(x.hand, unit(sub(x.hand, x.elbow)), 1.6));
+  const p = bones(move, t, sex);
+  const holds = HOLDS[move.prop];
+  // The middle of a closed hand. A weight lies there.
+  const palms = p.sides.map((s) => add(add(s.hand, s.d, 2.3), s.n, 0.9));
   // Where a rope or hoop is in its round
   const spot = move.prop === 'rope' || move.prop === 'hoop' ? Math.acos(Math.max(-1, Math.min(1, 1 - 2 * t))) * way : 0;
-  return { move, B, hip, neck, head: bow ? add(neck, UH, len(sub(at(s.head), neck))) : at(s.head), U, UH, F, L, FS, LS, FH, LH, sides, palms, spot, lifted, wrists: move.flex ? move.flex.map((deg) => deg * num(0.35, 1, t)) : null };
-}
-
-// Which way a foot points. It lies flat on the floor, and its toes never go through it.
-function foot(move, F, knee, ankle, toe, over = 0, k = 0) {
-  if (toe) return { toe, top: UP };
-  const shin = unit(sub(knee, ankle));
-  if ((move.kneel === 'b' ? k : move.kneel) && ankle[2] < 9) return { toe: [-1, 0, 0], top: [0, 0, -1] };
-  if (move.tip) { const down = Math.max(-0.9, Math.min(0, (3.2 - ankle[2]) / 7.2)); const t = [Math.sqrt(1 - down * down), 0, down]; return { toe: t, top: [-down, 0, t[0]] }; } // heels up, the toes stay on the floor
-  if (move.heel && ankle[2] > 9) return { toe: [shin[2], 0, -shin[0]], top: shin }; // the lower leg points back and up, the toes follow it
-  if (move.up) F = UP; // legs lie on the floor, the toes look up
-  let t = unit(sub(F, mul(shin, dot(F, shin))));
-  const ahead = move.prone ? -Math.sign(shin[0] || 1) : 1;
-  const flat = ease(9, 4.4, ankle[2]) * ease(0.35, 0.6, Math.abs(shin[2]));
-  t = unit(mix(t, [ahead, 0, 0], move.toes ? 0 : flat));
-  if (over) { const a = Math.PI * (0.5 + over * 0.5); t = [Math.cos(a), 0, -Math.sin(a)]; }
-  const low = Math.max(-0.96, (2.4 - ankle[2]) / 7.2); // the tip stays above the floor
-  if (t[2] < low) { const h = Math.hypot(t[0], t[1]); const wide = Math.sqrt(1 - low * low); t = h > 0.3 ? [(t[0] / h) * wide, (t[1] / h) * wide, low] : [ahead * wide, 0, low]; }
-  const side = unit(cross(t, Math.abs(t[2]) > 0.9 ? shin : mix(UP, shin, 0.3)));
-  const top = cross(side, t);
-  return { toe: t, top: top };
+  return { ...p, move, B: BODY[sex], palms, spot, grips: [0, 1].map((k) => move.open ? 1 - t : +(move.fist || (holds ? holds.includes(k) : false))) };
 }
 
 // The shapes of each body part: cones [a, ra, b, rb, blend] and eggs [middle, axes, radii, blend].
 const cone = (a, ra, b, rb, k = 1) => [...a, ra, ...b, rb, 0, 0, 0, 0, 0, 0, 0, k];
 const egg = (c, [x, y, z], [rx, ry, rz], k = 1) => [...mul(x, 1 / rx), 1 / rx, ...mul(y, 1 / ry), 1 / ry, ...mul(z, 1 / rz), 1 / rz, ...c, -k];
 
-function parts(p, colors) {
-  const { B, hip, neck, U, UH, F, L, FS, LS, FH, LH, sides } = p;
+function parts(p, colors, fine = 1) {
+  const { B, hip, waist, neck, neckWay, sides, pelvis, middle, chest } = p;
+  const { F: FH, L: LH, U: UH } = p.face;
+  const { L, U, F } = pelvis;
   const out = [];
+  const girl = B.neck === 1;
   const put = (color, shapes, more = {}) => out.push({ color, shapes, ...more });
   const axes = [L, U, F];
-  const turned = [LS, U, FS];
+  const turned = [chest.L, chest.U, chest.F];
   const hipShapes = [egg(add(hip, U, 1.2), axes, B.pelvis, 2.2), egg(add(add(hip, F, -1.7), L, 2.6), axes, [3.6, 4.1, 3.9], 2.4), egg(add(add(hip, F, -1.7), L, -2.6), axes, [3.6, 4.1, 3.9], 2.4)];
-  for (const s of sides) put(colors.legs, [...hipShapes, cone(s.hip, 4.5 * B.leg, s.knee, 3.05 * B.leg, 2.4), cone(s.knee, 3.05 * B.leg, s.ankle, 1.95 * B.leg, 1.2), cone(add(mix(s.knee, s.ankle, 0.3), F, -0.5), 2.75 * B.leg, add(mix(s.knee, s.ankle, 0.3), F, -0.5), 2.75 * B.leg, 2)], { cloth: 1 });
-  put(colors.top, [egg(add(add(hip, U, 16.8), FS, 0.5), turned, B.chest, 3), egg(add(add(hip, U, 8.4), F, 0.2), [unit(add(L, LS)), U, unit(add(F, FS))], B.waist, 3), egg(add(hip, U, 3.4), axes, B.belly, 3), egg(add(neck, U, -2.4 + p.lifted * 0.75), turned, [B.shoulder, 2.7 * B.arm, 3 * B.arm], 2.6),
-    ...sides.map((s) => cone(s.shoulder, 3.45 * B.arm, mix(s.shoulder, s.elbow, 0.42), 3.2 * B.arm, 2.4))], { cloth: 1 });
-  for (const [k, s] of sides.entries()) {
-    const arm = unit(sub(s.hand, s.elbow));
-    const d = p.wrists?.[k] ? turnBy(arm, LS, p.wrists[k]) : arm; // a hand can bend at the wrist
-    const flat = unit(cross(d, Math.abs(dot(d, LS)) > 0.9 ? FS : LS));
-    put(colors.skin, [cone(s.shoulder, 2.75 * B.arm, s.elbow, 2.15 * B.arm, 1.1), cone(s.elbow, 2.2 * B.arm, s.hand, 1.5 * B.arm, 1.1), egg(add(s.hand, d, 1.5), [d, flat, cross(d, flat)], [2.9, 2, 1.7], 1.3)], { skin: 1 });
-  }
-  const facing = [LH, UH, FH];
-  const h = add(add(p.head, UH, 0.4), FH, 0.6);
-  put(colors.skin, [egg(h, facing, [5, 6.1, 5.4], 1.6), cone(add(neck, U, -1.4), 2.25 * B.neck, add(h, UH, -3), 2.15 * B.neck, 1.6), egg(add(add(h, UH, -3.4), FH, 1.4), facing, [3.2 * (B.neck > 1 ? 1.12 : 1), 2.7, 3.2], 2), egg(add(add(h, FH, 5.1), UH, -0.8), facing, [0.95, 1.3, 1], 1.2),
-    ...[1, -1].map((g) => egg(add(add(add(h, LH, 4.9 * g), UH, -0.4), FH, -0.4), facing, [0.8, 1.5, 1.1], 0.6))], { skin: 1 });
-  const lid = (g, x, z) => add(add(add(h, FH, 5.04 - x * 0.17), LH, x * g), UH, z); // a closed eye is a small curve
-  for (const g of [1, -1]) put(colors.eye, p.move.eyes === 'closed' ? [cone(lid(g, 1.2, 0.36), 0.13, lid(g, 1.95, 0.02), 0.19, 0.3), cone(lid(g, 1.95, 0.02), 0.19, lid(g, 2.7, 0.36), 0.13, 0.3)] : [egg(add(add(add(h, FH, 4.72), LH, 1.95 * g), UH, 0.35), [LH, UH, FH], [0.55, 0.78, 0.42], 0.2)], { shine: 1 });
-  const brow = (g, x, z) => add(add(add(h, FH, 5.02 - x * 0.2), LH, x * g), UH, z);
-  for (const g of [1, -1]) put(colors.hair, [cone(brow(g, 1.15, 1.72), 0.17, brow(g, 2, 1.98), 0.2, 0.2), cone(brow(g, 2, 1.98), 0.2, brow(g, 2.85, 1.7), 0.14, 0.2)]);
-  const lip = (x) => add(add(add(h, FH, 5.02 - Math.abs(x) * 0.22), LH, x), UH, -3.5 + x * x * 0.26);
-  put(colors.lip, [cone(lip(-1.3), 0.16, lip(-0.5), 0.23, 0.3), cone(lip(-0.5), 0.23, lip(0.5), 0.23, 0.3), cone(lip(0.5), 0.23, lip(1.3), 0.16, 0.3)]);
-  const line = add(mul(FH, 0.72), UH, -0.52);
-  put(colors.hair, [egg(add(add(h, UH, 0.9), FH, -0.7), facing, B.neck > 1 ? [5.45, 6.1, 5.75] : [5.65, 6.35, 5.9], 1)], { cut: [...line, dot(line, h) + (B.neck > 1 ? 1.5 : 1.05)], shine: 1 });
-  if (B.neck === 1) put(colors.hair, [egg(add(add(h, FH, -4.1), UH, 5.9), facing, [2.7, 2.6, 2.6], 0.8)], { shine: 1 });
-  else put(colors.hair, [egg(add(add(h, FH, 1.5), UH, 5.1), facing, [4.1, 1.9, 3.7], 1), egg(add(add(h, FH, 3.6), UH, 4.7), facing, [3.1, 1.5, 1.9], 1.6)], { shine: 1 });
   for (const s of sides) {
-    const side = cross(s.toe, s.top);
-    const base = add(s.ankle, s.top, -0.9);
-    const frame = [s.toe, side, s.top];
-    put(colors.shoe, [egg(add(add(base, s.toe, 2.9), s.top, -0.2), frame, [4.5, 2.05, 1.65], 1.4), egg(add(add(base, s.toe, -0.3), s.top, 0.3), frame, [2.5, 2, 2.2], 1.4), cone(s.ankle, 2.15, add(s.ankle, unit(sub(s.knee, s.ankle)), 1.6), 2.1, 1.4)]);
-    put(colors.sole, [egg(add(add(base, s.toe, 2.6), s.top, -1.45), frame, [5, 2.25, 0.75], 0.6)]);
+    const shin = unit(sub(s.ankle, s.knee));
+    const back = unit(sub(s.toe, mul(shin, dot(s.toe, shin)))); // the calf sits behind the shin
+    const calf = add(mix(s.knee, s.ankle, 0.3), len(back) > 0.5 ? back : F, -0.5);
+    put(colors.legs, [...hipShapes, cone(s.hip, 4.5 * B.leg, s.knee, 2.6 * B.leg, 2.4), cone(s.knee, 2.55 * B.leg, s.ankle, 1.75 * B.leg, 1), cone(mix(calf, s.knee, 0.1), 2.3 * B.leg, mix(calf, s.ankle, 0.3), 1.9 * B.leg, 1.6)], { cloth: 1 });
+  }
+  put(colors.top, [egg(add(add(neck, chest.U, -8.2), chest.F, 0.5), turned, B.chest, 3), egg(add(waist, middle.F, 0.2), [middle.L, middle.U, middle.F], B.waist, 3), egg(add(hip, U, 3.4), axes, B.belly, 3), egg(add(neck, chest.U, -2.4 + p.shrug * 0.75), turned, [B.shoulder * 0.9, 2.2 * B.arm, 2.7 * B.arm], 2.2),
+    ...sides.map((s) => cone(add(neck, chest.U, 0.3), 1.7 * B.arm, s.shoulder, 2.05 * B.arm, 2)),
+    ...sides.map((s) => cone(s.shoulder, 2.2 * B.arm, mix(s.shoulder, s.elbow, girl ? 0.3 : 0.46), (girl ? 2.3 : 2.5) * B.arm, 1.4))], { cloth: 1 });
+  for (const [k, s] of sides.entries()) {
+    const { hand: w, d, n, th } = s;
+    const a = B.arm;
+    const arm = [cone(s.shoulder, 1.95 * a, s.elbow, 1.75 * a, 1), cone(mix(s.elbow, w, 0.14), 1.85 * a, w, 1.25 * a, 1)];
+    const c = p.grips[k]; const q = (x, y) => x + (y - x) * c; // 0 is an open hand, 1 a closed one
+    const at = (x, y, z) => add(add(add(w, d, x * a), th, y * a), n, z * a);
+    const palm = egg(at(q(1.9, 2), q(0.05, 0), q(0, 0.05)), [d, th, n], [q(2.25, 2.05) * a, q(1.85, 1.9) * a, q(0.95, 1.15) * a], 0.9);
+    put(colors.skin, [...arm, palm], { skin: 1 });
+    if (!fine) { put(colors.skin, [palm, egg(at(q(4.5, 2.9), 0, q(0.1, 1)), [d, th, n], [q(2.3, 1.5) * a, q(1.75, 1.9) * a, q(0.75, 1.5) * a], 0.8), cone(at(q(1.2, 2.1), q(1.3, 1.5), 0), q(0.8, 0.75) * a, at(q(3.1, 2.7), q(2.5, 1.7), q(0.4, 1.6)), q(0.62, 0.65) * a, 0.5)], { skin: 1 }); continue; }
+    // Four fingers with a joint in the middle, and a thumb that closes over them
+    const fingers = [[1.42, 0.92, 0.5], [0.5, 1, 0.52], [-0.42, 0.95, 0.5], [-1.3, 0.78, 0.44]].flatMap(([y, long, fat]) => {
+      const knuckle = at(q(3.2, 3.2), y * q(0.92, 0.9), q(0, -0.1)); const middle = at(q(3.2 + 1.9 * long, 4.05), y * q(1.1, 0.92), q(0.12, 1.5)); const tip = at(q(3.2 + 3.5 * long, 2.5), y * q(1.2, 0.86), q(0.5, 2.5));
+      return [cone(knuckle, fat * 1.06 * a, middle, fat * a, 0.35), cone(middle, fat * a, tip, fat * 0.84 * a, 0.18)];
+    });
+    const joint = at(q(2.5, 2.7), q(2.55, 1.75), q(0.35, 1.7));
+    put(colors.skin, [palm, ...fingers, cone(at(q(0.9, 1.2), q(1.1, 1.3), q(0.1, 0.4)), 0.78 * a, joint, 0.58 * a, 0.5), cone(joint, 0.58 * a, at(q(3.9, 3.3), q(2.95, 0.5), q(0.5, 2.75)), 0.47 * a, 0.2)], { skin: 1 });
+  }
+  // The face. x goes to the side, y up and z to the front, measured from the middle of the head.
+  const facing = [LH, UH, FH];
+  const big = 1.09;
+  const h = add(add(p.head, UH, 0.9), FH, 0.5);
+  const on = (x, y, z) => add(add(add(h, LH, x * big), UH, y * big), FH, z * big);
+  const ball = (x, y, z, r, k) => egg(on(x, y, z), facing, r.map((n) => n * big), k);
+  const line = (a, ra, b, rb, k = 0.3) => cone(on(...a), ra * big, on(...b), rb * big, k);
+  const jaw = girl ? [3.05, 2.5, 3.1] : [3.55, 2.75, 3.35];
+  const skull = [ball(0, 0.2, 0, [4.95, 5.9, 5.3], 1.6), ball(0, -3.5, 1.35, jaw, 2.2), ball(0, -1.2, 5.15, girl ? [0.62, 0.7, 0.72] : [0.78, 0.85, 0.85], 0.9)];
+  put(colors.skin, [...skull, cone(add(neck, chest.U, -1.4), 2.15 * B.neck, add(mix(h, neck, 0.3), neckWay.F, -0.4), 2 * B.neck, 1.5), ...[1, -1].map((g) => ball(4.85 * g, -0.7, -0.5, [0.75, 1.45, 1.05], 0.6))], { skin: 1, blush: [[...on(2.75, -1.75, 4.1), 1.7 * big], [...on(-2.75, -1.75, 4.1), 1.7 * big]] });
+  const local = [[0, 0.2, 0, 4.95, 5.9, 5.3, 1.6], [0, -3.5, 1.35, ...jaw, 2.2], [0, -1.2, 5.15, ...(girl ? [0.62, 0.7, 0.72] : [0.78, 0.85, 0.85]), 0.9]];
+  const sink = (x, y, z) => local.reduce((D, [cx, cy, cz, a, b, c, k], i) => { const u = [(x - cx) / a, (y - cy) / b, (z - cz) / c]; const n = len(u); const d = (n * (n - 1)) / (Math.hypot(u[0] / a, u[1] / b, u[2] / c) + 1e-5); if (!i) return d; const m = Math.max(0, Math.min(1, 0.5 + (0.5 * (D - d)) / k)); return D + (d - D) * m - k * m * (1 - m); }, 0);
+  const skin = (x, y) => { const key = `${B.neck}|${x.toFixed(2)}|${y.toFixed(2)}`; if (!SKIN.has(key)) { let [lo, hi] = [0, 8]; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (sink(x, y, m) < 0) lo = m; else hi = m; } SKIN.set(key, lo); } return SKIN.get(key); };
+  const spot = (x, y, up = 0) => [x, y, skin(x, y) + up];
+  const fineLine = (list, steps = 3) => { const P = [list[0], ...list, list.at(-1)]; const o = []; for (let i = 1; i < P.length - 2; i++) for (let q = 0; q < steps; q++) { const t = q / steps; o.push(P[i].map((v, k) => 0.5 * (2 * v + (P[i + 1][k] - P[i - 1][k]) * t + (2 * P[i - 1][k] - 5 * v + 4 * P[i + 1][k] - P[i + 2][k]) * t * t + (3 * v - P[i - 1][k] - 3 * P[i + 1][k] + P[i + 2][k]) * t ** 3))); } return [...o, list.at(-1)]; };
+  const sleepy = p.move.eyes === 'closed';
+  for (const g of [1, -1]) {
+    const e = girl ? 1 : 0.9;
+    const path = (list, radii, up = 0) => { const all = fineLine(list.map((q, i) => [...q, radii[i]]), list.length > 4 ? 2 : 3); return all.slice(1).map((q, i) => line(spot(all[i][0] * g, all[i][1], up), all[i][2], spot(q[0] * g, q[1], up), q[2], 0.06)); };
+    if (sleepy) put(colors.eye, path([[1.05, 0.25], [1.5, -0.14], [2.05, -0.24], [2.6, -0.06], [3, 0.3]], [0.11, 0.15, 0.17, 0.15, 0.11]));
+    else {
+      const z = skin(2.02 * g, 0.1);
+      put(colors.white, [ball(2.02 * g, 0.1, z - 0.42, [1.16 * e, 1.22 * e, 0.62], 0.1)], { shine: 0.5 });
+      put(colors.iris, [ball(1.95 * g, 0.1, z - 0.15, [0.9 * e, 1.02 * e, 0.45], 0.1)], { shine: 1 });
+      put(colors.eye, [ball(1.93 * g, 0.1, z + 0, [0.56 * e, 0.64 * e, 0.36], 0.1)], { shine: 1 });
+      put(colors.white, [ball(1.93 * g - 0.3, 0.52, z + 0.28, [0.23, 0.25, 0.12], 0.1), ball(1.93 * g + 0.26, -0.28, z + 0.27, [0.12, 0.13, 0.08], 0.1)], { glow: 1 });
+      // The upper lid, with lashes for the girl
+      put(girl ? colors.eye : '#3a251c', [...path([[0.92, 0.5], [1.3, 1.02], [2, 1.3], [2.7, 1.05], [3.15, 0.5]].map(([x, y]) => [x, y * e]), girl ? [0.08, 0.15, 0.2, 0.22, 0.2] : [0.07, 0.12, 0.15, 0.15, 0.1], 0.12), ...(girl ? [line(spot(3.05 * g, 0.66, 0.1), 0.2, spot(3.75 * g, 1.15, 0.12), 0.07, 0.1)] : [])]);
+    }
+    put(colors.hair, path(girl ? [[1, 2.5], [1.6, 2.78], [2.35, 2.82], [3.35, 2.3]] : [[0.9, 2.3], [1.6, 2.5], [2.4, 2.5], [3.35, 2.1]], girl ? [0.16, 0.2, 0.18, 0.06] : [0.24, 0.3, 0.28, 0.1], 0.02));
+  }
+  // A friendly smile
+  const smile = Array.from({ length: 11 }, (_, i) => { const x = -2 + i * 0.4; return [...spot(x, -3.75 + x * x * 0.24, 0), 0.1 + 0.2 * Math.cos((x / 2) * 1.5)]; });
+  put(girl ? colors.lip : '#a5503f', smile.slice(1).map((q, i) => line(smile[i], smile[i][3] * (girl ? 1.1 : 0.8), q, q[3] * (girl ? 1.1 : 0.8), 0.06)), { shine: 0.5 });
+  // The hair: a cap that is cut along the forehead, and its own shape for the girl and the boy
+  const tilt = girl ? add(mul(FH, 0.78), UH, -0.5) : add(mul(FH, 0.7), UH, -0.62);
+  put(colors.hair, [ball(0, 0.75, -0.55, girl ? [5.5, 6.15, 5.85] : [5.3, 5.95, 5.6], 1)], { cut: [...tilt, dot(tilt, h) + (girl ? 1.35 : 0.9)], shine: 1 });
+  if (girl) {
+    put(colors.hair, [line([-1.3, 5.75, 2.5], 1.15, [1.9, 4.7, 4.15], 1.05, 1.1), line([1.9, 4.7, 4.15], 1.05, [4.35, 2.1, 2.7], 0.75, 1), line([4.35, 2.1, 2.7], 0.75, [4.95, -0.3, 1.4], 0.35, 0.8), line([-1.5, 5.6, 2.6], 1.05, [-3.9, 3.5, 3], 0.85, 1.1), line([-3.9, 3.5, 3], 0.85, [-4.95, 0, 1.4], 0.35, 0.8)], { shine: 1 });
+    // A ponytail. It hangs down in every pose and stays above the floor.
+    const over = (q) => { const v = sub(q, h); const free = len(v) < 8.4 ? add(h, unit(add(v, UH, -2.5)), 8.4) : q; return [free[0], free[1], Math.max(free[2], 1.6)]; };
+    const root = on(0, 4.9, -5.1);
+    const out = unit(add(mul(FH, -1), UH, 0.35));
+    const low = unit(add(mul(UP, -1), FH, -0.42));
+    const a1 = add(root, out, 2.6); const a2 = over(add(add(a1, out, 1.1), low, 3.6)); const a3 = over(add(a2, low, 4.8)); const a4 = over(add(add(a3, low, 4), FH, 0.9));
+    put(colors.hair, [cone(root, 1.3, a1, 1.75, 1), cone(a1, 1.75, a2, 2.25, 1.2), cone(a2, 2.25, a3, 1.85, 1.2), cone(a3, 1.85, a4, 0.5, 1)], { shine: 1 });
+    put(colors.tie, [egg(add(root, out, 0.9), [LH, unit(cross(LH, out)), out], [1.75, 1.75, 0.75], 0.2)]);
+  } else {
+    put(colors.hair, [ball(0.2, 4.9, 0.2, [4.7, 2.2, 4.6], 1.5), line([-3.5, 3.9, 3.1], 1.15, [-1, 5.4, 4], 1.7, 1.5), line([-1, 5.4, 4], 1.7, [2.6, 5.3, 3.6], 1.5, 1.5), line([2.6, 5.3, 3.6], 1.5, [4.2, 3.6, 2.2], 0.9, 1.3)], { shine: 1 });
+  }
+  for (const s of sides) {
+    // The front of the foot stays flat when the heel goes up
+    const frame = [s.toe, cross(s.toe, s.top), s.top];
+    const ball = add(add(s.ankle, s.toe, 4.4), s.top, -3.2);
+    const tip = unit(s.tip);
+    const tipTop = unit(cross(cross(tip, s.top), tip)); const up = len(cross(tip, s.top)) > 0.05 && dot(tipTop, s.top) > -0.2 ? tipTop : s.top;
+    const front = [tip, cross(tip, up), up];
+    const heel = add(s.ankle, s.top, -3.2);
+    put(colors.shoe, [egg(add(add(heel, s.toe, 1.7), s.top, 1.95), frame, [3.9, 2.05, 1.75], 1.4), egg(add(add(heel, s.toe, -0.2), s.top, 2.5), frame, [2.4, 2, 2.2], 1.4), egg(add(add(ball, tip, 0.5), up, 1.75), front, [2.9, 2.05, 1.5], 1.6), cone(s.ankle, 2.15, add(s.ankle, unit(sub(s.knee, s.ankle)), 1.6), 2.1, 1.4)]);
+    put(colors.sole, [egg(add(add(heel, s.toe, 1.6), s.top, 0.75), frame, [3.9, 2.25, 0.75], 0.8), egg(add(add(ball, tip, 0.5), up, 0.75), front, [3.1, 2.25, 0.75], 0.8)]);
   }
   return out;
 }
 
 // Simple cones that stand for the whole body when shade is worked out: how dark a spot is, and what lies in the shadow.
 function shadeShapes(p) {
-  const { hip, neck, U, sides, head } = p;
-  const out = [[hip, 5, add(hip, U, 16), 5.6], [head, 5.4, head, 5.4], [sides[0].shoulder, 2.9, sides[1].shoulder, 2.9], [neck, 2.4, head, 2.4]];
-  for (const s of sides) out.push([s.hip, 4.3, s.knee, 3], [s.knee, 3, s.ankle, 2], [s.shoulder, 2.8, s.elbow, 2.1], [s.elbow, 2.1, s.hand, 1.5], [add(s.ankle, s.top, -1), 1.8, add(add(s.ankle, s.top, -1), s.toe, 6), 1.6]);
+  const { hip, waist, neck, chest, sides, head } = p;
+  const out = [[hip, 5, waist, 5.2], [waist, 5.2, add(neck, chest.U, -8), 5.6], [head, 5.4, head, 5.4], [sides[0].shoulder, 2.9, sides[1].shoulder, 2.9], [neck, 2.4, head, 2.4]];
+  for (const s of sides) out.push([s.hip, 4.3, s.knee, 3], [s.knee, 3, s.ankle, 2], [s.shoulder, 2.8, s.elbow, 2.1], [s.elbow, 2.1, add(s.hand, s.d, 2), 1.5], [add(s.ankle, s.top, -1.4), 1.8, add(add(s.ankle, s.toe, 5), s.top, -1.6), 1.5]);
   for (const g of p.gear.solid) if (g.shade) out.push([g.at, g.shade, g.at, g.shade]);
   return out;
 }
 
 // A band that would go through the belly goes around it.
 function aside(p, a, b, g) {
-  const belly = add(p.hip, p.U, 9);
+  const { U } = p.middle;
+  const belly = add(p.hip, U, 9);
   const v = sub(b, a);
   const t = Math.min(1, Math.max(0, dot(sub(belly, a), v) / dot(v, v)));
   const near = add(a, v, t);
   const off = sub(near, belly);
-  const flat = sub(off, mul(p.U, dot(off, p.U)));
-  if (t < 0.02 || t > 0.98 || Math.abs(dot(off, p.U)) > 14 || len(flat) > 6.6) return null;
-  return add(add(add(belly, p.U, dot(off, p.U)), p.F, 5.8), p.L, 4.6 * g);
+  const flat = sub(off, mul(U, dot(off, U)));
+  if (t < 0.02 || t > 0.98 || Math.abs(dot(off, U)) > 14 || len(flat) > 6.6) return null;
+  return add(add(add(belly, U, dot(off, U)), p.middle.F, 5.8), p.middle.L, 4.6 * g);
 }
+
+// Which hands are closed around something
+const HOLDS = { db: [0, 1], db1: [0, 1], dbA: [0], dbB: [1], kb: [0, 1], kbA: [0], kbB: [1], kbup: [0, 1], kbupA: [0], kbrack: [0], bottle: [0, 1], bottles: [0, 1], bottleA: [0], bag: [0, 1], bags: [0, 1], bagA: [0], bagB: [1], towel: [0, 1], towelfoot: [0, 1], rope: [0, 1],
+  bandfoot: [0, 1], bandfootA: [0], bandfootB: [0], bandfootF: [0, 1], bandhigh: [0, 1], kbround: [0, 1], bandahead: [0, 1], bandbehind: [0, 1], bandbehindA: [0], bandhands: [0, 1], bandabove: [0, 1], bandside: [0, 1], bandsides: [0, 1], bandlow: [0, 1], bandtoes: [0, 1], bandback: [0, 1], bandneck: [0, 1], banddog: [0], bandhead: [0, 1] };
 
 // What the person holds or uses.
 function gearOf(p) {
-  const { move, palms, sides } = p;
+  const { move, palms, sides, base, chest, hip, pelvis } = p;
   const mid = mix(palms[0], palms[1], 0.5);
   const solid = [];
   const bands = [];
-  const weight = (at, axis, size = 1) => solid.push({ mesh: 'dumbbell', at, axis, size, shade: 3 });
-  const bell = (at) => solid.push({ mesh: 'kettle', at: add(at, UP, -7.6), axis: UP, size: 1, shade: 4.4 });
-  const flat = move.front ? [1, 0, 0] : [0, 1, 0];
-  const point = (x, z, y = 0) => [x - 50, y, GROUND - z];
-  const feet = sides.map((s) => s.ankle);
+  const both = !/[AB]$|rack|bags/.test(move.prop || ''); // held in the middle with both hands
+  const put = (mesh, at, axis, shade, size = 1, side = both ? base.F : base.L) => solid.push({ mesh, at, axis, shade, size, side });
+  const spot = (x, o, z) => add(add(mul(base.F, x), base.L, o), UP, z); // a place in the room, seen from the person
+  const sole = (k) => add(add(sides[k].ankle, sides[k].toe, 2), sides[k].top, -3);
+  const tied = (from, to, g, r) => { const m = aside(p, from, to, g); if (m) bands.push([from, m, r], [m, to, r]); else bands.push([from, to, r]); };
+  const each = (to, hands = [0, 1]) => hands.forEach((k) => bands.push([palms[k], to(k)]));
+  const g = (k) => (k ? -1 : 1);
   switch (move.prop) {
-    case 'db': palms.forEach((h) => weight(h, flat)); break;
-    case 'db1': weight(mid, UP, 1.15); break;
-    case 'dbB': weight(palms[1], [0, 1, 0]); break;
-    case 'kb': bell(mid); break;
-    case 'kbB': bell(palms[1]); break;
-    case 'bottle': solid.push({ mesh: 'bottle', at: mid, axis: UP, size: 1, shade: 2.4 }); break;
-    case 'bottles': palms.forEach((h) => solid.push({ mesh: 'bottle', at: h, axis: UP, size: 0.9, shade: 2 })); break;
-    case 'bottleA': solid.push({ mesh: 'bottle', at: palms[0], axis: UP, size: 1, shade: 2.4 }); break;
-    case 'bagB': solid.push({ mesh: 'bag', at: add(palms[1], UP, -9), axis: UP, size: 1, shade: 5.4 }); break;
-    case 'bag': solid.push({ mesh: 'bag', at: add(mid, UP, -9), axis: UP, size: 1, shade: 5.4 }); break;
-    case 'bandfoot': palms.forEach((h, i) => { const end = add(feet[i], UP, -2); const m = aside(p, h, end, sides[i].g); if (m) bands.push([h, m], [m, end]); else bands.push([h, end]); }); break;
-    case 'bandahead': palms.forEach((h) => bands.push([h, point(98, 40, h[1] * 0.3)])); break;
-    case 'bandbehind': palms.forEach((h) => bands.push([h, point(2, 40, h[1] * 0.3)])); break;
+    case 'db': palms.forEach((h, k) => put('dumbbell', h, sides[k].th, 3)); break;
+    case 'dbA': case 'dbB': { const k = +(move.prop === 'dbB'); put('dumbbell', palms[k], sides[k].th, 3); break; }
+    case 'db1': put('dumbbell', move.low ? add(mid, UP, -4) : mid, move.across ? base.L : UP, 3, 1.15); break;
+    case 'dbhip': put('dumbbell', add(add(hip, pelvis.F, 7.6), pelvis.U, 1), base.L, 3, 1.15); break;
+    case 'kb': { const way = move.along || (move.swing && move.hang !== 0) ? unit(add(sides[0].d, sides[1].d)) : mul(UP, -1); put('kettle', add(mid, way, 7.6), mul(way, -1), 4.4); break; } // a swing throws it away from the hands
+    case 'kbA': case 'kbB': put('kettle', add(palms[+(move.prop === 'kbB')], UP, -7.6), UP, 4.4); break;
+    case 'kbup': put('kettle', add(mid, UP, 7.4), mul(UP, -1), 4.4); break;
+    case 'kbupA': put('kettle', add(palms[0], UP, 7.4), mul(UP, -1), 4.4); break;
+    case 'kbrack': { const way = unit(add(mul(sides[0].n, -1), sides[0].d, -0.75)); put('kettle', add(palms[0], way, 7.2), mul(way, -1), 4.4, 0.94); break; } // it rests on the back of the forearm
+    case 'kbhip': put('kettle', add(add(hip, pelvis.F, 9.4), pelvis.U, 1), UP, 4.4); break;
+    case 'bottle': put('bottle', mid, UP, 2.4); break;
+    case 'bottles': palms.forEach((h, k) => put('bottle', h, sides[k].th, 2, 0.95)); break;
+    case 'bottleA': put('bottle', palms[0], sides[0].th, 2.4); break;
+    case 'bag': { const way = move.along ? unit(add(sides[0].d, sides[1].d)) : mul(UP, -1); put('bag', add(mid, way, 9), mul(way, -1), 5.4); break; }
+    case 'bags': palms.forEach((h) => put('bag', add(h, UP, -9), UP, 5.4, 0.9)); break;
+    case 'bagA': case 'bagB': put('bag', add(palms[+(move.prop === 'bagB')], UP, -9), UP, 5.4); break;
+    case 'books': palms.forEach((h) => put('books', add(h, UP, -6.5), UP, 3.4, 1, base.F)); break;
+    case 'baghug': put('bag', add(add(p.neck, chest.U, -9), chest.F, 9.6), chest.U, 5.4, 0.95, chest.F); break;
+    case 'baglow': put('bag', add(mid, UP, 5.2), UP, 5.4, 0.9); break; // it lies on both hands
+    case 'baghip': put('bag', add(add(hip, pelvis.F, 8.2), pelvis.U, 1), pelvis.U, 5.4, 0.9, pelvis.F); break;
+    case 'bagknee': put('bag', add(mix(sides[0].knee, sides[1].knee, 0.5), add(mul(base.F, -6), UP, 8.6)), UP, 5.4, 0.85); break;
+    case 'bandfoot': palms.forEach((h, k) => { const at = add(sole(k), base.L, 2 * g(k)); if (move.behind) { const m = add(add(p.neck, chest.F, -6.2), chest.L, 2.4 * g(k)); const low = add(add(hip, pelvis.F, -6.6), pelvis.L, 3 * g(k)); bands.push([h, m], [m, low], [low, add(at, base.F, -2)]); } else tied(h, at, g(k)); }); break;
+    case 'bandfootA': case 'bandfootB': tied(palms[0], sole(+(move.prop === 'bandfootB')), 1); break;
+    case 'bandfootF': palms.forEach((h, k) => tied(h, sole(0), g(k))); break; // both ends under the front foot
+    case 'bandhigh': each(() => spot(18, 52, 92)); break;
+    case 'kbround': { // one hand gives it to the other, in front of the body and behind it
+      const o = palms.map((h) => dot(sub(h, hip), base.L)); const w = Math.min(1, Math.max(0, 0.5 + (o[0] + o[1]) / 6));
+      put('kettle', add(mix(palms[1], palms[0], w), UP, -7.6), UP, 4.4); break;
+    }
+    case 'bandahead': each((k) => spot(48, 2 * g(k), move.tall ?? 56)); break;
+    case 'bandbehind': each((k) => spot(-46, 2 * g(k), move.tall ?? 54)); break;
+    case 'bandbehindA': each(() => spot(-46, 2, move.tall ?? 54), [0]); break;
     case 'bandhands': bands.push([palms[0], palms[1]]); break;
-    case 'bandabove': palms.forEach((h) => bands.push([h, point(72, -4, h[1] * 0.3)])); break;
-    case 'bandankles': bands.push([feet[0], feet[1]]); break;
-    case 'bandknee': { const k = add(sides[1].knee, UP, -3); bands.push([palms[0], k], [k, palms[1]]); break; }
-    case 'bandsides': bands.push([point(2, 34), palms[0]], [palms[1], point(98, 34)]); break;
-    case 'bandright': palms.forEach((h) => bands.push([h, point(98, 42)])); break;
+    case 'bandabove': each((k) => spot(move.far ?? 24, 2 * g(k), 100)); break;
+    case 'bandside': each(() => spot(move.ahead ?? 0, -48, move.tall ?? 54)); break;
+    case 'bandsides': each((k) => spot(-14, 47 * g(k), 54)); break;
+    case 'bandlow': each((k) => spot(-44, 1.5 * g(k), 4)); break; // between the legs to something behind
+    case 'bandankles': bands.push([add(sides[0].ankle, UP, 1.5), add(sides[1].ankle, UP, 1.5), 0.8]); break;
+    case 'bandknees': { // a loop around both legs, just above the knees
+      const ring = [[0, 1], [1, 1], [1, -1], [0, -1]].map(([k, q]) => { const s = sides[k]; const n = unit(cross(pelvis.L, sub(s.hip, s.knee))); return add(add(mix(s.knee, s.hip, 0.2), n, 3.1 * q), pelvis.L, 2.9 * g(k)); });
+      ring.forEach((a, i) => bands.push([a, ring[(i + 1) % 4], 0.8])); break;
+    }
+    case 'bandfeet': bands.push([sole(0), sole(1)]); break;
+    case 'bandseat': bands.push([add(sides[0].ankle, UP, 1), spot(move.box.x - move.box.w / 2 + 2, 6, 3)]); break;
+    case 'bandtoes': each((k) => add(add(sides[move.both ? k : 0].ankle, sides[move.both ? k : 0].toe, 5), sides[move.both ? k : 0].top, -2.6)); break;
+    case 'bandback': { const at = (k) => add(add(add(p.neck, chest.U, -6), chest.F, -4.6), chest.L, 5 * g(k)); bands.push([at(0), at(1), 0.8]); [0, 1].forEach((k) => bands.push([at(k), add(sides[k].hand, UP, -0.6), 0.8])); break; }
+    case 'bandneck': { const at = (k) => add(add(p.neck, chest.L, 4.4 * g(k)), chest.U, 1); [0, 1].forEach((k) => bands.push([at(k), palms[k]], [palms[k], sole(k)])); bands.push([add(at(0), chest.F, -3), add(at(1), chest.F, -3)], [at(0), add(at(0), chest.F, -3)], [at(1), add(at(1), chest.F, -3)]); break; }
+    case 'banddog': bands.push([palms[0], sole(1)]); break;
+    case 'bandhead': each((k) => spot(-47, 2 * g(k), 2)); break;
+    case 'towel': { const way = unit(sub(palms[0], palms[1])); bands.push([add(palms[0], way, 4), add(palms[1], way, -4), 1.25, COLOR.towel]); break; }
+    case 'towelfoot': each(() => sole(0)); bands.forEach((b) => b.push(1, COLOR.towel)); break;
     case 'rope': { // a big round that goes over the head and under the feet
       const r = palms[0][2] - 0.6; const side = (k) => palms[0][1] + (palms[1][1] - palms[0][1]) * k;
       const out = [Math.sin(p.spot), 0, Math.cos(p.spot)];
       const line = Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI; return add([mid[0], side(0.5 - Math.cos(a) * 0.5 * (1 + 0.16 * Math.sin(a))), mid[2]], out, Math.sin(a) ** 0.8 * r); });
       line.slice(1).forEach((q, i) => bands.push([line[i], q])); break;
     }
-    case 'hoop': { const [c, s] = [Math.cos(p.spot), Math.sin(p.spot)]; solid.push({ mesh: 'hoop', at: add(add(p.hip, UP, 6), [c * 7, s * 7, 0]), axis: unit([c * 0.2, s * 0.2, 1]), size: 1 }); break; }
-    case 'bandseat': bands.push([feet[0], point(46, 92)]); break;
+    case 'hoop': { const [c, s] = [Math.cos(p.spot), Math.sin(p.spot)]; put('hoop', add(add(hip, UP, 6), [c * 7, s * 7, 0]), unit([c * 0.2, s * 0.2, 1])); break; }
     default:
   }
   return { solid, bands };
@@ -239,7 +240,7 @@ float sunny(vec3 p){ float r=1., t=1.4; for(int i=0;i<9;i++){ float d=field(p+uK
 const BODY_VERT = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec2 grid;
-uniform mat4 uView; uniform vec4 uShape[40]; uniform int uCount;${SHADE}
+uniform mat4 uView; uniform vec4 uShape[48]; uniform int uCount;${SHADE}
 out vec3 vP; out vec3 vN; out vec2 vS; out float vIn;
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 float shape(int i, vec3 p){ vec4 a=uShape[i*4],b=uShape[i*4+1],c=uShape[i*4+2],d=uShape[i*4+3];
@@ -272,12 +273,12 @@ vec3 lit(vec3 P, vec3 N, vec2 S, vec3 color){
   return c; }
 vec3 screen(vec3 c){ float x=min(c.r,min(c.g,c.b)); float o=(x<.08?x-6.25*x*x:.04)*.4; c-=o; float p=max(c.r,max(c.g,c.b)); if(p>.76){ float n=1.-.0576/(p+.24-.76); c*=n/p; float g=1.-1./(.15*(p-n)+1.); c=mix(c,vec3(n),g); } return mix(c*12.92,1.055*pow(max(c,vec3(1e-4)),vec3(1./2.4))-.055,step(.0031308,c)); }`;
 const BODY_FRAG = `#version 300 es
-precision highp float; in vec3 vP; in vec3 vN; in vec2 vS; in float vIn; uniform vec4 uCut; uniform vec3 uUnder; out vec4 o;${LIGHT}
-void main(){ if(vIn<-1.1) discard; vec3 N=normalize(vN); vec3 c=uColor; if(uCut.w<900.){ float e=dot(vP,uCut.xyz)-uCut.w; e/=fwidth(e)*1.5+1e-5; if(e>.5) discard; if(gl_FrontFacing) N=-N; c=mix(c,uUnder,smoothstep(-.5,.5,e)); } o=vec4(screen(lit(vP,N,vS,c)),1.); }`;
+precision highp float; in vec3 vP; in vec3 vN; in vec2 vS; in float vIn; uniform vec4 uCut; uniform vec3 uUnder; uniform vec4 uBlush[2]; uniform vec3 uRed; uniform float uGlow; out vec4 o;${LIGHT}
+void main(){ if(vIn<-1.1) discard; vec3 N=normalize(vN); vec3 c=uColor; for(int i=0;i<2;i++) if(uBlush[i].w>0.){ vec3 q=vP-uBlush[i].xyz; c=mix(c,uRed,.34*exp(-dot(q,q)/(uBlush[i].w*uBlush[i].w))); } if(uCut.w<900.){ float e=dot(vP,uCut.xyz)-uCut.w; e/=fwidth(e)*1.5+1e-5; if(e>.5) discard; if(gl_FrontFacing) N=-N; c=mix(c,uUnder,smoothstep(-.5,.5,e)); } o=vec4(mix(screen(lit(vP,N,vS,c)),vec3(1.),uGlow),1.); }`;
 const SOLID_VERT = `#version 300 es
 precision highp float; precision highp int; layout(location=0) in vec3 pos; layout(location=1) in vec3 nor; layout(location=2) in vec3 tint;
-uniform mat4 uView; uniform vec4 uPlace; uniform vec3 uAxis;${SHADE} out vec3 vP; out vec3 vN; out vec2 vS; out vec3 vT;
-void main(){ vec3 z=normalize(uAxis), x=normalize(cross(abs(z.y)<.8?vec3(0,1,0):vec3(1,0,0),z)), y=cross(z,x); vec3 p=(x*pos.x+y*pos.y+z*pos.z)*uPlace.w+uPlace.xyz, n=x*nor.x+y*nor.y+z*nor.z;
+uniform mat4 uView; uniform vec4 uPlace; uniform vec3 uAxis; uniform vec3 uSide;${SHADE} out vec3 vP; out vec3 vN; out vec2 vS; out vec3 vT;
+void main(){ vec3 z=normalize(uAxis), x=normalize(cross(dot(uSide,uSide)>.5?uSide:abs(z.y)<.8?vec3(0,1,0):vec3(1,0,0),z)), y=cross(z,x); vec3 p=(x*pos.x+y*pos.y+z*pos.z)*uPlace.w+uPlace.xyz, n=x*nor.x+y*nor.y+z*nor.z;
   vP=p; vN=n; vT=tint; vS=vec2(1.,1.); if(uShades>0) vS=vec2(mix(corner(p,n),1.,.35),sunny(p+n*.9)); gl_Position=uView*vec4(p,1.); }`;
 const SOLID_FRAG = `#version 300 es
 precision highp float; in vec3 vP; in vec3 vN; in vec2 vS; in vec3 vT; out vec4 o;${LIGHT}
@@ -348,6 +349,7 @@ const MESH = {
   bottle: () => join(lathe([[0, -5], [1.8, -5], [2.2, -4.4], [2.2, 3.4], [1.9, 4.6], [1.1, 5.6]], COLOR.bottle, 28), lathe([[1.25, 5.4], [1.25, 7.2], [0, 7.3]], COLOR.cap, 24)),
   hoop: () => lathe(Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * TAU; return [18.5 + 0.95 * Math.cos(a), 0.95 * Math.sin(a)]; }), COLOR.hoop, 64),
   bag: () => join(block(13, 7, 13, 1.6, COLOR.bag), tube(curve([[-3, 0, 6], [-2.2, 0, 9.2], [2.2, 0, 9.2], [3, 0, 6]]), 0.7, COLOR.strap)),
+  books: () => { const one = (y, color) => { const m = block(10, 1.5, 13, 0.4, color); for (let i = 1; i < m.pos.length; i += 3) m.pos[i] += y; return m; }; return join(one(-0.8, COLOR.bottle), one(0.8, COLOR.hoop)); },
 };
 
 let gl = null; let shared = null; let tools = null; let failed = false;
@@ -390,8 +392,8 @@ function net(name, make) {
 const DIST = 333; const LIFT = 14;
 const eyeAt = (yaw, look) => { const [y, e] = [(yaw * Math.PI) / 180, (LIFT * Math.PI) / 180]; return add(look, [Math.sin(y) * Math.cos(e) * DIST, -Math.cos(y) * Math.cos(e) * DIST, Math.sin(e) * DIST]); };
 function frameOf(yaw) { const back = unit(eyeAt(yaw, [0, 0, 0])); const right = unit(cross(UP, back)); return { back, right, up: cross(back, right) }; }
-export const yawOf = (move) => (move.front ? 22 : move.yaw ?? 30);
-const isLow = (move) => move.mat ?? (Math.min(move.a.hip[1], move.b.hip[1]) > 66 && !move.box && !move.wall);
+export const yawOf = (move) => (move.front ? move.face ?? 22 : move.yaw ?? 30);
+const isLow = (move) => move.mat ?? (!move.box && !move.wall && (move.flow || [move.a, move.b]).every((_, i) => bones(move, i).hip[2] < 27));
 
 // How big the picture must be, so the whole movement stays inside. Things that are nearer look bigger, so that is counted too.
 const framed = new Map();
@@ -402,13 +404,13 @@ function framing(move) {
   const see = (p, r) => spots.push([dot(p, right), dot(p, up), DIST / (DIST - dot(p, back)), r]);
   for (const t of (move.flow || [0]).flatMap((_, i) => [0, 0.25, 0.5, 0.75, 1].map((k) => i + k * 0.999))) {
     const p = skeleton(move, t);
-    see(p.head, 8.6); p.palms.forEach((h) => see(h, 3)); see(p.hip, 5); p.sides.forEach((s) => { see(s.knee, 3.5); see(s.elbow, 2.5); see(add(s.ankle, s.toe, 4), 3.4); });
+    see(add(p.head, p.face.U, 1.8), 9.4); p.sides.forEach((q) => see(add(q.hand, q.d, 3), 2.6)); see(p.hip, 5); p.sides.forEach((s) => { see(s.knee, 3.5); see(s.elbow, 2.5); see(add(s.ankle, s.toe, 4), 3.4); });
     if (move.prop === 'rope') for (const way of [1, -1]) gearOf(skeleton(move, t, way)).bands.forEach(([q]) => see(q, 0.7));
-    for (const g of gearOf(p).solid) see(g.at, { dumbbell: 5.5, kettle: 5, bottle: 6, bag: 7, hoop: 19 }[g.mesh] + (g.mesh === 'dumbbell' && g.axis[2] > 0.5 ? 3 : 0));
+    for (const g of gearOf(p).solid) see(g.at, { dumbbell: 5.5, kettle: 5, bottle: 6, bag: 7, books: 7, hoop: 19 }[g.mesh] + (g.mesh === 'dumbbell' && g.axis[2] > 0.5 ? 3 : 0));
   }
   if (isLow(move)) for (const x of [-48, 48]) for (const y of [-13, 13]) see([x, y, 0], 0.5);
-  if (move.box) { const [x, y, w] = move.box; for (const q of [x - 50, x + w - 50]) for (const d of [-10, 10]) for (const z of [0, GROUND - y]) see([q, d, z], 1); }
-  if (move.wall) see([move.wall - 50, 0, 84], 2);
+  if (move.box) { const { x, w, h } = move.box; for (const q of [x - w / 2, x + w / 2]) for (const d of [-10, 10]) for (const z of [0, h]) see([q, d, z], 1); }
+  if (move.wall) for (const d of [-12, 12]) for (const z of [0, 84]) see([move.wall, d, z], 1);
   let [cx, cy, box] = [0, 40, null];
   for (let n = 0; n < 4; n++) {
     box = [1e9, 1e9, -1e9, -1e9];
@@ -444,7 +446,7 @@ export function draw(canvas, move, t, { way = 1, yaw = yawOf(move), sex = 'f', d
   const colors = { ...COLOR, ...(({ top, legs, hair }) => ({ top, legs, hair }))(p.B) };
   if (dark) colors.legs = sex === 'm' ? '#5a648f' : '#5d64c4';
   const { matrix, eye } = viewMatrix(yaw, framing(move), W, H);
-  const shade = new Float32Array(160); const cones = shadeShapes(p).slice(0, 20);
+  const shade = new Float32Array(160); const cones = shadeShapes(p).slice(0, 20); // the shader has room for 20
   cones.forEach(([a, ra, b, rb], i) => shade.set([...a, ra, ...b, rb], i * 8));
   const key = unit([-2.6, -1.9, 3.7]);
   const low = isLow(move);
@@ -456,29 +458,30 @@ export function draw(canvas, move, t, { way = 1, yaw = yawOf(move), sex = 'f', d
   let u = use(tools.floor);
   gl.enable(gl.BLEND); gl.depthMask(false);
   gl.uniform1f(u.uDark, dark ? 1.5 : 1);
-  if (move.box) { const [x, y, w] = move.box; gl.uniform4f(u.uBox, x + w / 2 - 50, 0, w / 2, 10); gl.uniform1f(u.uBoxTall, GROUND - y); } else gl.uniform1f(u.uBoxTall, 0);
+  if (move.box) { const { x, w, h } = move.box; gl.uniform4f(u.uBox, x, 0, w / 2, 10); gl.uniform1f(u.uBoxTall, h); } else gl.uniform1f(u.uBoxTall, 0);
   const fine = quality && H > 260 ? 1 : 0;
   gl.bindVertexArray(tools.ground[fine].vao); gl.drawElements(gl.TRIANGLES, tools.ground[fine].count, gl.UNSIGNED_SHORT, 0);
   gl.disable(gl.BLEND); gl.depthMask(true);
 
   u = use(tools.body);
   gl.bindVertexArray(tools.net[fine].vao);
-  const packed = new Float32Array(160);
-  const paint = ({ color, shapes, cloth = 0, skin = 0, shine = 0, cut }) => {
+  const packed = new Float32Array(192); gl.uniform3fv(u.uRed, linear(colors.blush));
+  const paint = ({ color, shapes, cloth = 0, skin = 0, shine = 0, cut, blush, glow = 0 }) => {
+    gl.uniform4fv(u.uBlush, blush ? blush.flat() : [0, 0, 0, 0, 0, 0, 0, 0]); gl.uniform1f(u.uGlow, glow);
     shapes.forEach((s, i) => packed.set(s, i * 16));
     gl.uniform4fv(u.uShape, packed); gl.uniform1i(u.uCount, shapes.length); gl.uniform3fv(u.uColor, linear(color)); gl.uniform4f(u.uKind, cloth, skin, shine, 0); gl.uniform4fv(u.uCut, cut || [0, 0, 0, 999]); if (cut) gl.uniform3fv(u.uUnder, linear(colors.skin));
     gl.drawElementsInstanced(gl.TRIANGLES, tools.net[fine].count, gl.UNSIGNED_SHORT, 0, shapes.length);
   };
-  parts(p, colors).forEach(paint);
-  p.gear.bands.forEach(([a, b]) => paint({ color: colors.rubber, shapes: [cone(a, 0.62, b, 0.62, 0.5)] }));
+  parts(p, colors, fine).forEach(paint);
+  p.gear.bands.forEach(([a, b, r = 0.62, color = colors.rubber]) => paint({ color, shapes: [cone(a, r, b, r, 0.5)] }));
 
   u = use(tools.solid);
-  const thing = (m, at, axis = UP, size = 1, shine = 1, clear = 0) => { gl.uniform4f(u.uPlace, ...at, size); gl.uniform3fv(u.uAxis, axis); gl.uniform4f(u.uKind, 0, 0, shine, clear); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); };
+  const thing = (m, at, axis = UP, size = 1, shine = 1, clear = 0, side = [0, 0, 0]) => { gl.uniform4f(u.uPlace, ...at, size); gl.uniform3fv(u.uAxis, axis); gl.uniform3fv(u.uSide, side); gl.uniform4f(u.uKind, 0, 0, shine, clear); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); };
   const metal = dark ? '#717a92' : COLOR.metal;
-  p.gear.solid.forEach((g) => thing(net(g.mesh + metal, () => MESH[g.mesh](metal)), g.at, g.axis, g.size));
+  p.gear.solid.forEach((g) => thing(net(g.mesh + metal, () => MESH[g.mesh](metal)), g.at, g.axis, g.size, 1, 0, g.side));
   if (low) thing(net('mat', () => block(96, 27, 1.1, 0.5, COLOR.mat, 2)), [0, 0, -0.55], UP, 1, 0);
-  if (move.box) { const [x, y, w] = move.box; const tall = GROUND - y; thing(net(`box${w}x${tall.toFixed(1)}`, () => block(w, 20, tall, 1.8, COLOR.box)), [x + w / 2 - 50, 0, tall / 2], UP, 1, 0.2); }
-  if (move.wall) { gl.enable(gl.BLEND); gl.depthMask(false); thing(net('wall', () => block(2.4, 46, 86, 1, COLOR.box)), [move.wall + (move.wall > 50 ? 1.6 : -1.6) - 50, 0, 43], UP, 1, 0, 0.45); gl.depthMask(true); gl.disable(gl.BLEND); }
+  if (move.box) { const { x, w, h } = move.box; thing(net(`box${w}x${h}`, () => block(w, 20, h, 1.8, COLOR.box)), [x, 0, h / 2], UP, 1, 0.2); }
+  if (move.wall) { gl.enable(gl.BLEND); gl.depthMask(false); thing(net('wall', () => block(2.4, 40, 86, 1, COLOR.box)), [move.wall + (move.wall > 0 ? 1.2 : -1.2), 0, 43], UP, 1, 0, 0.45); gl.depthMask(true); gl.disable(gl.BLEND); }
   gl.bindVertexArray(null); gl.disable(gl.SCISSOR_TEST);
   const pen = canvas.getContext('2d');
   pen.clearRect(0, 0, W, H); pen.drawImage(shared, 0, 0, W, H, 0, 0, W, H);
@@ -496,17 +499,17 @@ function flat(canvas, p, yaw, dark) {
   const on = (q) => [W / 2 + (dot(q, right) - f.x) * k, H / 2 - (dot(q, up) - f.y) * k];
   const list = [];
   const line = (color, wide, ...points) => list.push({ far: Math.max(...points.map((q) => dot(q, back))), color, wide, points });
-  const { sides, hip, neck, head, U, B } = p;
+  const { sides, hip, waist, neck, head, chest: { U }, B } = p;
   if (isLow(p.move)) line(COLOR.mat, 2, [-46, 0, 0], [46, 0, 0]);
-  if (p.move.box) { const [x, y, w] = p.move.box; const z = (GROUND - y) / 2; line(COLOR.box, z * 2, [x - 50 + z, 0, z], [x + w - 50 - z, 0, z]); }
-  line(B.top, 13, add(neck, U, -5), add(hip, U, 6));
+  if (p.move.box) { const { x, w, h } = p.move.box; const z = Math.min(h, w) / 2; line(COLOR.box, z * 2, [x - w / 2 + z, 0, z], [x + w / 2 - z, 0, z]); }
+  line(B.top, 13, add(neck, U, -5), waist, mix(hip, waist, 0.5));
   line(COLOR.skin, 4.6, neck, head);
   line(COLOR.skin, 11.5, head, add(head, UP, 0.1));
   line(B.hair, 10.5, add(head, U, 2.6), add(head, U, 2.7));
   for (const s of sides) { line(dark ? '#5d64c4' : B.legs, 7.4, s.hip, s.knee, s.ankle); line(COLOR.shoe, 4, s.ankle, add(s.ankle, s.toe, 6)); line(COLOR.skin, 4.4, s.shoulder, s.elbow, s.hand); line(B.top, 6.4, s.shoulder, mix(s.shoulder, s.elbow, 0.4)); }
   const gear = gearOf(p);
-  for (const [a, b] of gear.bands) line(COLOR.rubber, 1.2, a, b);
-  for (const g of gear.solid) line({ bottle: COLOR.bottle, bag: COLOR.bag }[g.mesh] || (dark ? '#717a92' : COLOR.metal), g.mesh === 'bag' ? 12 : g.mesh === 'kettle' ? 9 : 5, add(g.at, g.axis, -4), add(g.at, g.axis, 4));
+  for (const [a, b, r = 0.6, color = COLOR.rubber] of gear.bands) line(color, r * 2, a, b);
+  for (const g of gear.solid) line({ bottle: COLOR.bottle, bag: COLOR.bag, books: COLOR.bottle }[g.mesh] || (dark ? '#717a92' : COLOR.metal), g.mesh === 'bag' ? 12 : g.mesh === 'kettle' ? 9 : 5, add(g.at, g.axis, -4), add(g.at, g.axis, 4));
   pen.clearRect(0, 0, W, H); pen.lineCap = pen.lineJoin = 'round';
   for (const { color, wide, points } of list.sort((a, b) => a.far - b.far)) { pen.strokeStyle = color; pen.lineWidth = wide * k; pen.beginPath(); points.forEach((q, i) => pen[i ? 'lineTo' : 'moveTo'](...on(q))); pen.stroke(); }
   return true;

@@ -22,8 +22,9 @@ let last = 0;
 
 // A small picture of every person that was shown, kept on this device. Drawing the first live picture takes a moment
 // after the app opens, and until then this one is there.
-const SHOTS = 'inshapedaily-figures';
+const SHOTS = 'inshapedaily-figures-3'; // a new number when the poses change, so no old picture is shown
 let shots = {};
+try { localStorage.removeItem('inshapedaily-figures'); localStorage.removeItem('inshapedaily-figures-2'); } catch { /* nothing to remove */ }
 try { shots = JSON.parse(localStorage.getItem(SHOTS)) || {}; } catch { /* starts empty */ }
 const taken = new Set();
 let saving = 0;

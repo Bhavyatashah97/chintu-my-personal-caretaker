@@ -14,21 +14,22 @@ import { gameButton } from './play.js';
 import { whereKept } from './cloud.js';
 
 const nth = (n) => `${n}${n > 3 && n < 21 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
-const daysWord = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
-const range = ([a, b]) => { const long = (d) => dateText(d, { day: 'numeric', month: 'long' }); return a === b ? long(a) : `${a.slice(0, 7) === b.slice(0, 7) ? Number(a.slice(8)) : long(a)} to ${long(b)}`; };
-const KINDS = {
+export const daysWord = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+export const range = ([a, b]) => { const long = (d) => dateText(d, { day: 'numeric', month: 'long' }); return a === b ? long(a) : `${a.slice(0, 7) === b.slice(0, 7) ? Number(a.slice(8)) : long(a)} to ${long(b)}`; };
+export const KINDS = {
   date: ['📅', 'On the same date every month', (p) => (p ? `Around the ${nth(p.date)}` : 'Like the 20th of every month')],
   days: ['🔁', 'After the same number of days', (p) => (p ? `Every ${p.length} days` : 'Like every 28 days')],
   learn: ['🎲', 'The date keeps changing', () => 'The app learns from the dates you mark'],
 };
 
 // How the periods come. The answer decides the next date.
-function openPattern(kind) {
-  const { last } = T.cycleNow() || {};
-  const p = { ...PATTERN, date: last ? Number(last.start.slice(8)) : 1, ...T.profile().cyclePattern, ...(kind && { kind }) };
-  sheet('How your periods come', ({ redraw, close }) => {
+// `other` is for the dates of somebody else: her pattern, the next date with it, and how it is saved.
+export function openPattern(kind, other) {
+  const last = other ? other.last : T.cycleNow()?.last;
+  const p = { ...PATTERN, date: last ? Number(last.start.slice(8)) : 1, ...(other ? other.pattern : T.profile().cyclePattern), ...(kind && { kind }) };
+  sheet(other ? 'How her periods come' : 'How your periods come', ({ redraw, close }) => {
     const change = (name) => (v) => { p[name] = v; redraw(); };
-    const next = T.cycleNow(S.today(), p);
+    const next = other ? other.next(p) : T.cycleNow(S.today(), p);
     const ask = (title, control, hint) => h('section', { class: 'card ask-box' }, h('h2', {}, title), control, hint && h('small', {}, hint));
     return [
       h('div', { class: 'choices' }, Object.entries(KINDS).map(([id, [art, title, hint]]) => pickRow({ on: p.kind === id, art: pic(art), title, hint: hint(), onclick: () => { p.kind = id; redraw(); } }))),
@@ -37,8 +38,8 @@ function openPattern(kind) {
       p.kind === 'days' && ask('Days from one start to the next', stepper(p.length, change('length'), { min: 18, max: 60, label: 'Days', text: daysWord }), 'From the first day of one period to the first day of the next.'),
       ask('How many days does it last?', stepper(p.lasts, change('lasts'), { min: 1, max: 10, label: 'How long it lasts', text: daysWord })),
       p.kind === 'days' && (p.length < 24 || p.length > 38) && h('p', { class: 'note warn' }, 'The usual gap is 24 to 38 days. Please talk to a doctor about it.'),
-      h('div', { class: 'foot stack' }, next && h('div', { class: 'cal-bar next-date', role: 'status' }, pic('🩸'), h('div', {}, h('small', {}, 'Your next period'), h('b', {}, range(next.window)))),
-        button('Save', () => { T.saveProfile({ cyclePattern: { ...p } }); close(); }, { kind: 'primary wide tall', icon: 'check' })),
+      h('div', { class: 'foot stack' }, next && h('div', { class: 'cal-bar next-date', role: 'status' }, pic('🩸'), h('div', {}, h('small', {}, other ? 'Her next period' : 'Your next period'), h('b', {}, range(next.window)))),
+        button('Save', () => { if (other) other.save({ ...p }); else T.saveProfile({ cyclePattern: { ...p } }); close(); }, { kind: 'primary wide tall', icon: 'check' })),
     ];
   }, { full: true, color: 'slim' });
 }
@@ -95,7 +96,7 @@ function careCard({ icon: art, look = '', title, ease = [], foods, tip, doctor }
 }
 
 // The whole cycle as a ring of dots, with someone resting in the middle. Every dot is a day.
-function dial(info, marked, today) {
+export function dial(info, marked, today, who) {
   const n = Math.max(info.length, info.cycleDay);
   const r = Math.min(10.5, 700 / n / 2.55);
   const dots = Array.from({ length: n }, (_, i) => {
@@ -105,7 +106,7 @@ function dial(info, marked, today) {
     const kind = marked.has(day) ? 'on' : day > today && day >= info.window[0] ? 'maybe' : Math.abs(daysBetween(day, info.ovulation)) <= 1 ? 'ovu' : day < today ? 'gone' : '';
     return `${day === today ? `<circle class="halo" cx="${x}" cy="${y}" r="${r + 7}"/>` : ''}<circle class="${kind} ${day === today ? 'now' : ''}" style="--i:${i}" cx="${x}" cy="${y}" r="${day === today ? r + 2 : r}"/>`;
   });
-  return h('div', { class: 'dial-days', role: 'img', 'aria-label': `Day ${info.cycleDay} of about ${info.length}` }, h('span', { html: `<svg viewBox="0 0 260 260">${dots.join('')}</svg>` }), figure('resting', { label: '' }));
+  return h('div', { class: 'dial-days', role: 'img', 'aria-label': `Day ${info.cycleDay} of about ${info.length}` }, h('span', { html: `<svg viewBox="0 0 260 260">${dots.join('')}</svg>` }), figure('resting', { label: '', who }));
 }
 // What the day is, in a few big words
 function heroText(info, today) {
@@ -116,7 +117,7 @@ function heroText(info, today) {
   return h('div', { class: 'hero-text' }, h('span', {}, small), h('b', { class: 'big' }, big), h('span', {}, below));
 }
 // A few hearts that go up slowly
-const floaty = () => h('span', { class: 'floaty', 'aria-hidden': 'true' }, [[8, 24, 11, 0, 18], [24, 16, 14, 4, -14], [70, 18, 13, 7, 16], [86, 26, 12, 2.5, -20], [54, 14, 15, 9, 10]].map(([x, w, t, d, m]) => { const p = pic('💗'); p.style.cssText = `--x:${x}%;--w:${w}px;--t:${t}s;--d:${d}s;--m:${m}px`; return p; }));
+export const floaty = () => h('span', { class: 'floaty', 'aria-hidden': 'true' }, [[8, 24, 11, 0, 18], [24, 16, 14, 4, -14], [70, 18, 13, 7, 16], [86, 26, 12, 2.5, -20], [54, 14, 15, 9, 10]].map(([x, w, t, d, m]) => { const p = pic('💗'); p.style.cssText = `--x:${x}%;--w:${w}px;--t:${t}s;--d:${d}s;--m:${m}px`; return p; }));
 
 export function periodPage(go) {
   const today = S.today();

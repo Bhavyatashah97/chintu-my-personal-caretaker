@@ -1,6 +1,7 @@
 // Every meal has fixed calories, and so has the day. When a food does not fit, the app shows a few ways to make room, and the person picks one.
 import * as S from './store.js';
 import * as T from './state.js';
+import { askNow } from './leftover.js';
 import { h, icon, button, iconButton, sheet, nice, pic, howMuch, calBar } from './ui.js';
 import { SLOTS, PARTS, lessOf, lessTogether, exactFit, rotiCount, isRoti, fitsIn } from './mealplan.js';
 import { addUp, scaled, calories, MORNING_DRINKS } from './foods.js';
@@ -29,6 +30,8 @@ export function waysFor({ food, qty, have = 0, left, items, slot, day, best = 0,
   const from = T.givers(slot, day, round, loans);
   ways.push(...(from.length ? from : T.givers(slot, day, need, loans)).slice(0, ways.length > 3 ? 1 : 2).map((give) => ({ kind: 'meal', give })));
   if (ways.length < 2) ways.push(...bothWays(items, need, foods, slot, day, loans, ways).slice(0, ways.length ? 1 : 2));
+  // First of all: the next meal has that much less
+  ways.sort((a, b) => (b.kind === 'meal') - (a.kind === 'meal'));
   if (!ways.length) ways.push(...items.filter((i) => foods[i.id] && calories(foods[i.id], i.qty) >= need).sort((x, y) => calories(foods[x.id], x.qty) - calories(foods[y.id], y.qty)).slice(0, 2).map((i) => ({ kind: 'out', id: i.id, qty: i.qty })));
   return ways;
 }
@@ -91,7 +94,8 @@ export function applyWay(way, slot, day) {
   const rows = () => T.mealOn(slot, day).rows;
   if (way.changes) { const { ai } = T.mealOn(slot, day); T.saveRows(slot, day, rows().map((r) => { const c = !r.rec && way.changes.find((x) => x.id === r.id); return c ? { ...r, qty: c.to } : r; }), ai); }
   if (way.kind === 'out') T.saveRows(slot, day, rows().filter((r) => r.rec || r.id !== way.id));
-  for (const give of way.gives || (way.give ? [way.give] : [])) T.takeFrom(day, slot, give);
+  const gives = way.gives || (way.give ? [way.give] : []);
+  if (gives.length) T.lend(day, slot, gives.reduce((loans, give) => T.withLoan(loans, give), T.loansOf(slot, day))); // all at once, so what they gave before stays right
 }
 
 // What is in a full meal, with a delete button each, and the waiting food once it fits.
@@ -104,43 +108,81 @@ export function openFull(look, wanted, add) {
     const names = wanted.map((w) => w.food.name).join(', ');
     return [
       calBar('full', now.max - now.left, now.max),
-      h('p', {}, fits ? `Now it fits: ${names}.` : `${names} ${wanted.length > 1 ? 'need' : 'needs'} ${nice(need)} calories. Take something away first.`),
+      h('p', {}, fits ? `Now it fits: ${names}.` : `${names} ${wanted.length > 1 ? 'need' : 'needs'} ${nice(need)} calories. ${now.items.length ? 'Take something away first.' : `Only ${nice(now.left)} are free, so take a smaller amount.`}`),
       h('div', { class: 'lines' }, now.items.map((i) => h('div', { class: 'line' }, pic(i), h('span', { class: 'grow' }, h('b', {}, i.name), h('small', {}, i.note)), h('b', { class: 'num' }, `${nice(i.kcal)} cal`), iconButton('trash', `Delete ${i.name}`, () => { i.remove(); redraw(); }, { class: 'bad' })))),
       button('Add now', () => { close(); add(); }, { kind: 'primary wide tall', icon: 'plus', disabled: !fits }),
     ];
   });
 }
 
-// The foods that block: this meal's, or the whole day's when the day is what is full.
+// The foods of the meal that is full
 export const mealLook = (meal, day) => () => {
-  const room = T.room(meal, day);
-  const slots = room.by === 'day' ? Object.keys(SLOTS) : [meal];
-  return { title: `${room.by === 'day' ? 'The day' : PARTS[meal].name} is full`, left: room.left, max: room.max,
-    items: slots.flatMap((slot) => T.mealOn(slot, day).rows.map((r, n) => ({ id: r.id, icon: r.data.icon, name: r.data.name, note: `${room.by === 'day' ? `${SLOTS[slot].name}, ` : ''}${howMuch(r.data, r.qty)}${r.rec ? '' : ', not eaten yet'}`, kcal: r.data.kcal, remove: () => T.removeRow(slot, day, n) }))) };
+  const { left, max } = T.room(meal, day);
+  return { title: `${PARTS[meal].name} is full`, left, max,
+    items: T.mealOn(meal, day).rows.map((r, n) => ({ id: r.id, icon: r.data.icon, name: r.data.name, note: `${howMuch(r.data, r.qty)}${r.rec ? '' : ', not eaten yet'}`, kcal: r.data.kcal, remove: () => T.removeRow(meal, day, n) })) };
 };
 
-// The only way food is written down as eaten without a tick in the list. Adds all of it, or none and shows how to make room.
-// Food that was planned for this meal is ticked.
+// A meal has more than its calories: something else changed, or more was eaten. The ways to put it right, for food that is eaten only from the other meals.
+export function overWays(slot, day) {
+  const over = T.overOf(slot, day);
+  if (!over) return [];
+  const meal = T.mealOn(slot, day);
+  return waysFor({ food: { kcal: 0 }, qty: 0, left: T.capOf(slot, day) - meal.kcal, items: meal.left.map(({ id, qty }) => ({ id, qty })), slot, day, sure: true });
+}
+// He says how much, and the person picks what to do. Nothing changes without a tap.
+export function openOver(slot, day) {
+  const ways = overWays(slot, day);
+  if (!ways.length) return;
+  const [first] = T.mealOn(slot, day).rows;
+  sheet(PARTS[slot].title, ({ close }) => [
+    h('div', { class: 'way-top' }, pic(T.allFoods()[first.id] || 'thali', 'xl'), h('p', {}, h('b', {}, `${nice(T.overOf(slot, day))} cal over`), '. What shall we do?')),
+    h('div', { class: 'ways' }, ways.map((way) => wayTile(way, null, 0, () => { close(); applyWay(way, slot, day); askNow(day); })))], { color: 'room' });
+}
+// Does something with the food of a day, and asks what the calories need then.
+export function withCare(day, act) { act(); askNow(day); }
+
+// What it takes to write down eaten food in a meal. Food that was planned for this meal is ticked. `add` puts it there, `wish` is there when it does not fit.
+export function eatPlan(list, meal, day) {
+  if (list.every(({ food }) => MORNING_DRINKS.includes(food.id))) meal = 'morning';
+  // The same food was planned, so its place is free: which rows that are
+  const taken = (rows) => list.reduce((all, { food }) => { const at = rows.findIndex((r, n) => !r.rec && food.id && r.id === food.id && !all.includes(n)); return at < 0 ? all : [...all, at]; }, []);
+  const planned = (rows) => { const at = taken(rows); return (r) => at.includes(rows.indexOf(r)); };
+  // A skipped meal that is eaten after all: what is eaten takes the place of its plan
+  const back = () => { if (T.isSkipped(meal, day)) { T.skip(meal, day, false); T.saveRows(meal, day, []); } };
+  const add = (foods = list) => S.together(() => {
+    back();
+    const { rows } = T.mealOn(meal, day);
+    for (const { food, qty } of foods) {
+      const row = { id: food.id, qty, rec: T.logFood(food, qty, meal, day) };
+      const at = rows.findIndex((r) => !r.rec && food.id && r.id === food.id);
+      if (at < 0) rows.push(row); else rows[at] = row;
+    }
+    T.saveRows(meal, day, rows);
+    T.giveBack(meal, day);
+  });
+  const left = () => (T.limited() && meal !== 'morning' ? T.capBack(meal, day) - T.mealOn(meal, day).kcal + T.mealOn(meal, day).rows.filter((r, n, rows) => planned(rows)(r)).reduce((n, r) => n + r.data.kcal, 0) : Infinity);
+  const need = kcalOf(list);
+  if (need <= left() + 1) return { add };
+  const one = list.length === 1;
+  const food = one ? list[0].food : { ...list[0].food, name: list.map((x) => x.food.name).join(', '), kcal: need };
+  const { rows: now } = T.mealOn(meal, day);
+  const items = now.filter((r) => !r.rec && !planned(now)(r)).map(({ id, qty }) => ({ id, qty }));
+  const wish = { food, qty: one ? list[0].qty : 1, left: left(), items, slot: meal, day, sure: !one };
+  const use = (way) => {
+    const foods = way.portion ? [{ food, qty: way.portion }] : list;
+    S.together(() => { back(); applyWay(way, meal, day); add(foods); });
+    return foods;
+  };
+  const look = () => { const now = mealLook(meal, day)(); const { rows } = T.mealOn(meal, day); return { ...now, left: left(), items: now.items.filter((_, n) => !planned(rows)(rows[n])) }; };
+  return { add, wish, use, look };
+}
+// The only way food is written down as eaten without a tick in the list.
+// No meal goes above its calories: when the food does not fit, the person first picks where the calories come from. `done` gets what was really added.
 export function addFoods(list, meal, day = S.today(), { done } = {}) {
   if (!list.length) return false;
-  if (list.every(({ food }) => MORNING_DRINKS.includes(food.id))) meal = 'morning';
-  const wanted = (id) => list.some(({ food }) => food.id && food.id === id);
-  const { rows, left: open } = T.mealOn(meal, day);
-  const same = open.filter((r) => wanted(r.id)).reduce((sum, r) => sum + r.data.kcal, 0);
-  const left = T.room(meal, day).left + same;
-  if (kcalOf(list) > left + 1) {
-    const again = () => addFoods(list, meal, day, { done });
-    const all = { ...list[0].food, name: list.map(({ food }) => food.name).join(', '), kcal: kcalOf(list), unit: 'serving' };
-    if (!openRoom({ food: all, qty: 1, left, items: open.filter((r) => !wanted(r.id)).map(({ id, qty }) => ({ id, qty })), slot: meal, day, sure: true }, (way) => { applyWay(way, meal, day); again(); })) openFull(mealLook(meal, day), list, again);
-    return false;
-  }
-  for (const { food, qty } of list) {
-    const row = { id: food.id, qty, rec: T.logFood(food, qty, meal, day) };
-    const at = rows.findIndex((r) => !r.rec && food.id && r.id === food.id);
-    if (at < 0) rows.push(row); else rows[at] = row;
-  }
-  T.saveRows(meal, day, rows);
-  T.giveBack(meal, day);
-  done?.();
-  return true;
+  const { add, wish, use, look } = eatPlan(list, meal, day);
+  const end = (foods) => { done?.(foods); askNow(day); return true; };
+  if (!wish) { add(); return end(list); }
+  if (!openRoom(wish, (way) => end(use(way)))) openFull(look, list, () => { add(); end(list); });
+  return false;
 }

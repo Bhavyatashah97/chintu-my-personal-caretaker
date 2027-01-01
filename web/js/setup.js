@@ -1,7 +1,8 @@
 // The questions at the start. The same screens are used later in More to change an answer.
 import * as S from './store.js';
 import { h, icon, ask, button, chip, segment, field, numberInput, vegMark, nice, pic, band, pickRow, tickBox, tile, stepBar, ring, count, party, helper, showBad } from './ui.js';
-import { ACTIVITY, CONDITIONS, healthyRange, dailyPlan, bmi } from './health.js';
+import { ACTIVITY, CONDITIONS, FAST, fastStop, healthyRange, dailyPlan, bmi } from './health.js';
+import { fastSteps } from './fastplan.js';
 import { GOALS, WAIST, wayOf } from './goals.js';
 import { CARE } from './care.js';
 import { DIETS, ALLERGIES, likesFor } from './foods.js';
@@ -37,13 +38,22 @@ function bodyRow(d, id, art, title, value, inputs, right) {
 function height(d, redraw) {
   const unit = d.heightUnit || 'cm';
   const [ft, inch] = feet(d.height || 160);
-  const pick = (cm) => { d.height = Math.round(cm * 10) / 10; };
+  const pick = (cm) => { d.height = Math.round(cm * 100) / 100; };
   return bodyRow(d, 'height', '📏', 'Height', () => { if (!d.height) return ''; const [f, i] = feet(d.height); return unit === 'cm' ? `${d.height} cm` : `${f} ft ${i} in`; }, unit === 'cm' ? [[numberInput(d.height, (v) => { d.height = v; }, { 'aria-label': 'Height in centimetres', placeholder: '160', limits: LIMITS.height }), 'cm']]
     : [[numberInput(d.height ? ft : null, (v) => pick((v * 12 + feet(d.height || 152.4)[1]) * 2.54), { 'aria-label': 'Feet', placeholder: '5', class: 'slim', limits: [4, 7, 0, 'feet'] }), 'ft'], [numberInput(d.height ? inch : null, (v) => pick((feet(d.height || 152.4)[0] * 12 + v) * 2.54), { 'aria-label': 'Inches', placeholder: '3', class: 'slim', limits: [0, 11, 0, 'inches'] }), 'in']],
   segment([['cm', 'cm'], ['ft', 'ft in']], unit, (v) => { d.heightUnit = v; redraw(); }, 'Height unit'));
 }
 
-const LIMITS = { age: [18, 100, 0, 'years'], height: [120, 220, 1, 'cm'], weight: [30, 250, 1, 'kg'] };
+// Fast is only there for losing weight, and only for those who can do it safely.
+function howFast(d, redraw) {
+  const lose = wayOf(d.goal) === 'lose';
+  const stop = lose && fastStop(d, d.weight);
+  const pace = d.pace === FAST && (!lose || stop) ? 0.5 : d.pace;
+  return h('section', { class: 'card' }, h('h2', {}, 'How fast?'), segment([[0.25, 'Slow'], [0.5, 'Normal'], ...(lose && !stop ? [[FAST, 'Fast']] : [])], pace, (v) => { d.pace = v; redraw(); }, 'Speed'),
+    h('small', {}, pace === FAST ? 'Up to 1 kg a week. You eat less and move every day, and the app shows you how.' : pace === 0.25 ? '¼ kg a week' : '½ kg a week'), stop && h('small', {}, stop));
+}
+
+export const LIMITS = { age: [15, 100, 0, 'years'], height: [120, 220, 2, 'cm'], weight: [30, 250, 1, 'kg'] };
 const inside = (v, [low, high]) => v >= low && v <= high;
 const range = (what, [low, high, , unit]) => `Your ${what} must be from ${low} to ${high} ${unit}.`;
 const DAY = { sitting: ['🪑', '🪑'], light: ['🚶‍♀️', '🚶‍♂️'], active: ['🏃‍♀️', '🏃‍♂️'], very: ['🏋️‍♀️', '🏋️‍♂️'] };
@@ -61,7 +71,7 @@ export const STEPS = {
     title: 'About you', done: (d, first) => (!d.sex ? 'Please choose woman or man.' : first && !d.job ? 'Please choose your profession.' : first && d.job === 'other' && !d.jobName ? 'Please write your profession.' : ''),
     show: (d, redraw) => [
       field('Your name', h('input', { type: 'text', maxlength: '30', value: d.name || '', autocomplete: 'given-name', oninput: (e) => { d.name = e.target.value.trim(); } })),
-      h('div', { class: 'tiles who', role: 'group', 'aria-label': 'Woman or man' }, [['f', 'Woman'], ['m', 'Man']].map(([id, name]) => tile(d.sex === id, () => { if (d.sex !== id) d.cycle = id === 'f'; d.sex = id; redraw(); }, h('span', { class: 'portrait' }, figure('resting', { still: true, who: id, label: name })), name))),
+      h('div', { class: 'tiles who', role: 'group', 'aria-label': 'Woman or man' }, [['f', 'Woman'], ['m', 'Man']].map(([id, name]) => tile(d.sex === id, () => { if (d.sex !== id) d.cycle = id === 'f'; d.sex = id; redraw(); }, h('span', { class: 'portrait' }, figure('portrait', { still: true, who: id, label: name })), name))),
       (() => {
       const said = h('p', { class: 'job-says', role: 'status' }, typed(d));
       return h('section', { class: 'field job-part', 'aria-labelledby': 'job-title' }, h('span', { id: 'job-title' }, 'Your profession'),
@@ -73,7 +83,7 @@ export const STEPS = {
   },
   body: {
     title: 'Your body',
-    done: (d) => (!d.age ? 'Please write your age.' : d.age < 18 ? 'This app is only for people of 18 or older. Growing bodies need a doctor\'s advice.' : ['age', 'height', 'weight'].filter((what) => !inside(d[what], LIMITS[what])).map((what) => range(what, LIMITS[what]))[0] || ''),
+    done: (d) => (!d.age ? 'Please write your age.' : d.age < LIMITS.age[0] ? 'This app is only for people of 15 or older. Growing bodies need a doctor\'s advice.' : ['age', 'height', 'weight'].filter((what) => !inside(d[what], LIMITS[what])).map((what) => range(what, LIMITS[what]))[0] || ''),
     show: (d, redraw) => {
       if (!openOf.has(d)) openOf.set(d, ['age', 'height', 'weight'].find((what) => !d[what]) || '');
       // During the first questions nothing is saved yet, so only the number goes away.
@@ -110,7 +120,7 @@ export const STEPS = {
           number('🎯', 'Weight you want', [[numberInput(d.goalWeight, (v) => { d.goalWeight = v; }, { 'aria-label': 'Goal weight in kg', placeholder: String(Math.round(way === 'lose' ? Math.max(high, (d.weight || high) - 5) : (d.weight || low) + 3)), limits: LIMITS.weight }), 'kg']]),
           d.goal === 'tone' && [number('📏', 'Waist you want', [[numberInput(d.goalWaist, (v) => { d.goalWaist = v; }, { 'aria-label': 'Goal waist in cm', placeholder: String(WAIST[d.sex] || 80), limits: [50, 180, 1, 'cm'] }), 'cm']]),
             h('p', { class: 'note' }, pic('💡', 's'), h('span', { class: 'grow' }, `Try to stay below ${WAIST[d.sex] || 80} cm. No exercise takes fat only from the belly, it goes from the whole body.`))],
-          GOALS[d.goal].pace ? null : h('section', { class: 'card' }, h('h2', {}, 'How fast?'), segment([[0.25, 'Slow'], [0.5, 'Normal']], d.pace, (v) => { d.pace = v; redraw(); }, 'Speed'), h('small', {}, d.pace === 0.25 ? '¼ kg a week' : '½ kg a week. This is the safe limit.')),
+          GOALS[d.goal].pace ? null : howFast(d, redraw),
         ],
         h('p', { class: 'note' }, pic('💚', 's'), h('span', { class: 'grow' }, `${low} to ${high} kg is healthy for your height.`)),
       ];
@@ -193,6 +203,7 @@ function result(d) {
     h('section', { class: 'card today' }, ring('plan-ring', 1, { size: 220, wide: 20, label: `${nice(plan.target)} calories a day`, inside: [count('plan-cal', plan.target), h('span', {}, 'calories a day')] }),
       h('b', { class: 'title' }, GOALS[wayOf(d.goal) === plan.goal ? d.goal : plan.goal].eat)),
     h('div', { class: 'three' }, box('🛌', 'BMR', nice(plan.bmr), 'cal at rest'), box('🔥', 'You use', nice(plan.tdee), 'cal a day'), box('⚖️', 'BMI', `${Math.round(bmi(d.weight, d.height) * 10) / 10}`, plan.band.label)),
+    fastSteps(plan),
     plan.weeks > 0 && d.goalWeight && h('p', { class: 'note' }, pic('🎯', 's'), h('b', { class: 'grow' }, `${d.goalWeight} kg in about ${plan.weeks} weeks`)),
     [...plan.doctor, ...plan.notes].map((text) => h('p', { class: 'note warn' }, text)),
     h('p', { class: 'muted small center' }, 'These are good estimates, not medical advice.'),

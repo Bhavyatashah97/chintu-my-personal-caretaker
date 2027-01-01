@@ -31,14 +31,16 @@ test('calories are only left over when every meal is chosen or skipped', () => {
 test('the chosen meal gets room for all of it, and the day stays the same', () => {
   begin();
   plan(['breakfast', 'lunch', 'snack', 'dinner']);
-  const all = T.leftOver(day);
+  const left = T.leftOver(day);
+  const all = T.takesLeft('dinner', day);
+  assert.equal(all, Math.min(left, Math.round(400 - T.mealOn('dinner', day).kcal)));
   const target = ['breakfast', 'lunch', 'snack', 'dinner'].reduce((n, s) => n + T.capOf(s, day), 0);
   T.lend(day, 'dinner', T.leftLoans('dinner', day));
   const room = T.capOf('dinner', day) - T.mealOn('dinner', day).kcal;
   assert.ok(room <= all + 1 && room > all - 40, `${room} of ${all}`);
   assert.ok(Math.abs(target - ['breakfast', 'lunch', 'snack', 'dinner'].reduce((n, s) => n + T.capOf(s, day), 0)) < 0.01);
   T.giveBack('dinner', day); // not used, so it goes back
-  assert.ok(Math.abs(T.leftOver(day) - all) < 1);
+  assert.ok(Math.abs(T.leftOver(day) - left) < 1);
 });
 test('nobody who should not count is asked', () => { begin({ conditions: ['eating'] }); plan(['breakfast', 'lunch', 'snack', 'dinner']); assert.equal(T.leftOver(day), 0); });
 test('every mood is saved, and only after a hard one he offers to talk', () => {
