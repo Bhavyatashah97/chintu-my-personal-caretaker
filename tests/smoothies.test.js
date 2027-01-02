@@ -17,7 +17,7 @@ function buildWeekPlan(profile, plan, random) {
 const NEW = {
   breakfast: ['pesarattu', 'ravaidli', 'ragiidli', 'vegseviyan', 'vegappe', 'eggparatha'],
   lunch: ['makkiroti', 'sarsonsaag', 'rajmarice', 'soyaroll'],
-  snack: ['chanasalad', 'fruitbowl', 'pomegranate', 'pear', 'grapes', 'chikki', 'dryfruitladdu', 'sunflowerseeds', 'beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna'],
+  snack: ['fruitbowl', 'pomegranate', 'pear', 'grapes', 'chikki', 'dryfruitladdu', 'sunflowerseeds'],
   dinner: ['makkiroti', 'paneerroll', 'eggroll', 'tomatosoup', 'lemoncoriandersoup'],
 };
 const ALL = [...new Set([...SMOOTHIES, ...Object.values(NEW).flat()])];
@@ -26,14 +26,14 @@ const tabs = (slot, p, target = 1500) => {
   return Object.fromEntries(groupsOf(slot, [...o.main, ...o.light].map((x) => x.food).concat(o.along)));
 };
 
-test('breakfast and snack have a tab with all 11 smoothies, and they are in no other tab', () => {
+test('breakfast has a tab with all 11 smoothies, and they are in no other tab', () => {
   assert.equal(SMOOTHIES.length, 11);
-  for (const target of [1200, 1500, 2300]) for (const slot of ['breakfast', 'snack']) {
+  for (const target of [1200, 1500, 2300]) for (const slot of ['breakfast']) {
     const { Smoothies, ...rest } = tabs(slot, person({ likes: [] }), target);
     assert.deepEqual(Smoothies.map((f) => f.id).sort(), [...SMOOTHIES].sort(), `${slot} ${target}`);
     assert.ok(!Object.values(rest).flat().some((f) => SMOOTHIES.includes(f.id)), slot);
   }
-  assert.ok(!['lunch', 'dinner'].some((slot) => MENU[slot].some((id) => SMOOTHIES.includes(id))));
+  assert.ok(!['lunch', 'snack', 'dinner'].some((slot) => MENU[slot].some((id) => SMOOTHIES.includes(id))));
 });
 
 test('a smoothie is fresh, has no added sugar and no ice, and one glass is the usual amount', () => {
@@ -83,12 +83,11 @@ test('nobody is offered a new food that breaks the diet or an allergy', () => {
   for (const diet of Object.keys(DIETS)) {
     const ids = shown(person({ diet })).map((f) => f.id);
     for (const id of ['eggparatha', 'eggroll']) assert.equal(ids.includes(id), ['egg', 'nonveg'].includes(diet), `${diet} ${id}`);
-    assert.equal(ids.includes('beetcarrotjuice'), diet !== 'jain', diet);
     if (diet === 'vegan') assert.deepEqual(SMOOTHIES.filter((id) => ids.includes(id)), ['soyabananashake']);
   }
   for (const allergy of Object.keys(ALLERGIES)) for (const f of shown(person({ allergies: [allergy] }))) assert.ok(!f.flags.includes(allergy) && !(allergy === 'milk' && f.flags.includes('ghee')), `${allergy} ${f.id}`);
-  assert.ok(tabs('snack', person({ allergies: ['milk', 'nuts'] })).Smoothies.length === 1);
-  assert.ok(!('Smoothies' in tabs('snack', person({ allergies: ['milk', 'soy'] }))));
+  assert.ok(tabs('breakfast', person({ allergies: ['milk', 'nuts'] })).Smoothies.length === 1);
+  assert.ok(!('Smoothies' in tabs('breakfast', person({ allergies: ['milk', 'soy'] }))));
   // A Jain kitchen leaves out onion, ginger and garlic.
   for (const id of ALL.filter((x) => FOOD[x].recipe && allowed(FOOD[x], person({ diet: 'jain' })))) {
     const r = recipeFor(FOOD[id], { diet: 'jain' });

@@ -237,12 +237,12 @@ export function openMeal(slot, day = S.today(), done, extra) {
       return node;
     };
     const menu = () => {
-      const list = fullMenu(who, foods);
-      const mine = list.filter((f) => f.mine && !isRoti(f));
+      const list = fullMenu(who, foods, slot);
+      const mine = list.filter((f) => f.mine && !isRoti(f) && (slot !== 'snack' || !f.meals || f.meals.includes(slot)));
       const groups = tabsOf(list.filter((f) => !f.mine || isRoti(f)), slot);
-      const strong = proteinFoods(groups.filter(([name]) => !CHEAT_TABS.includes(name)).flatMap(([, l]) => l));
+      const strong = slot === 'snack' ? [] : proteinFoods(groups.filter(([name]) => !CHEAT_TABS.includes(name)).flatMap(([, l]) => l));
       // First what goes with this meal: juice, laddus and fruits, or roti and rice. Then food that suits the person's work, then from every part of the menu what helps the goal most.
-      const start = { breakfast: ['abcjuice', 'palakjuice', 'cucumberjuice'], snack: ['coconutladdu', 'dryfruitladdu', 'guava', 'apple'] }[slot] || [...bread, 'roti', 'rice'];
+      const start = { breakfast: ['abcjuice', 'palakjuice', 'cucumberjuice'], snack: ['roastedchana', 'sproutschaat', 'makhana', 'guava'] }[slot] || [...bread, 'roti', 'rice'];
       const first = [...new Set(start)].filter((id) => list.some((f) => f.id === id)).slice(0, slot === 'snack' ? 4 : 2).map((id) => foods[id]);
       const rest = groups.filter(([name]) => !['Roti and rice', 'Teas', 'Juices', 'Have with it', 'Raita', ...CHEAT_TABS].includes(name)).map(([name, l]) => [name, l.filter((f) => suggestable(f, who) && !f.treat)]);
       const helps = (l) => { const top = (who.conditions || []).includes('kidney') ? [] : bestFor(who.goal, l); return top.length ? [...top, ...l.filter((f) => !top.includes(f))] : l; };

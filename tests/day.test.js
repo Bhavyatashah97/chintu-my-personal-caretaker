@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as S from '../web/js/store.js';
 import * as T from '../web/js/state.js';
 import { LIKES, FOOD, MORNING_DRINKS, oilFor, calories } from '../web/js/foods.js';
-import { SLOTS, PARTS, menuFor, groupsOf, mealCalories, makeRoom, amountsFor, mealTotal, lessOf, lessTogether, smallRoti, rotiCount, exactFit } from '../web/js/mealplan.js';
+import { fullMenu, SLOTS, PARTS, menuFor, groupsOf, mealCalories, makeRoom, amountsFor, mealTotal, lessOf, lessTogether, smallRoti, rotiCount, exactFit } from '../web/js/mealplan.js';
 import { waysFor } from '../web/js/limit.js';
 import { howMuch } from '../web/js/ui.js';
 import { addDays } from '../web/js/cycle.js';
@@ -152,7 +152,7 @@ test('a whole month can be filled, copied, saved small and used again', () => {
 test('soya, daliya and khichdi are offered, also when they were not picked as liked', () => {
   begin({ likes: ['paneer'] });
   const menu = (slot) => menuFor(slot, T.profile()).map((f) => f.id);
-  for (const slot of ['breakfast', 'lunch', 'snack', 'dinner']) for (const id of ['soyaboiled', 'soyasaute']) assert.ok(menu(slot).includes(id), `${id} in ${slot}`);
+  for (const slot of ['breakfast', 'lunch', 'dinner']) for (const id of ['soyaboiled', 'soyasaute']) assert.ok(menu(slot).includes(id), `${id} in ${slot}`);
   for (const slot of ['lunch', 'dinner']) for (const id of ['khichdi', 'daliyakhichdi', 'daliyaveg']) assert.ok(menu(slot).includes(id), `${id} in ${slot}`);
   for (const id of ['daliyaveg', 'daliyamilk']) assert.ok(menu('breakfast').includes(id));
   assert.ok(!menuFor('lunch', { ...T.profile(), allergies: ['gluten'] }).some((f) => /daliya/.test(f.id)));
@@ -162,7 +162,8 @@ test('teas are light, hidden when the body should not have them, and chamomile b
   begin();
   for (const id of ['greentea', 'bluepeatea', 'lemongrasstea', 'pudinatea', 'gurhaltea', 'chamomiletea']) {
     assert.ok(FOOD[id].kcal <= 5 && FOOD[id].need.length && FOOD[id].steps.length && FOOD[id].tip, id);
-    assert.ok(menuFor('snack', T.profile()).some((f) => f.id === id), id);
+    assert.ok(fullMenu(T.profile(), T.allFoods(), 'breakfast').some((f) => f.id === id), id);
+    assert.ok(!fullMenu(T.profile(), T.allFoods(), 'snack').some((f) => f.id === id), id); // the snack meal has only real snacks
   }
   assert.ok(['bluepeatea', 'gurhaltea'].every((id) => T.drinksFor().includes(id)));
   assert.ok(!['greentea', 'chamomiletea'].some((id) => T.drinksFor().includes(id)));

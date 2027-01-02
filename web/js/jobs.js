@@ -32,12 +32,12 @@ export const WORK = {
   },
   teach: {
     good: 'Good for teachers', day: 'light', tip: 'Drink water between classes and rest your voice when you can. Very spicy food is hard on it.', from: ['voice', 'standing'],
-    foods: { breakfast: ['idli', 'daliyamilk', 'oatsmilk'], lunch: ['palakkhichdi', 'toordal', 'curdrice'], snack: ['coconutwater', 'orange', 'papaya', 'buttermilk', 'banana'], dinner: ['moongsoup', 'soup', 'dalpalak'] },
+    foods: { breakfast: ['idli', 'daliyamilk', 'oatsmilk'], lunch: ['palakkhichdi', 'toordal', 'curdrice'], snack: ['orange', 'papaya', 'banana', 'curdfruit', 'makhana'], dinner: ['moongsoup', 'soup', 'dalpalak'] },
     moves: ['shoulders', 'look', 'chest', 'toes', 'heels', 'leg'],
   },
   care: {
     good: 'Good for long shifts', day: 'light', tip: 'On night duty eat your meal before midnight. Until 6 in the morning take only something small, like curd, fruit or soup.', from: ['night', 'standing'],
-    foods: { breakfast: ['boiledegg', 'vegsandwich', 'oatsmilk'], lunch: ['daliyaveg', 'toordal', 'matarpaneer'], snack: ['greekcurd', 'apple', 'almonds', 'greentea', 'boiledegg'], dinner: ['soup', 'moongsoup', 'daliyakhichdi'] },
+    foods: { breakfast: ['boiledegg', 'vegsandwich', 'oatsmilk'], lunch: ['daliyaveg', 'toordal', 'matarpaneer'], snack: ['greekcurd', 'apple', 'almonds', 'curdfruit', 'boiledegg'], dinner: ['soup', 'moongsoup', 'daliyakhichdi'] },
     moves: ['shoulders', 'look', 'toes', 'chest', 'heels', 'leg'],
   },
   home: {
@@ -47,7 +47,7 @@ export const WORK = {
   },
   stand: {
     good: 'Good for work on your feet', day: 'light', tip: 'Change how you stand often. Sit down or walk a little in each break.', from: ['standing', 'fibre'],
-    foods: { breakfast: ['daliyaveg', 'moongchilla', 'pohabowl'], lunch: ['chole', 'rajmacurry', 'curdrice'], snack: ['buttermilk', 'roastedchana', 'banana', 'coconutwater', 'peanuts'], dinner: ['dalpalak', 'khichdi', 'moongdalbowl'] },
+    foods: { breakfast: ['daliyaveg', 'moongchilla', 'pohabowl'], lunch: ['chole', 'rajmacurry', 'curdrice'], snack: ['roastedchana', 'banana', 'trailmix', 'orange', 'peanuts'], dinner: ['dalpalak', 'khichdi', 'moongdalbowl'] },
     moves: ['heels', 'leg', 'shoulders', 'look', 'toes', 'lean'],
   },
   drive: {
@@ -57,13 +57,14 @@ export const WORK = {
   },
   labour: {
     good: 'Good for heavy work', day: 'very', tip: 'In the heat drink a cup of water every 20 minutes, also when you are not thirsty.', from: ['heat'],
-    foods: { breakfast: ['sattudrink', 'soyapoha', 'missiroti', 'eggbhurji'], lunch: ['chole', 'rajmacurry', 'soyacurry'], snack: ['sattudrink', 'buttermilk', 'banana', 'nimbupani', 'peanuts'], dinner: ['soyabhurji', 'masoordal', 'soyakhichdi'] },
+    foods: { breakfast: ['sattudrink', 'soyapoha', 'missiroti', 'eggbhurji'], lunch: ['chole', 'rajmacurry', 'soyacurry'], snack: ['sattudrink', 'banana', 'lobiachaat', 'orange', 'peanuts'], dinner: ['soyabhurji', 'masoordal', 'soyakhichdi'] },
     moves: ['shoulders', 'chest', 'wrists', 'look', 'twist', 'lean'],
   },
 };
 
 // Why a food is in a list. Short, and true for every kind of work.
 export const WHY = {
+  curdfruit: 'Protein with fresh fruit', trailmix: 'Protein, easy to carry', lobiachaat: 'Protein and fibre',
   almonds: 'A small handful is enough', apple: 'Easy to carry', banana: 'Quick energy', besanchilla: 'Ready in 12 minutes', boiledegg: 'Protein, easy to carry', buttermilk: 'Cool and light', chanadaltadka: 'Protein and fibre', chole: 'Protein and a lot of fibre',
   coconutwater: 'Light, and it counts as water', curdrice: 'Soft and mild', daliyakhichdi: 'Light, with a lot of fibre', daliyamilk: 'Soft, and it fills you', daliyaveg: 'Fills you for hours', dalpalak: 'Protein and fibre', eggbhurji: 'A lot of protein', greekcurd: 'Small, with a lot of protein',
   greentea: 'Instead of sweet drinks', guava: 'Fills you with few calories', idli: 'Soft and light', khichdi: 'Easy to make after work', makhana: 'Crunchy and light', masoordal: 'Protein for your muscles', matarpaneer: 'A lot of protein', missiroti: 'More protein than plain roti', moongchilla: 'Protein, few calories',

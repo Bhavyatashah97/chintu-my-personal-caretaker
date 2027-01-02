@@ -119,7 +119,7 @@ test('laddus, juices and fruits have their own tabs, and they come first where p
   assert.ok(tab('Juices').length >= 30);
   assert.ok(tab('Fruits').length >= 44);
   assert.ok(tab('Juices').every((f) => JUICE_GOALS.some(([id]) => id === f.good)));
-  assert.ok(names('breakfast').indexOf('Juices') < 3 && names('snack').indexOf('Laddus') < 3 && names('snack').indexOf('Fruits') < 3);
+  assert.ok(names('breakfast').indexOf('Juices') < 3 && names('snack').indexOf('Healthy laddus') < 3 && names('snack').indexOf('Fruits') < 3);
   assert.deepEqual([...names('breakfast')].sort(), [...names('dinner')].sort());
   for (const f of [...tab('Laddus'), ...tab('Juices')]) { const [lo, hi] = amounts(f); assert.ok(lo > 0 && usual(f) <= hi, f.id); assert.ok(f.kcal > 15 && f.kcal < 170, `${f.id} ${f.kcal}`); }
 });

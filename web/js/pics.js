@@ -70,6 +70,8 @@ const FOODS = new Set(`
   wheybananashake wheyoats
   tandoorichaap seitanfry chaapmasala palakchaap valusal bhattdal pithla threebeans moringadal tofufriedrice lentilpastabowl fishbiryani prawnbiryani
   proteinroti soyaparatha tofuparatha proteinpancake wheypancake peanutoats rajgiraporridge falafel matarchaat soyabhel seedmix hempseeds chaasprotein
+  roastedkabuli cholechaat lobiachaat rajmachaat roastedmoong roastedbhatt makhanapeanuts trailmix curdfruit fruitseedbowl vegcurddip applepb datespb
+  paneerfruit paneertomato
   milkpowdershake sattumilk duckeggs eggveggies chickenwrap chickenlegs chickenbroccoli chickensukka batertandoori muttonboti muttonchops duckcurry
   saaggosht keemamatar muttonlivermasala katlacurry hilsacurry mathicurry clamsukka oystermasala lobstermasala pomfrettawa surmaitawa rawastikka
   basalemon tilapiatawa nethilifry bombiltawa adrakgudkadha ajwaingudkadha tilgudkadha suvawater

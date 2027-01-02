@@ -174,7 +174,7 @@ export const CARE = {
     less: ['Sweets, cold drinks and fruit juice.', 'White rice, white bread and maida. Keep the bowl small.'],
     also: ['Eat at the same times every day.', 'Walk after meals.'],
     doctor: 'If you take insulin or tablets, ask your doctor before you eat less or exercise more. Your sugar can fall too low.',
-    from: ['diabetes'], avoid: ['adrakgudkadha', 'ajwaingudkadha', 'tilgudkadha', 'freshkhajoor', 'chocolatesandwich', 'carrotraisinsalad', 'dates', 'raisins', 'nimbupani', 'datealmondshake', 'mangocurdsmoothie', 'beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna', 'chikki', 'dryfruitladdu', 'anjeer', 'gudpiece', 'breadjam', 'imlichutney', ...SUGARY],
+    from: ['diabetes'], avoid: ['datespb', 'adrakgudkadha', 'ajwaingudkadha', 'tilgudkadha', 'freshkhajoor', 'chocolatesandwich', 'carrotraisinsalad', 'dates', 'raisins', 'nimbupani', 'datealmondshake', 'mangocurdsmoothie', 'beetcarrotjuice', 'kokumsharbat', 'belsharbat', 'aampanna', 'chikki', 'dryfruitladdu', 'anjeer', 'gudpiece', 'breadjam', 'imlichutney', ...SUGARY],
   },
   heart: {
     name: 'Heart or blood pressure', icon: '❤️', short: 'Heart or BP',

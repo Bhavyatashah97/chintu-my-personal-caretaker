@@ -471,7 +471,7 @@ test('breakfast shows protein dishes first and the week is built on them', () =>
 
 test('every meal offers its protein dishes, also when they were not ticked as liked', () => {
   const p = person({ likes: [] });
-  const has = { lunch: ['soyacurry', 'soyamatar', 'soyapulao', 'chole', 'matarpaneer', 'rajmacurry', 'toordal', 'bhindi'], snack: ['sproutschaat', 'greekcurd', 'kalachanachaat', 'roastedchana', 'buttermilk', 'sattudrink'], dinner: ['soyabhurji', 'palaksoya', 'tofusabzi', 'dalpalak', 'moongdalbowl', 'laukisabzi', 'palakpaneer'] };
+  const has = { lunch: ['soyacurry', 'soyamatar', 'soyapulao', 'chole', 'matarpaneer', 'rajmacurry', 'toordal', 'bhindi'], snack: ['sproutschaat', 'greekcurd', 'kalachanachaat', 'roastedchana', 'lobiachaat', 'sattudrink'], dinner: ['soyabhurji', 'palaksoya', 'tofusabzi', 'dalpalak', 'moongdalbowl', 'laukisabzi', 'palakpaneer'] };
   for (const [slot, ids] of Object.entries(has)) {
     const shown = menuFor(slot, p).map((f) => f.id);
     for (const id of ids) assert.ok(shown.includes(id), `${slot} ${id}`);

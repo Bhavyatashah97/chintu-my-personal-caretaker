@@ -1,6 +1,6 @@
 // Builds the weekly diet plan only from foods the person said they like.
 import { JUICE_GOALS } from './juices.js';
-import { MORNING_DRINKS, HERB_TEAS, SMOOTHIES, FOOD, FOODS, allowed, suggestable, addUp, scaled, calories, isRice, SPOONS } from './foods.js';
+import { MORNING_DRINKS, HERB_TEAS, SMOOTHIES, FOOD, FOODS, allowed, suggestable, addUp, scaled, calories, isRice, SPOONS, cookable } from './foods.js';
 import { MORE_DISHES, MORE_SIMPLE } from './morefoods.js';
 import { NEW_DISHES, NEW_FRUITS } from './newfoods.js';
 import { clash } from './care.js';
@@ -366,7 +366,7 @@ export const MOST = 6; // foods in one meal
 export const MENU = {
   breakfast: [...new Set([...BREAKFAST.flat().filter((id) => !['roti', 'banana'].includes(id)).sort((a, b) => WITH.includes(a) - WITH.includes(b)), 'soyaboiled', 'ragimilk', ...SMOOTHIES, 'milk', 'soymilk', 'chai', 'chainosugar', 'coffee', 'boiledegg', 'flax', 'chia', 'raisins'])],
   lunch: [...GRAINS, ...MAINS.lunch, ...SABZI.lunch, ...WHOLE.lunch, ...ROLLS.lunch, 'curd', 'raita', 'buttermilk', 'salad'],
-  snack: ['soyaboiled', 'soyasaute', 'sproutschaat', 'greekcurd', 'kalachanachaat', 'chanasalad', 'roastedchana', 'sattudrink', 'makhana', 'apple', 'banana', 'guava', 'papaya', 'orange', 'watermelon', 'mango', 'pomegranate', 'pear', 'grapes', 'fruitbowl', 'almonds', 'peanuts', 'walnuts', 'milkwalnut', 'pumpkinseeds', 'sunflowerseeds', 'dates', 'dryfruitladdu', 'chikki', 'sweetpotato', 'dhokla', 'boiledegg', 'buttermilk', 'coconutwater', 'nimbupani', ...COOLERS, 'amla', 'chia', ...SMOOTHIES, 'greentea', 'bluepeatea', 'lemongrasstea', 'pudinatea', 'gurhaltea', 'chamomiletea', 'blackcoffee'],
+  snack: ['roastedchana', 'makhana', 'sproutschaat', 'kalachanachaat', 'greekcurd', 'sattudrink', 'soyanuts', 'lobiachaat', 'roastedmoong', 'makhanapeanuts', 'trailmix', 'curdfruit', 'fruitseedbowl', 'paneerfruit', 'paneertomato', 'applepb', 'seedmix', 'boiledpeanuts', 'apple', 'banana', 'guava', 'papaya', 'orange', 'watermelon', 'mango', 'pomegranate', 'pear', 'grapes', 'fruitbowl', 'almonds', 'peanuts', 'walnuts', 'pumpkinseeds', 'sunflowerseeds', 'dates', 'dryfruitladdu', 'peanutladdu', 'sattuladdu', 'makhanaladdu', 'chikki', 'sweetpotato', 'boiledegg', 'amla', 'chia'],
   dinner: [...GRAINS, ...MAINS.dinner, ...SABZI.dinner, ...LIGHT.dinner, ...CHILLA, ...ROLLS.dinner, ...WHOLE.dinner, 'boiledegg', 'salad'],
 };
 export function menuFor(slot, profile, all = FOOD) {
@@ -558,22 +558,33 @@ const MOVED = { Sandwiches: ['vegsandwich', 'paneersandwich', 'tofusandwich', 'e
 export const sandwichKind = (f) => (f.grill || f.id === 'grilledsandwich' ? 'Grilled' : 'Not grilled');
 const tabOf = (f) => (isBread(f.id) ? 'Roti and rice' : Object.keys(MOVED).find((name) => MOVED[name].includes(f.id)) || tabBefore(f));
 const tabBefore = (f) => (isBread(f.id) ? 'Roti and rice' : f.group || (HERB_TEAS.includes(f.id) ? 'Teas' : LIGHT.dinner.includes(f.id) ? 'Soups' : KINDS.find(([, is]) => is(f))[0]));
-export function fullMenu(profile, all = FOOD) {
+// The snack meal is the exception, asked for on 2 January 2027: only real, healthy snacks there, never a breakfast, lunch or dinner dish.
+const isGroup = (name) => (f) => f.group === name || (name === 'Fruits' && tabOf(f) === 'Fruits');
+const SNACK_TABS = [
+  ['Protein snacks', ['roastedchana', 'sproutschaat', 'kalachanachaat', 'cholechaat', 'lobiachaat', 'rajmachaat', 'matarchaat', 'peanutchaat', 'sproutsbhel', 'soyabhel', 'soyanuts', 'roastedbhatt', 'roastedkabuli', 'roastedmoong', 'edamame', 'greekcurd', 'curdnutsbowl', 'curdfruit', 'fruitseedbowl', 'vegcurddip', 'paneercubes', 'lowfatpaneer', 'paneerfruit', 'paneertomato', 'trailmix', 'hummus', 'sattudrink', 'boiledegg', 'eggchaat']],
+  ['Fruits', isGroup('Fruits')],
+  ['Healthy laddus', isGroup('Laddus')],
+  ['Roasted snacks', ['roastedchana', 'makhana', 'makhanapeanuts', 'roastedkabuli', 'roastedmoong', 'roastedbhatt', 'soyanuts', 'chanajor', 'popcorn', 'murmurachivda', 'pohachivda', 'khakhra', 'bhutta', 'sweetpotato']],
+  ['Seeds and nuts', ['almonds', 'walnuts', 'peanuts', 'boiledpeanuts', 'cashews', 'pista', 'mixednuts', 'trailmix', 'applepb', 'datespb', 'seedmix', 'pumpkinseeds', 'sunflowerseeds', 'hempseeds', 'til', 'flax', 'chia', 'dates', 'raisins', 'anjeer', 'chikki']],
+].map(([name, what]) => [name, Array.isArray(what) ? (f) => what.includes(f.id) : what]);
+export const isSnack = (f) => !f.treat && SNACK_TABS.some(([, is]) => is(f));
+export function fullMenu(profile, all = FOOD, slot) {
   const no = profile.dislikes || [];
   const herbal = (f) => MORNING_DRINKS.includes(f.id) && !HERB_TEAS.includes(f.id);
-  return Object.values(all).filter((f) => !herbal(f) && f.id !== 'icecup' && allowed(f, profile) && !no.includes(f.id) && (f.mine || !clash(f.id, profile.conditions || [])));
+  return Object.values(all).filter((f) => (slot !== 'snack' || f.mine || isSnack(f)) && !herbal(f) && f.id !== 'icecup' && allowed(f, profile) && !no.includes(f.id) && (f.mine || !clash(f.id, profile.conditions || [])));
 }
 // The foods of the menu in their tabs. In Junk food the best loved come first and the homemade ones last.
 const LOVED = ['pizza', 'burgerveg', 'pastared', 'noodles', 'momosveg', 'fries', 'pavbhaji', 'panipuri', 'samosa'];
 const goalNo = (f) => JUICE_GOALS.findIndex(([id]) => id === f.good);
 const loved = (f) => (f.home ? 99 : LOVED.includes(f.id) ? LOVED.indexOf(f.id) : 50);
 // Every meal has the same menu. What people often eat in that meal only comes first.
-const COMES_FIRST = { breakfast: ['Breakfast dishes', 'Juices', 'Fruits'], snack: ['Snacks', 'Laddus', 'Fruits'] };
+const COMES_FIRST = { breakfast: ['Breakfast dishes', 'Juices', 'Fruits'] };
 // Foods where at least a fifth of the energy is protein, and a serving has 7 g or more. The most protein stands first.
 // Food from the kitchen comes first, protein powders last.
 const powder = (f) => Object.keys(f.ing || {}).some((k) => /^(whey|plant|pea|soy)[a-z]*powder$/.test(k));
 export const proteinFoods = (foods) => foods.filter((f) => !f.better && f.protein >= 7 && (f.protein * 4) / f.kcal >= 0.2).sort((a, b) => powder(a) - powder(b) || b.protein - a.protein);
 export function tabsOf(foods, slot) {
+  if (slot === 'snack') return SNACK_TABS.map(([name, is]) => [name, foods.filter((f) => !f.treat && is(f)).sort((a, b) => (name === 'Protein snacks' ? b.protein - a.protein : 0))]).filter(([, list]) => list.length);
   const tabs = new Map(TABS.map((name) => [name, []]));
   for (const f of foods) tabs.get(tabOf(f)).push(f);
   tabs.get('Junk food').sort((a, b) => loved(a) - loved(b));
