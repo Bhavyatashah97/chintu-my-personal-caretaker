@@ -78,8 +78,8 @@ export function moments(bell, day) {
   add('goal', dinner - 60);
   add('walk', dinner + 75);
   add('night', bed - 30);
-  const own = (bell.own || []).filter((o) => !o.day || o.day === day);
-  for (const o of own) if (!o.med) add(`own:${o.id}`, minutes(o.time));
+  const own = (bell.own || []).filter((o) => comesOn(o, day));
+  for (const o of own) if (!o.med) add(`own:${o.id}`, ringAt(o));
   for (const time of new Set(own.filter((o) => o.med).map((o) => o.time))) add(`medicine:${time.replace(':', '')}`, minutes(time)); // the onesof the same time come together
   const kept = list.filter((m) => allowed(bell, m.id) && (['own', 'medicine'].includes(kind(m.id)) || (m.at < bed && (m.at >= wake - 5 || m.id === 'workout'))));
   const sure = kept.filter((m) => ['own', 'medicine'].includes(kind(m.id)));
@@ -119,6 +119,15 @@ export function place(bell, now) {
 }
 
 // ---------- what is said ----------
+// An own reminder comes every day, only on `day`, or every `each` days from the day `from`. `ahead` is how many minutes before its time it rings.
+export const comesOn = (o, day) => (o.each ? day >= o.from && (number(day) - number(o.from)) % o.each === 0 : !o.day || o.day === day);
+export const ringAt = (o) => Math.max(0, minutes(o.time) - (o.ahead || 0));
+const spoken = (time) => { const [hour, min] = time.split(':').map(Number); return `${hour % 12 || 12}:${String(min).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`; };
+export function ownWords(o) {
+  if (o.about === 'plan') return `choose your meals for the next ${o.each === 7 ? '7' : '3'} days and buy the things in advance, so you stay on track.`;
+  if (o.about === 'shop') return `shopping at ${spoken(o.time)}. Take your list with you.`;
+  return o.text;
+}
 // An own reminder, in other words every day. The app uses the same ones.
 export const REMIND = ['{name}, it is time: {what}', 'Time for this now: {what}', 'Do not forget, {name}: {what}', 'I remembered it for you: {what}', 'Ready, {name}? {what}', 'Ding ding, {name}! {what}', 'This one is important to you, {name}: {what}', 'Your little garlic remembers: {what}', 'Now is a good moment, {name}: {what}', 'Quick, before you forget: {what}', 'Look at the time, {name}! {what}', 'I kept this safe for you: {what}', 'Small job, big smile: {what}', 'Next on your list, {name}: {what}', 'Hello {name}, here is your reminder: {what}'];
 export function remindText(what, name, n = 0) {
@@ -138,7 +147,7 @@ export function decide(bell, spot, now) {
   const id = kind(spot.id);
   if (id === 'own') {
     const own = (bell.own || []).find((o) => `own:${o.id}` === spot.id);
-    return own && said[spot.id] !== 'yes' && !(did.own || []).includes(own.id) ? { topic: 'own', text: remindText(own.text, bell.name, number(spot.day) + (spot.tries || 0) + bell.own.indexOf(own)) } : null;
+    return own && said[spot.id] !== 'yes' && !(did.own || []).includes(own.id) ? { topic: 'own', text: remindText(ownWords(own), bell.name, number(spot.day) + (spot.tries || 0) + bell.own.indexOf(own)) } : null;
   }
   if (id === 'medicine') {
     const mine = (bell.own || []).filter((o) => o.med && `medicine:${o.time.replace(':', '')}` === spot.id);

@@ -3,7 +3,7 @@
 import { herNear } from './herperiod.js';
 import { atBooks } from './study.js';
 import { findings } from './insight.js';
-import { remindText } from './moments.mjs';
+import { comesOn, ownWords, remindText, ringAt } from './moments.mjs';
 import * as S from './store.js';
 import * as T from './state.js';
 import { FOOD, allowed } from './foods.js';
@@ -43,6 +43,14 @@ export function addOwn({ text, time, day, med }, old) {
   const mine = { id: S.newId(), text, time, ...(day && { day }), ...(med && { med }) };
   saveSettings({ own: own.some((r) => r.id === old) ? own.map((r) => (r.id === old ? mine : r)) : [...own, mine] });
 }
+// The two reminders about shopping: `plan` (choose the meals and buy ahead) and `shop` (the time of going, it rings 10 minutes before). null takes one away.
+export const AHEAD = 10;
+export const shopCare = (about) => settings().own.find((r) => r.about === about && (!r.day || r.day >= careDay())) || null;
+export function saveShopCare({ plan, shop }) {
+  const one = (about, text, x) => x && { id: S.newId(), about, text, time: x.time, ...(x.each ? { each: x.each, from: x.from } : { day: x.from }), ...(about === 'shop' && { ahead: AHEAD }) };
+  saveSettings({ own: [...settings().own.filter((r) => !r.about && (!r.day || r.day >= careDay())), one('plan', 'Plan my meals', plan), one('shop', 'Go shopping', shop)].filter(Boolean) });
+}
+const ringMin = (r) => { const at = ringAt(r); return clock(Math.floor(at / 60), at % 60); };
 // The day on which this time comes next
 export function nextDay(time, now = new Date()) {
   const at = new Date(now);
@@ -165,8 +173,8 @@ const LOVE = [
 // `now` may come right after another message. `hush` never goes into a system message, because others can see the screen.
 const RULES = [
   { id: 'own', group: 'own', now: true, gap: 30, times: 3, when: (s) => {
-    const due = s.set.own.find((r) => (!r.day || r.day === s.day) && !s.done.own.includes(r.id) && between(s, minutesOf(r.time), minutesOf(r.time) + 180) && !((s.snooze[`own-${r.id}`] || 0) > s.now) && spoke(s, `own-${r.id}`, { gap: 30, times: 3 }));
-    return due && { id: `own-${due.id}`, pose: 'plan', text: remindText(due.text, s.name, s.dayNo), do: [['Done', 'own', due.id], LATER] };
+    const due = s.set.own.find((r) => comesOn(r, s.day) && !s.done.own.includes(r.id) && between(s, ringMin(r), ringMin(r) + (r.about === 'shop' ? 60 : 180)) && !((s.snooze[`own-${r.id}`] || 0) > s.now) && spoke(s, `own-${r.id}`, { gap: 30, times: 3 }));
+    return due && { id: `own-${due.id}`, pose: 'plan', text: remindText(ownWords(due), s.name, s.dayNo), do: [...(due.about === 'shop' ? [['Show my list', 'shoplist']] : due.about === 'plan' ? [['Plan my food', 'open', 'food']] : []), ['Done', 'own', due.id], LATER] };
   } },
 
   { id: 'cheer-water', group: 'water', now: true, short: true, when: (s) => s.water.ml >= s.water.goal && s.water.ago < 3 && { pose: 'cheer', text: one(s, 'cheer-water', ['Yay! All the water for today is done!', `Glug glug, done! ${big(`${hey(s)}you did it!`)}`]) } },

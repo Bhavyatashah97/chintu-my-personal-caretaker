@@ -174,7 +174,7 @@ const DOINGS = {
     now: true, rings: true,
     check: (a) => { const r = ownNow().find((x) => x.id === a.id) || reminderCalled(a.text); return r && isTime(a.time) && r.time !== a.time ? { id: r.id, text: r.text, time: a.time, was: r.time } : null; },
     line: (a) => ['🔔', a.text, `${C.timeText(a.was)}, now ${C.timeText(a.time)}`],
-    run: (a) => { const { own } = C.settings(); C.saveSettings({ own: own.map((r) => (r.id === a.id ? { ...r, time: a.time, ...(r.day && { day: C.nextDay(a.time) }) } : r)) }); },
+    run: (a) => { const { own } = C.settings(); C.saveSettings({ own: own.map((r) => (r.id === a.id ? { ...r, time: a.time, ...(r.day && !r.about && { day: C.nextDay(a.time) }) } : r)) }); },
   },
   unremind: {
     check: (a) => { if (low(a.text) === 'all') return ownNow().length ? { all: true } : null; const r = reminderCalled(a.text); return r && { id: r.id, text: r.text, time: r.time }; },

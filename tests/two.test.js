@@ -6,11 +6,13 @@ import * as T from '../web/js/state.js';
 import { FOOD, FOODS, LIKES } from '../web/js/foods.js';
 import { heardRight } from '../web/js/listen.js';
 import { readFoods } from '../web/js/coach.js';
-import { needOf, shopFor, SHOPS } from '../web/js/shoplist.js';
-import { toCook } from '../web/js/shopping.js';
+import { needOf, shopFor, SHOPS, thingNames } from '../web/js/shoplist.js';
+import { listText, toCook } from '../web/js/shopping.js';
 import { praise, weekReport } from '../web/js/report.js';
 import { setsByDay, strengthOf } from '../web/js/strength.js';
 import { PARTS, SETS_BY_LEVEL, fillPart, minutesFor, restFor, suggestFor } from '../web/js/exercises.js';
+import { saveShopCare, settings } from '../web/js/caring.js';
+import { comesOn, decide, moments, ownWords } from '../web/js/moments.mjs';
 import { addDays } from '../web/js/cycle.js';
 
 const today = S.today();
@@ -60,6 +62,7 @@ test('the shopping list adds up the same things for all days and people', () => 
   for (const key of ['atta', 'milk', 'egg', 'banana']) assert.ok(Math.abs(two[key].grams - 2 * one[key].grams) < 0.01, key);
   assert.equal(new Set(list(1).map((t) => t.name.toLowerCase())).size, list(1).length, 'nothing stands there twice');
   assert.ok(list(1).every((t) => SHOPS[t.at]));
+  assert.ok(!list(1).some((t) => /haldi|jeera|masala|oil|ghee|salt/i.test(t.name)), 'no spices and nothing every kitchen has');
 });
 test('food that was eaten or skipped is not bought again', () => {
   begin();
@@ -104,4 +107,42 @@ test('the sets follow the level, and the part still takes its time', () => {
     const time = items.reduce((n, i) => n + minutesFor(i), 0);
     assert.ok(time > 26 && time < 32, `${level} ${goal} ${part} ${time}`);
   }
+});
+
+test('the shopping list says for which dish and day each thing is', () => {
+  const f = (id) => ({ food: FOOD[id], qty: 1 });
+  const all = shopFor([{ day: '2027-01-04', items: [f('tofusalad'), f('toordal')] }, { day: '2027-01-05', items: [f('tofusalad')] }], veg).flatMap((s) => s.items);
+  const of = (key) => all.find((t) => t.key === key).dishes;
+  assert.deepEqual(of('capsicum'), { [FOOD.tofusalad.name]: ['2027-01-04', '2027-01-05'] });
+  assert.deepEqual(of('toor'), { [FOOD.toordal.name]: ['2027-01-04'] });
+  assert.ok(all.every((t) => Object.keys(t.dishes).length));
+});
+
+test('an own shopping list: names to tap fit the person, amounts are shared', () => {
+  assert.ok(!thingNames('', veg).some((n) => /egg|chicken/i.test(n)) && thingNames('chick', veg).length === 0 && !thingNames('egg', veg).includes('Egg'));
+  assert.ok(thingNames('chick', { ...veg, diet: 'nonveg' }).includes('Chicken'));
+  assert.ok(!thingNames('', { ...veg, diet: 'vegan' }).some((n) => /^(Curd|Paneer|Toned milk)$/.test(n)));
+  assert.ok(thingNames('car', veg).includes('Carrot') && thingNames('shim', veg).includes('Capsicum'));
+  assert.equal(listText([], [{ name: 'Carrot', much: '1 kg' }, { name: 'Soap' }], 'today'), 'Shopping list, today\n\n- Carrot: 1 kg\n- Soap');
+});
+
+test('no dish puts a spice on the shopping list, besan, rava, soya and paneer stay', () => {
+  const names = new Set(FOODS.flatMap((food) => shopFor([{ day: today, items: [{ food, qty: 1 }] }], { ...veg, diet: 'nonveg' })).flatMap((s) => s.items.map((t) => t.name)));
+  assert.deepEqual([...names].filter((n) => /haldi|jeera|masala|hing|ajwain|\brai\b|elaichi$|chutney|^oil|ghee|^sugar$|salt|pepper|\bsauce\b|yeast|ginger|curry leaves/i.test(n)), []);
+  for (const n of ['Besan', 'Suji (rava)', 'Soya chunks', 'Paneer', 'Carrot', 'Capsicum', 'Toor dal']) assert.ok(names.has(n), n);
+});
+test('reminders to plan ahead and to go shopping come on the right days, shopping 10 minutes before', () => {
+  begin();
+  saveShopCare({ plan: { time: '19:00', from: '2027-01-04', each: 3 }, shop: { time: '18:00', from: '2027-01-09', each: 7 } });
+  const own = settings().own;
+  const [plan, shop] = own;
+  assert.deepEqual(['2027-01-03', '2027-01-04', '2027-01-05', '2027-01-07', '2027-01-10'].map((d) => comesOn(plan, d)), [false, true, false, true, true]);
+  assert.deepEqual(['2027-01-09', '2027-01-10', '2027-01-16'].map((d) => comesOn(shop, d)), [true, false, true]);
+  const bell = { zone: 'Asia/Kolkata', times: {}, allow: { important: true, care: false }, off: [], own, name: 'Asha' };
+  const ring = moments(bell, '2027-01-09').find((m) => m.id === `own:${shop.id}`);
+  assert.equal(new Date(ring.ms).toISOString(), '2027-01-09T12:20:00.000Z'); // 5:50 pm in India
+  assert.match(decide(bell, ring, ring.ms).text, /shopping at 6:00 pm/);
+  assert.match(ownWords(plan), /next 3 days/);
+  saveShopCare({ plan: null, shop: { time: '18:00', from: '2099-01-09', each: 0 } });
+  assert.deepEqual(settings().own.map((r) => [r.about, r.day]), [['shop', '2099-01-09']]);
 });

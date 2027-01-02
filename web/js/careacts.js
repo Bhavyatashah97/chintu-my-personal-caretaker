@@ -1,7 +1,7 @@
 // What happens when the person presses a button in a message of the helper, and the page where they pick what he reminds them of.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, icon, button, iconButton, sheet, field, segment, pic, ring, toast, openSources } from './ui.js';
+import { h, icon, button, iconButton, sheet, field, segment, chip, pic, ring, toast, dateText, openSources } from './ui.js';
 import { NAME } from './helper.js';
 import { soon, timeButton } from './timepick.js';
 import { openSteps } from './steps.js';
@@ -19,6 +19,7 @@ import { askWorkout } from './askworkout.js';
 import { openBreak } from './move.js';
 import { addWater, openWeight } from './today.js';
 import { living } from './alive.js';
+import { addDays } from './cycle.js';
 import { openVoice } from './voice.js';
 import { CARDS, allow, bellsOn, canBells, isMain, openTimes, ringHere, setAllow, setMain, tryNow } from './bells.js';
 
@@ -105,7 +106,7 @@ export const ACTS = {
   calm: (id) => { COMFORT[id][2](); return id === 'rain' && raining() ? { pose: 'sleep', text: 'Close your eyes and listen to the rain.', do: [['Stop the rain', 'calm', 'rain']], long: true } : null; },
   // In the chat he tells all of it, anywhere else the page Progress shows it.
   insight: () => { if (T.ui.page !== 'chat') { T.ui.track = 7; T.ui.go('progress'); return null; } const { reply, does } = mistakesAnswer(); return { pose: 'think', text: reply, do: does, long: true }; },
-  weight: () => openWeight(), open: (page) => T.ui.go(page), omega: () => { T.ui.go('health'); T.ui.care = 'omega'; T.ui.draw(); },
+  weight: () => openWeight(), open: (page) => T.ui.go(page), shoplist: () => { T.ui.go('food'); T.ui.foodTab = 'shop'; T.ui.draw(); }, omega: () => { T.ui.go('health'); T.ui.care = 'omega'; T.ui.draw(); },
   call: (number) => { location.href = `tel:${number}`; },
   better: (yes) => {
     const day = C.careDay();
@@ -135,7 +136,36 @@ async function setAway(on) {
   try { localStorage.setItem(AWAY, on ? '1' : ''); } catch { /* private window */ }
 }
 const dayWord = (day) => (!day ? 'Every day' : day === C.careDay() ? 'Today' : 'Tomorrow');
-const whenText = ({ time, day }) => `${dayWord(day)}, ${C.timeText(time)}`;
+const often = (each) => ({ 1: 'Every day', 7: 'Every week' })[each] || `Every ${each} days`;
+const whenText = ({ time, day, each, from }) => `${each ? `${often(each)}${each === 7 ? ` on ${dateText(from, { weekday: 'long' })}` : ''}` : day > C.nextDay('00:00') ? dateText(day, { weekday: 'long' }) : dayWord(day)}, ${C.timeText(time)}`;
+// When the shopping is, in words, for the shopping list. Empty without a reminder.
+export const shopWhen = () => { const r = C.shopCare('shop'); return r ? whenText(r) : ''; };
+// Planning and buying ahead, and the day and time of going to the shop
+export function openShopCare(done = () => T.ui.draw()) {
+  const start = (about, time) => { const r = C.shopCare(about); return { on: r ? r.each || 'once' : 0, time: r?.time || time, from: r?.from || r?.day || C.careDay() }; };
+  const set = { plan: start('plan', '19:00'), shop: start('shop', '18:00') };
+  const days = Array.from({ length: 7 }, (_, n) => addDays(C.careDay(), n));
+  // A rhythm that began weeks ago shows its next day.
+  for (const x of Object.values(set)) while (x.from < days[0]) x.from = addDays(x.from, x.on > 0 ? x.on : 1);
+  sheet('Shopping', ({ redraw, close }) => {
+    const card = (key, art, name, choices, more) => {
+      const x = set[key];
+      return h('section', { class: 'card shop-care' }, h('header', {}, pic(art), h('b', {}, name)), segment(choices, x.on, (v) => { x.on = v; redraw(); }, name),
+        x.on !== 0 && x.on !== 1 && h('div', { class: 'shop-days', role: 'group', 'aria-label': 'Day' }, days.map((day, n) => chip(n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : dateText(day, { weekday: 'short' }), x.from === day, () => { x.from = day; redraw(); }))),
+        x.on !== 0 && h('div', { class: 'row between' }, h('b', {}, 'Time'), timeButton(x.time, (v) => { x.time = v; redraw(); }, { label: name })), x.on !== 0 && more);
+    };
+    return [h('p', { class: 'when-says' }, 'Plan 3 days ahead and buy in advance, so you stay on track.'),
+      card('plan', '🗓️', 'Plan my meals and buy ahead', [[0, 'Off'], [1, 'Daily'], [3, '3 days'], [7, 'Weekly']]),
+      card('shop', '🛒', 'Go shopping', [[0, 'Off'], ['once', 'Once'], [3, '3 days'], [7, 'Weekly']], h('small', { class: 'mut' }, `I remind you ${C.AHEAD} minutes before.`)),
+      button('Save', () => {
+        const now = new Date();
+        const late = (x, ahead) => { const [hour, min] = x.time.split(':').map(Number); return x.from === C.careDay() && hour * 60 + min - ahead <= now.getHours() * 60 + now.getMinutes(); };
+        if (set.shop.on === 'once' && late(set.shop, 0)) { toast('This time is over. Pick a later time or another day.'); return; }
+        const give = (x) => (x.on === 0 ? null : { time: x.time, from: x.on === 1 ? C.careDay() : x.from, each: x.on === 'once' ? 0 : x.on });
+        C.saveShopCare({ plan: give(set.plan), shop: give(set.shop) }); close(); done(); if (set.plan.on || set.shop.on) ringHere();
+      }, { kind: 'primary wide tall', icon: 'check' })];
+  }, { full: true, color: 'slim' });
+}
 
 // A new reminder, or an old one to change
 function openOwn(done, { med = false, old = null } = {}) {
@@ -168,7 +198,7 @@ export function openCaring() {
       h('div', { class: 'care-top' }, living('love')),
       h('div', { class: 'card mays' }, canBells() && [card('important'), card('care')],
         !canBells() && canNotify() && h('label', {}, pic('💌'), h('b', {}, 'Messages'), h('input', { type: 'checkbox', checked: awayOn(), 'aria-label': 'Messages', onchange: async (e) => { await setAway(e.target.checked); redraw(); } }))),
-      h('div', { class: 'card mays' }, line('🔔', 'My reminders', () => openOwnList(redraw)), line('🌅', 'My day', () => openTimes(redraw)), line('📋', 'Choose my messages', () => openChoose(redraw)), line('🔊', 'Sound', () => openVoice(canBells() && tryNow))),
+      h('div', { class: 'card mays' }, line('🔔', 'My reminders', () => openOwnList(redraw)), line('🛒', 'Shopping', () => openShopCare(redraw)), line('🌅', 'My day', () => openTimes(redraw)), line('📋', 'Choose my messages', () => openChoose(redraw)), line('🔊', 'Sound', () => openVoice(canBells() && tryNow))),
     ];
   }, { full: true, color: 'slim' });
 }
@@ -188,7 +218,7 @@ export const openReminders = () => openOwnList(() => T.ui.draw());
 function openOwnList(changed) {
   sheet('Reminders', ({ redraw }) => {
     const own = C.settings().own.filter((r) => !r.day || r.day >= C.careDay());
-    return [own.length > 0 && h('ul', { class: 'list own-list' }, own.map((r) => h('li', {}, h('button', { type: 'button', class: 'own-one', 'aria-label': `Change ${r.text}`, onclick: () => openOwn(() => { redraw(); changed(); }, { med: r.med, old: r }) }, pic(r.med ? '💊' : '🔔'), h('span', { class: 'grow' }, h('b', {}, r.text), h('small', {}, whenText(r))), icon('edit')), iconButton('trash', `Take away ${r.text}`, () => { C.dropOwn(r.id); redraw(); changed(); }, { class: 'bad' })))),
+    return [own.length > 0 && h('ul', { class: 'list own-list' }, own.map((r) => h('li', {}, h('button', { type: 'button', class: 'own-one', 'aria-label': `Change ${r.text}`, onclick: () => (r.about ? openShopCare(() => { redraw(); changed(); }) : openOwn(() => { redraw(); changed(); }, { med: r.med, old: r })) }, pic(r.med ? '💊' : { plan: '🗓️', shop: '🛒' }[r.about] || '🔔'), h('span', { class: 'grow' }, h('b', {}, r.text), h('small', {}, whenText(r))), icon('edit')), iconButton('trash', `Take away ${r.text}`, () => { C.dropOwn(r.id); redraw(); changed(); }, { class: 'bad' })))),
       h('div', { class: 'row pair' }, [['Reminder', false], ['Medicine', true]].map(([name, med]) => button(name, () => openOwn(() => { redraw(); changed(); }, { med }), { icon: 'plus', kind: 'primary tall' })))];
   });
 }

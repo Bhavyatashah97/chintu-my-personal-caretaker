@@ -18,6 +18,7 @@
 .got .buy-tick { background: var(--ok); border-color: var(--ok); color: #fff; } .got .buy :is(b, .buy-much) { text-decoration: line-through; color: var(--mut); } .got .buy small { display: none; }
 .add-own { display: flex; gap: 8px; align-items: center; margin-top: 8px; } .add-own input { flex: 1 1 0; min-width: 0; }
 @media (min-width: 1000px) { .shops { columns: 2; display: block; column-gap: 16px; } .shops > .card { break-inside: avoid; margin-bottom: 16px; } .shop-top { grid-template-columns: minmax(0, 1.2fr) auto auto; align-items: center; gap: 14px 28px; } .shop-top .row { gap: 14px; } .shop-top small { grid-row: 2; } }
+.add-own .much { flex: 0 1 104px; } .ideas { gap: 8px; margin-top: 12px; } .shop-how { grid-column: 1 / -1; } .shops.one { columns: 1; max-width: 640px; width: 100%; margin-inline: auto; } .shop-care { display: grid; gap: 14px; } .shop-care > header { display: flex; align-items: center; gap: 10px; } .shop-care > header b { color: var(--ink); font: 600 1rem/1.3 var(--font); } .shop-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .shop-days .chip { padding-inline: 4px; justify-content: center; } .mut { color: var(--mut); }
 /* Weekly report */
 .report-box { display: grid; gap: 14px; max-width: 520px; width: 100%; margin-inline: auto; } .report { display: block; width: 100%; height: auto; border-radius: 28px; box-shadow: var(--sh2); }
 /* My strength */

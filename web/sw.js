@@ -1,7 +1,7 @@
 // Keeps a copy of the app so it opens without internet. Data is kept by the app itself, not here.
 // Everything comes from the copy first, so the app opens at once and icons and pictures are loaded only one time.
 // A new version of the app has a new number here. The browser finds it by itself, loads all of it, and the app shows it.
-const CACHE = 'inshapedaily-2.0.0';
+const CACHE = 'inshapedaily-2.1.0';
 const PICTURES = 'inshapedaily-pictures-1'; // a new number when a picture itself changes
 const FILES = ['./',
   'css/adventure.css', 'css/commando.css',

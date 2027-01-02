@@ -2,11 +2,13 @@
 import { INGREDIENTS, recipeFor } from './foods.js';
 import { HOME } from './homerecipes.js';
 
-export const SHOPS = { veg: ['Vegetables and fruits', '🥕'], grocery: ['Grocery shop', '🛍️'], dairy: ['Milk, curd, paneer, eggs', 'milk'], meat: ['Chicken, fish, mutton', '🍗'], home: ['Check at home', '🧂'] };
+export const SHOPS = { veg: ['Vegetables and fruits', '🥕'], grocery: ['Grocery shop', '🛍️'], dairy: ['Milk, curd, paneer, eggs', 'milk'], meat: ['Chicken, fish, mutton', '🍗'] };
 
 const set = (text) => new Set(text.trim().split(/\s+/));
 const DAIRY = set('paneer lowpaneer tofu curd hungcurd milk skimmilk soymilk cheese butter cream khoya egg eggwhite quailegg duckegg tempeh soyachaap');
 const MEAT = set('chicken fish prawn mutton goat salmon bangda rohu tuna crab squid turkey liver pomfret surmai rawas katla hilsa basa tilapia sardine nethili bombil clam lobster oyster duck quail muttonliver');
+// What every kitchen has is not on the list, the same as spices.
+const KITCHEN = set('oil ghee sugar jaggery cocoa mayo til methidana');
 const DRY = set(`atta rice brownrice poha suji daliya besan oats ragi bajra jowar makki maida riceflour rajgira kuttu samai sabudana seviyan pasta quinoa dryn lentilpasta toor moongdal masoor chanadal urad rajma chana kalachana moong lobia kulthi moth vatana val
   blacksoya soyaflour sattu soya seitan peanut walnut almond cashew pista til flaxseed pumpkinseed sunseed melonseed hempseed methidana datefruit raisin dryanjeer foxnut popmakai poprajgira roastchana murmura sev gond oil ghee sugar jaggery cocoa darkchoc peanutbutter mayo bread whitebread pav milkpowder wheypowder plantpowder kokum`);
 // These stay good for a day without a fridge, so the list says how much for which day.
@@ -25,9 +27,7 @@ const NAMES = { 'wheat flour': 'atta', milk: 'milk', 'mixed vegetables': 'veg', 
 for (const [key, [name]] of Object.entries(INGREDIENTS)) { NAMES[name.toLowerCase()] ??= key; NAMES[name.toLowerCase().replace(/ \(.*\)$|,.*$/g, '')] ??= key; }
 const keyOf = (name) => { const low = name.toLowerCase().replace(/ to fry$/, ''); return NAMES[low] || NAMES[low.split(' or ')[0]] || null; };
 
-// Spices and herbs have no weight in the recipes. The fresh ones come from the vegetable seller.
-const HERBS = set('ginger garlic lemon coriander pudina tulsi lemongrass');
-const FRESH = new Set([...HERBS, 'green chilli', 'curry leaves']);
+// Spices and herbs have no weight in the recipes. They are not on the list.
 const ALIAS = { mint: 'pudina', adrak: 'ginger', cinnamon: 'dalchini', 'methi seeds': 'methi dana', saunth: 'sonth', 'green coriander': 'coriander', 'crushed black pepper': 'black pepper', pepper: 'black pepper', chilli: 'red chilli', 'mustard seeds': 'rai', 'soy sauce': 'soya sauce', 'soya sauce': 'soya sauce', tamarind: 'imli', 'roasted jeera powder': 'jeera', 'roasted jeera': 'jeera', 'tulsi leaves': 'tulsi', 'pudina leaves': 'pudina', gud: 'jaggery', 'whole coriander': 'coriander seeds', 'dhania seeds': 'coriander seeds' };
 const spiceNames = (text) => text.split(/, | and | or /).map((x) => x.toLowerCase().replace(/^(a (small piece|pinch|little|lot|few drops|bigger piece) of |a (little|bigger piece of) |half of the )/, '').replace(/ (if you like|to fry|to taste)$/, '').trim())
   .filter((x) => x && !/water$|^salt$|^a$/.test(x)).map((x) => ALIAS[x] || x);
@@ -63,36 +63,55 @@ export function amountText(key, grams) {
 }
 const shopOf = (key) => (DAIRY.has(key) ? 'dairy' : MEAT.has(key) || /^(chicken|egg|fish|mutton)\b/i.test(key) ? 'meat' : DRY.has(key) ? 'grocery' : 'veg');
 
+const PLAIN = { capsicum: 'Capsicum', carrot: 'Carrot' }; // the names people say in a shop
+// Names to tap when a person writes an own list. Nobody sees what they do not eat.
+const USUAL = 'onion tomato potato spinach capsicum carrot cucumber banana apple milk curd paneer egg chicken atta rice toor moongdal oats oil'.split(' ');
+export function thingNames(text, profile) {
+  const { diet } = profile;
+  const ok = (key) => !(diet !== 'nonveg' && MEAT.has(key)) && !(!['egg', 'nonveg'].includes(diet) && /egg/.test(key)) && !(diet === 'vegan' && /^(.*paneer|(hung)?curd|(skim)?milk|milkpowder|wheypowder|cheese|butter|cream|khoya|ghee)$/.test(key)) && !(diet === 'jain' && /^(onion|potato|carrot|beetroot|mooli|arbi|suran)$/.test(key));
+  const low = text.trim().toLowerCase();
+  const all = Object.entries(INGREDIENTS).filter(([key]) => ok(key)).map(([key, [name]]) => [key, PLAIN[key] || name.replace(/,.*$/, '').replace(/ \(.*\)$/, '')]);
+  if (!low) return USUAL.flatMap((key) => all.filter(([k]) => k === key)).map(([, name]) => name).slice(0, 12);
+  const hits = all.filter(([key, name]) => `${name} ${INGREDIENTS[key][0]}`.toLowerCase().split(/[ (]+/).some((w) => w.startsWith(low)) || name.toLowerCase().startsWith(low));
+  return [...new Set(hits.map(([, name]) => name))].filter((name) => name.toLowerCase() !== low).slice(0, 6);
+}
+
 // `days` are [{ day, items: [{ food, qty }] }]. Gives the shops with their things, each with the amount to buy.
+const RAW = /^(chicken|fish|mutton|shakarkandi|singhara|bhutta|mixed fruits|garlic$|pudina$|coriander$|pista|dry coconut|boiled matar)\b/i;
 export function shopFor(days, profile, people = 1) {
   const all = new Map();
-  const at = (key, first) => { if (!all.has(key)) all.set(key, { key, grams: 0, days: {}, ...first }); return all.get(key); };
+  let now; // the dish and the day that are being taken apart
+  const at = (key, first) => {
+    if (!all.has(key)) all.set(key, { key, grams: 0, days: {}, dishes: {}, ...first });
+    const thing = all.get(key);
+    const on = (thing.dishes[now.dish] ??= []);
+    if (!on.includes(now.day)) on.push(now.day);
+    return thing;
+  };
   for (const { day, items } of days) {
     for (const { food, qty } of items) {
-      const { list, spices, whole } = needOf(food, qty * people, profile);
+      now = { dish: food.name, day };
+      const { list, whole } = needOf(food, qty * people, profile);
       for (const [what, grams] of list) {
         const eggs = { egg: 50, eggwhite: 33 }[what]; // the white of one egg is 33 g
         const key = what === 'eggwhite' ? 'egg' : what;
         const known = INGREDIENTS[key];
-        const thing = at(key, { name: known ? known[0].replace(/, (without the pod|skinless|lean|no sugar|no seeds|dry|raw)$/, '') : what, shop: known ? shopOf(key) : /^(chicken|fish|mutton)/i.test(what) ? 'meat' : /^(shakarkandi|singhara|bhutta|mixed fruits|garlic|pudina|coriander)$/i.test(what) ? 'veg' : 'grocery' });
+        if (KITCHEN.has(key) || (!known && !RAW.test(what))) continue; // chutneys, tea leaves, yeast and the like
+        const thing = at(key, { name: known ? (PLAIN[key] || known[0]).replace(/, (without the pod|skinless|lean|no sugar|no seeds|dry|raw)$/, '') : what, shop: known ? shopOf(key) : /^(chicken|fish|mutton)/i.test(what) ? 'meat' : /^(shakarkandi|singhara|bhutta|mixed fruits|garlic|pudina|coriander)$/i.test(what) ? 'veg' : 'grocery' });
         const buy = eggs ? grams / eggs : grams / (EATABLE[key] || 1);
         thing.grams += buy;
         thing.days[day] = (thing.days[day] || 0) + buy;
       }
       if (whole) { const thing = at(`food:${food.id}`, { name: food.name, shop: food.group === 'Fruits' ? 'veg' : 'grocery', unit: food.unit, count: 0 }); thing.count += whole; }
-      spices.forEach((name) => at(`spice:${name}`, { name: name.replace(/^./, (c) => c.toUpperCase()), shop: FRESH.has(name) ? 'veg' : 'home', spice: true }));
     }
   }
   for (const t of all.values()) {
     const pieces = PIECE[t.key] && Math.ceil(t.grams / PIECE[t.key] - 0.15);
-    if (t.spice) t.amount = '';
-    else if (t.count) { const n = Math.ceil(t.count * 2 - 0.05) / 2; const heap = t.unit.match(/^(\d+) (.*)$/); t.amount = heap ? `${Math.ceil(n * heap[1])} ${heap[2]}` : `${n} ${t.unit}${n > 1 && !/s$/.test(t.unit) ? 's' : ''}`; } // `10 kaju` two times is `20 kaju`
+    if (t.count) { const n = Math.ceil(t.count * 2 - 0.05) / 2; const heap = t.unit.match(/^(\d+) (.*)$/); t.amount = heap ? `${Math.ceil(n * heap[1])} ${heap[2]}` : `${n} ${t.unit}${n > 1 && !/s$/.test(t.unit) ? 's' : ''}`; } // `10 kaju` two times is `20 kaju`
     else if (t.key === 'egg') t.amount = String(Math.ceil(t.grams - 0.05));
     else t.amount = `${amountText(t.key, t.grams)}${pieces ? `, about ${Math.max(1, pieces)}` : ''}`;
     t.fresh = DAILY.has(t.key) && Object.keys(t.days).length > 1 ? Object.entries(t.days).map(([day, g]) => [day, amountText(t.key, g)]) : null;
   }
-  // Something that is on the list with its amount does not stand there again as a spice.
-  const names = new Set([...all.values()].filter((t) => !t.spice).map((t) => t.name.toLowerCase()));
-  const list = [...all.values()].filter((t) => !t.spice || !(names.has(t.name.toLowerCase()) || all.has(t.key.slice(6))));
-  return Object.keys(SHOPS).map((shop) => ({ shop, items: list.filter((t) => t.shop === shop).sort((a, b) => !!a.spice - !!b.spice || b.grams - a.grams) })).filter((s) => s.items.length);
+  const list = [...all.values()];
+  return Object.keys(SHOPS).map((shop) => ({ shop, items: list.filter((t) => t.shop === shop).sort((a, b) => b.grams - a.grams) })).filter((s) => s.items.length);
 }

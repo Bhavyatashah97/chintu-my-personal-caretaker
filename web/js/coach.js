@@ -379,7 +379,7 @@ export function facts(share) {
     ...knows(share),
     `Yesterday's food: ${T.eaten(addDays(S.today(), -1)).map((r) => r.data.name).slice(0, 12).join(', ') || 'not written down'}`,
     `Today so far: ${S.get(`steps:${S.today()}`)?.n ?? 'not told'} steps, slept ${S.get(`sleep:${S.today()}`)?.n ?? 'not told'} h, exercise ${T.workouts(S.today()).map((r) => `${r.data.name} ${r.data.mins} min`).join(', ') || 'not done yet'}`,
-    `Reminders: ${settings().own.filter((r) => !r.day || r.day >= S.today()).slice(0, 15).map((r) => `${r.med && !share ? 'a medicine' : r.text} ${r.day || 'daily'} ${r.time}`).join('; ') || 'none'}`,
+    `Reminders: ${settings().own.filter((r) => !r.day || r.day >= S.today()).slice(0, 15).map((r) => `${r.med && !share ? 'a medicine' : r.text} ${r.day || (r.each > 1 ? `every ${r.each} days` : 'daily')} ${r.time}`).join('; ') || 'none'}`,
     p.job === 'student' && `A student, no job. Study: ${studyDay().map(([id, from, to]) => `${STUDY[id][1]} ${from} to ${to}`).join(', ') || 'times not told'}`,
     `Exercise equipment: ${T.gearNames(p.move) || 'none'}`,
     p.conditions.length ? 'The person has a health condition. Remind them to check with their doctor.' : '',
