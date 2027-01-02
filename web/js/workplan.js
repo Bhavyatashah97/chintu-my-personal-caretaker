@@ -62,9 +62,9 @@ export function makeWorkouts({ days, minutes, goal, move, gear, conditions = [],
         return [{ id, mins: PART_MINUTES, pace: paceOf(id, careful ? 'easy' : 'mid'), part: aim, block }];
       }
       const quietPart = !!CALM[aim];
-      const ids = quietPart ? suggestCalm(aim, PART_MINUTES, move, conditions, used, random) : suggestFor(aim, gear, PART_MINUTES, move, conditions, used, random);
+      const ids = quietPart ? suggestCalm(aim, PART_MINUTES, move, conditions, used, random) : suggestFor(aim, gear, PART_MINUTES, { ...move, rests: restFor(goal) }, conditions, used, random);
       used.push(...ids);
-      return fillPart(ids, PART_MINUTES, quietPart ? 'calm' : aim === 'hiit' ? 'hiit' : restFor(goal)).map((i) => ({ ...i, part: aim, block, ...(!quietPart && { gear }) }));
+      return fillPart(ids, PART_MINUTES, quietPart ? 'calm' : aim === 'hiit' ? 'hiit' : restFor(goal), move.level).map((i) => ({ ...i, part: aim, block, ...(!quietPart && { gear }) }));
     });
   });
 }

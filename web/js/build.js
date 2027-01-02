@@ -99,7 +99,7 @@ export function openBuilder(date) {
     b.items = [];
     if (b.id) b.items = [{ id: b.id, mins: PART_MINUTES, pace: b.pace }];
     else if (b.slow) b.items = [...idea(b, b.slow)];
-    else b.items = fillPart(suggestFor(aim(b), gear, PART_MINUTES, p.move, conditions, others(b)), PART_MINUTES, b.kind === 'hiit' ? 'hiit' : restFor(p.goal));
+    else b.items = fillPart(suggestFor(aim(b), gear, PART_MINUTES, { ...p.move, rests: restFor(p.goal) }, conditions, others(b)), PART_MINUTES, b.kind === 'hiit' ? 'hiit' : restFor(p.goal), p.move.level);
   };
 
   let step = () => {};

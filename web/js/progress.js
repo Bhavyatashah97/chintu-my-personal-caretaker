@@ -1,7 +1,7 @@
 // Progress: the weight line, the goal, and what a normal day looks like.
 import * as S from './store.js';
 import * as T from './state.js';
-import { h, icon, pic, button, segment, sheet, field, numberInput, toast, nice, dateText, band, page, count, bar, fold, linkRow } from './ui.js';
+import { h, icon, pic, button, segment, sheet, field, numberInput, toast, nice, dateText, band, page, count, bar, fold, linkRow, tools } from './ui.js';
 import { chart } from './charts.js';
 import { weightTrend, bmi, weightAtBmi } from './health.js';
 import { openWeight } from './today.js';
@@ -9,6 +9,8 @@ import { dayTable, daysToGoal, showGap } from './goal.js';
 import { trackCard } from './tracker.js';
 import { outlook, outlookCard } from './outlook.js';
 import { editStep } from './settings.js';
+import { reportPage } from './report.js';
+import { strengthPage } from './strength.js';
 
 const PARTS = { waist: 'Waist', hips: 'Hips', chest: 'Chest', arm: 'Arm', thigh: 'Thigh' };
 const average = (list) => { const known = list.filter((v) => v !== null); return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null; };
@@ -115,6 +117,9 @@ function eatCard(allDays) {
 }
 
 export function progressPage() {
+  const open = (tab) => { T.ui.progressTab = tab; T.ui.draw(); scrollTo(0, 0); };
+  if (T.ui.progressTab === 'report') return reportPage(() => open(null));
+  if (T.ui.progressTab === 'strength') return strengthPage(() => open(null));
   const range = T.ui.range || 30;
   const days = T.lastDays(range);
   const p = T.profile();
@@ -135,7 +140,7 @@ export function progressPage() {
   const goalNow = T.plan().goalKg;
   const soon = later && (goalNow && (later.days.at(-1).kg - goalNow) * Math.sign(T.weightNow() - goalNow) <= 0 ? goalNow : later.days.at(-1).kg);
   // First where the person stands, then one closed row for each question.
-  return page(band('Progress'), h('div', { class: 'halves progress' },
+  return page(band('Progress'), tools(['📊', 'Weekly report', 'c-lav', () => { T.ui.reportWeek = null; open('report'); }], ['💪', 'My strength', 'c-cor', () => open('strength')]), h('div', { class: 'halves progress' },
     h('div', { class: 'stack' }, trackCard()),
     h('div', { class: 'stack' },
       h('section', { class: 'card stand' },

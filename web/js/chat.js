@@ -2,7 +2,7 @@
 import * as S from './store.js';
 import * as T from './state.js';
 import { person, sync, ticket } from './cloud.js';
-import { h, icon, button, band, pic, helper, askHelper, chip, calm, portionName } from './ui.js';
+import { h, icon, button, band, pic, helper, askHelper, chip, calm, portionName, toast } from './ui.js';
 import { NAME } from './helper.js';
 import { answer, facts, isUrgent } from './coach.js';
 import { addFoods } from './limit.js';
@@ -18,6 +18,7 @@ import { endTalk, leaveTalk, openTalk, readTalk, saveTalk } from './talks.js';
 import { recall } from './recall.js';
 
 import { living } from './alive.js';
+import { hear, hearing } from './listen.js';
 
 let chat = [];
 let round = 0; // goes up when the talk is closed, so a late answer does not land in the next one
@@ -272,11 +273,37 @@ function openBar() {
   if (!bar) return;
   bar.classList.remove('locked');
   bar.querySelectorAll(':disabled').forEach((x) => { x.disabled = false; });
-  bar.querySelector('input').placeholder = 'Write to me';
+  bar.querySelector('input').placeholder = 'Write or talk to me';
   if (matchMedia('(hover: hover)').matches) bar.querySelector('input').focus({ preventScroll: true });
 }
 const words = (m) => (writing?.message === m ? h('p', {}, h('span', { class: 'heard' }, m.reply), h('span', { class: 'letters', 'aria-hidden': 'true' })) : h('p', {}, m.reply || ''));
 const thinking = () => h('div', { class: 'bubble assistant new thinks', role: 'status' }, living('think', [['think', 1300], ['type', 2700]]), h('div', { class: 'thinking' }, h('span', { class: 'heard' }, `${NAME} is typing`), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}))));
+
+// He listens: the words stand in the line while the person talks, and go to him when the person stops. A second press ends it.
+function ears() {
+  const bar = document.querySelector('.ask-bar');
+  const on = hearing();
+  bar?.classList.toggle('hears', on);
+  const mic = bar?.querySelector('.mic');
+  if (!mic) return;
+  mic.replaceChildren(icon(on ? 'stop' : 'mic', 'fill'));
+  mic.title = on ? 'Stop' : 'Talk';
+  mic.setAttribute('aria-label', mic.title);
+  bar.querySelector('input').placeholder = on ? 'I am listening' : 'Write or talk to me';
+}
+export function talk() {
+  if (busy()) return;
+  const line = () => document.querySelector('.ask-bar input');
+  hear({
+    words: (text) => { typed = text; if (line()) line().value = text; },
+    done: (text, why) => {
+      ears();
+      if (text && T.ui.page === 'chat') { send(text); return; }
+      if (why) { toast(why); line()?.focus(); }
+    },
+  });
+  ears();
+}
 
 export function chatPage(go) {
   look();
@@ -284,7 +311,7 @@ export function chatPage(go) {
   if (fresh) startWriting(chat.at(-1));
   fresh = false;
   const locked = busy();
-  const input = h('input', { type: 'text', disabled: locked, placeholder: locked ? `${NAME} is writing` : 'Write to me', 'aria-label': 'Your message', value: typed, maxlength: '1500', oninput: (e) => { typed = e.target.value; } });
+  const input = h('input', { type: 'text', disabled: locked, placeholder: locked ? `${NAME} is writing` : hearing() ? 'I am listening' : 'Write or talk to me', 'aria-label': 'Your message', value: typed, maxlength: '1500', oninput: (e) => { typed = e.target.value; } });
   const place = { food: 'Food', move: 'Exercise', progress: 'Progress', health: 'Health', cycle: 'Period', settings: 'More' };
   const said = (m, i) => (m.role === 'user' ? h('p', { class: `bubble user ${i === last - 1 ? 'new' : ''}` }, m.text)
     : h('div', { class: `bubble assistant ${i === last ? 'new' : ''}` }, helper(), h('div', {}, words(m),
@@ -294,12 +321,12 @@ export function chatPage(go) {
       MAKE[m.make] && askHelper(MAKE[m.make][1], '', MAKE[m.make][0]),
       m.open && button(`Open ${place[m.open] || 'it'}`, () => go(m.open), { kind: 'small', after: 'right' }), m.again && i === chat.length - 1 && button('Ask again', () => { chat.splice(-2); send(m.again); }, { kind: 'small', icon: 'restart' }))));
   const started = chat.length > 0;
-  const hello = h('div', { class: 'hello' }, living('hi'), h('p', { class: 'title' }, `Hi${T.profile().name ? ` ${T.profile().name}` : ''}, I am `, h('b', {}, NAME)));
+  const hello = h('div', { class: 'hello' }, living('hi'), h('p', { class: 'title' }, `Hi${T.profile().name ? ` ${T.profile().name}` : ''}, I am `, h('b', {}, NAME)), h('button', { type: 'button', class: 'talk-big', onclick: talk }, icon('mic', 'fill'), h('span', {}, h('b', {}, `Talk to ${NAME}`), h('small', {}, 'Say: I ate 2 rotis and dal'))));
   const main = h('main', { class: 'page chat' }, band(`Ask ${NAME}`, null, { phoneBack: () => go(T.ui.before || 'today'), right: started && button('New chat', () => { newChat(); T.ui.enter(); T.ui.draw(); }, { kind: 'small', icon: 'plus' }) }),
     h('div', { class: 'body' }, !started && [hello, h('div', { class: 'ideas' }, IDEAS.map(([art, t]) => h('button', { type: 'button', class: 'idea', onclick: () => send(t) }, pic(art), h('span', {}, t))))],
       h('div', { class: 'talk', 'aria-live': 'polite' }, chat.map((m, i) => (writing?.message === m ? written(said(m, i)) : said(m, i))), waiting && thinking())),
-    h('div', { class: `ask-bar ${locked ? 'locked' : ''}` }, started && !waiting && h('div', { class: 'strip' }, IDEAS.map(([art, t]) => { const c = chip(t, false, () => send(t), pic(art)); c.disabled = locked; return c; })),
-      h('form', { onsubmit: (e) => { e.preventDefault(); send(input.value); } }, input, h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send', disabled: locked }, icon('send', 'fill')))));
+    h('div', { class: `ask-bar ${locked ? 'locked' : hearing() ? 'hears' : ''}` }, started && !waiting && h('div', { class: 'strip' }, IDEAS.map(([art, t]) => { const c = chip(t, false, () => send(t), pic(art)); c.disabled = locked; return c; })),
+      h('form', { onsubmit: (e) => { e.preventDefault(); send(input.value); } }, input, h('button', { type: 'button', class: 'mic', 'aria-label': hearing() ? 'Stop' : 'Talk', title: hearing() ? 'Stop' : 'Talk', disabled: locked, onclick: talk }, icon(hearing() ? 'stop' : 'mic', 'fill')), h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send', disabled: locked }, icon('send', 'fill')))));
   queueMicrotask(() => { if (started) main.querySelector('.talk').lastChild?.scrollIntoView({ block: 'center' }); if (!locked && matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true }); });
   return main;
 }

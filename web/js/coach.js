@@ -66,8 +66,8 @@ function lookBack(low) {
   return null;
 }
 
-const NUMBERS = { half: 0.5, aadha: 0.5, adha: 0.5, a: 1, an: 1, one: 1, ek: 1, two: 2, do: 2, three: 3, teen: 3, four: 4, char: 4, chaar: 4, five: 5, paanch: 5, six: 6, chhe: 6 };
-const UNITS = /^(bowls?|katori|plates?|cups?|glass(es)?|pieces?|slices?|pcs?|of|ka|ki|ke|some|thoda|the|my|small|big|for|in|at|aur|and)$/;
+const NUMBERS = { half: 0.5, aadha: 0.5, adha: 0.5, a: 1, an: 1, one: 1, ek: 1, two: 2, do: 2, three: 3, teen: 3, four: 4, char: 4, chaar: 4, five: 5, paanch: 5, six: 6, chhe: 6, seven: 7, saat: 7, eight: 8, aath: 8, nine: 9, nau: 9, ten: 10, das: 10, twelve: 12 };
+const UNITS = /^(bowls?|katori|plates?|cups?|glass(es)?|handfuls?|spoons?|pieces?|slices?|pcs?|of|ka|ki|ke|some|thoda|the|my|small|big|for|in|at|aur|and)$/;
 
 const DIET_DRUGS = /fat burner|steroid|ozempic|semaglutide|mounjaro|wegovy|weight ?loss (pill|tablet|medicine|injection)/i;
 const MEDICINE = /fat burner|steroid|ozempic|semaglutide|mounjaro|wegovy|weight ?loss (pill|tablet|medicine|injection)|dawai|medicine/i;
@@ -86,25 +86,32 @@ export const isUrgent = (text) => SAFETY.some(([pattern]) => pattern !== MEDICIN
 // Words that name no food by themselves
 const NO_FOOD = /^((some|my|plain|cold|hot|warm|garam|thanda) )*(water|paani|pani|khana|khaana|food|meal|lunch|dinner|breakfast|snacks?|nashta|something|anything|everything|nothing|kuch( bhi)?( nahi)?|it|that|this|well|a lot|too much|more|less|bahut|zyada)$/i;
 
+// Some foods are counted in a small heap: one is "10 almonds". So 20 almonds are two of them, not twenty.
+const HEAP = /^(\d+) /;
+const PLURAL = (w) => (w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+
 // "2 roti and dal" becomes [{food, qty}]
 export function readFoods(text, foods) {
-  const parts = text.toLowerCase().replace(/(\d)\s*\/\s*(\d)/g, (_, a, b) => String(a / b)).split(/\s*(?:,|\+|&|\band\b|\baur\b|\bwith\b|\bke saath\b)\s*/);
+  const parts = text.toLowerCase().replace(/\b(one|two|three|four|five|\d) and (?:a )?half\b/g, (_, n) => String((NUMBERS[n] || Number(n)) + 0.5)).replace(/\b(half|aadha|adha) an?\b/g, '$1').replace(/\b(dal|daal|rajma|chole|kadhi|sambar|curd|dahi) (chawal|rice)\b(?! ?(khichdi|bath))/g, '$1 and $2').replace(/(\d)\s*\/\s*(\d)/g, (_, a, b) => String(a / b)).split(/\s*(?:,|\+|&|\band\b|\baur\b|\bwith\b|\bke saath\b)\s*/);
   const found = [];
   const unknown = [];
   for (const part of parts) {
     let qty = 1;
+    let counted = false; // "a handful" is not one almond
     const rest = [];
     for (const word of part.split(/\s+/)) {
       const clean = word.replace(/[.!?]+$/, '');
-      if (/^\d+(\.\d+)?$/.test(clean)) qty = Number(clean);
-      else if (NUMBERS[clean]) qty = NUMBERS[clean];
+      if (/^\d+(\.\d+)?$/.test(clean)) { qty = Number(clean); counted = true; }
+      else if (NUMBERS[clean]) { qty = NUMBERS[clean]; counted = !/^an?$/.test(clean); }
       else if (clean && !UNITS.test(clean)) rest.push(clean);
     }
     if (!rest.length) continue;
     // "Khana" is not makhana, and "water" is not coconut water.
+    const look = (list) => T.searchFoods(list.join(' '), foods).find((f) => !list.some((w) => w.length > 3 && T.insideOnly(w, f)));
     const said = rest.join(' ');
-    const hit = !NO_FOOD.test(said) && T.searchFoods(said, foods).find((f) => !rest.some((w) => w.length > 3 && T.insideOnly(w, f)));
-    if (hit) found.push({ food: hit, qty: Math.min(20, Math.max(0.25, qty)) });
+    const hit = !NO_FOOD.test(said) && (look(rest) || look(rest.map(PLURAL)));
+    const heap = hit && counted && Number(hit.unit.match(HEAP)?.[1]);
+    if (hit) found.push({ food: hit, qty: Math.min(20, Math.max(0.25, heap ? Math.round((qty / heap) * 4) / 4 : qty)) });
     else unknown.push(rest.join(' '));
   }
   return { found, unknown };

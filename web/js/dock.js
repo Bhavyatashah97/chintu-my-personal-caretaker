@@ -7,7 +7,7 @@ import { NAME } from './helper.js';
 import { companion, living } from './alive.js';
 import { askDiet } from './food.js';
 import { askWorkout } from './askworkout.js';
-import { send } from './chat.js';
+import { send, talk as listen } from './chat.js';
 import { dayNow, nextNudge, stillTrue, sleepReply, settings, careDay } from './caring.js';
 import { ACTS, awayOn, feel, moodFaces, openCaring, sleepChips } from './careacts.js';
 
@@ -26,7 +26,7 @@ export function openHelper(go) {
     const answer = (act, ...rest) => () => { if (act === 'bye') { said = null; redraw(); return; } const next = ACTS[act](...rest); if (next) { said = next; redraw(); } else close(); };
     return [
       h('div', { class: 'helper-hello' }, living(said?.pose || 'hi'), h('div', { class: 'speech', role: 'status' }, said ? h('p', {}, said.text) : h('p', {}, h('b', {}, `Hi${name ? ` ${name}` : ''}!`), 'Tell me anything.'), said?.do && buttons(said.do, answer))),
-      h('form', { class: 'helper-ask', onsubmit: (e) => { e.preventDefault(); const text = words.value.trim(); close(); go('chat'); if (text) send(text); } }, words, h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send' }, icon('send', 'fill'))),
+      h('form', { class: 'helper-ask', onsubmit: (e) => { e.preventDefault(); const text = words.value.trim(); close(); go('chat'); if (text) send(text); } }, words, h('button', { type: 'button', class: 'mic', 'aria-label': 'Talk', title: 'Talk', onclick: () => { close(); go('chat'); listen(); } }, icon('mic', 'fill')), h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send' }, icon('send', 'fill'))),
       h('div', { class: 'tiles helper-tiles', style: '--n:3;--wide:3' }, tile('🥗', 'Diet plan', () => askDiet()), tile('💪', 'Workout', () => askWorkout()), tile('💗', 'My care', openCaring)),
       !settings().off.includes('mood') && !S.get(`mood:${careDay()}`) && h('div', { class: 'helper-mood' }, h('b', {}, 'How do you feel?'), moodFaces((id) => { said = feel(id, dayNow(memory())); redraw(); })),
     ];

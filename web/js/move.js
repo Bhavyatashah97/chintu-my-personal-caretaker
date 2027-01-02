@@ -7,6 +7,7 @@ import { NAME } from './helper.js';
 import { askWorkout } from './askworkout.js';
 import { EXERCISE, CALM_MOVES, KINDS, allFor, CARDIO_BY_ID, CALM, cardioFor, DAYS, PARTS, GEAR, PACES, paceOf, kcalFor, kcalIn, planItem, canDo, restOf, isAround, mainOf, withAround } from './exercises.js';
 import { openBuilder, blockName, titleOf, openRepeat, aroundCard } from './build.js';
+import { strengthPage } from './strength.js';
 import { OFTEN, workoutKey, timesDone, waysHarder } from './workplan.js';
 import { figure } from './figure.js';
 import { thing, picture, stage, steps, kcalAll, minsAll, minutesOf, partsOf, openSwap, factIcons, lines } from './swap.js';
@@ -220,7 +221,7 @@ function dayTab() {
     h('div', { class: 'stack side' }, week,
       list.length > 0 && h('div', { class: 'stack tools-below' }, !isPast && askHelper(() => askWorkout(day), 'wide', `Ask ${NAME} for a new one`), myself('Make a new one', 'wide'))),
     h('div', { class: 'stack main' },
-      tools(['🗓️', 'My week plan', 'c-lav', () => open('week')], ['📅', 'My month plan', 'c-pnk', () => { T.ui.moveMonth = 0; open('month'); }], ['📚', 'All exercises', 'c-yel', () => open('all')], list.length > 0 && ['🔁', 'Copy to other days', 'c-mint', () => openRepeat(list, isPast ? today : day)], ['🏃', 'I did something else', 'c-sky', () => openCardio(isPast ? day : today)], ['⭐', 'What I have done', 'c-cor', () => open('log')]),
+      tools(['🗓️', 'My week plan', 'c-lav', () => open('week')], ['📅', 'My month plan', 'c-pnk', () => { T.ui.moveMonth = 0; open('month'); }], ['📚', 'All exercises', 'c-yel', () => open('all')], ['💪', 'My strength', 'c-cor', () => open('strength')], list.length > 0 && ['🔁', 'Copy to other days', 'c-mint', () => openRepeat(list, isPast ? today : day)], ['🏃', 'I did something else', 'c-sky', () => openCardio(isPast ? day : today)], ['⭐', 'What I have done', 'c-cor', () => open('log')]),
       hero,
       isToday && fastCard(day),
       list.some((i) => !canDo(thing(i), p.conditions)) && h('p', { class: 'note warn' }, 'Some of these may not suit your health answers. Change them, or ask your doctor first.'),
@@ -244,6 +245,7 @@ let allBuild = null;
 export function movePage() {
   if (T.ui.moveTab !== 'all') allBuild = null;
   if (T.ui.moveTab === 'log') return logTab();
+  if (T.ui.moveTab === 'strength') return strengthPage(() => open(null));
   if (['week', 'month'].includes(T.ui.moveTab)) return movePlanTab(() => open(null));
   if (T.ui.moveTab !== 'all') return dayTab();
   allBuild ||= library((e) => openExercise(e));

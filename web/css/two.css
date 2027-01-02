@@ -1,0 +1,27 @@
+/* New in version 2: talking, the shopping list, the weekly report, my strength */
+.mic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ai-soft); color: var(--ai-ink); transition: transform .16s var(--out); }
+.mic:active { transform: scale(.9); } .mic .icon svg, .talk-big > .icon svg { width: 24px; height: 24px; } .mic:disabled { opacity: .45; }
+.hears .mic { background: #e5374d; color: #fff; animation: hears 1.3s ease-out infinite; }
+@keyframes hears { from { box-shadow: 0 0 0 0 rgb(229 55 77 / .5); } to { box-shadow: 0 0 0 16px rgb(229 55 77 / 0); } }
+.talk-big { display: flex; align-items: center; gap: 14px; padding: 12px 24px 12px 12px; border-radius: 40px; background: var(--ai); color: #fff; text-align: left; box-shadow: var(--ai-sh); }
+.talk-big > .icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgb(255 255 255 / .22); } .talk-big span:last-child { display: grid; gap: 2px; }
+.hello .talk-big b { background: none; color: #fff; font: var(--f16); } .talk-big small { color: #fff; font: var(--f13); }
+/* A page with five tools: the last one has the whole line on a phone, and all stand in one line on a laptop */
+.tools:has(> .tool:nth-child(5):last-child) > .tool:last-child { grid-column: 1 / -1; }
+@media (min-width: 600px) { main > .body > .tools:has(> .tool:nth-child(5):last-child), .tools:has(> .tool:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); } .tools:has(> .tool:nth-child(5):last-child) > .tool:last-child { grid-column: auto; } }
+/* Shopping list */
+.shop-top { display: grid; gap: 14px; } .shop-top small { color: var(--mut); } .shop-top .ok { color: var(--ok-ink); }
+.shops { display: grid; gap: 14px; align-items: start; } .shop > header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; } .shop ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.shop li { display: flex; align-items: center; gap: 6px; } .shop li + li { border-top: 1px solid var(--line); } .buy { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 0; text-align: left; }
+.buy b { display: block; font: var(--f15); } .buy small { display: block; margin-top: 1px; } .buy-much { flex: none; max-width: 48%; text-align: right; font: var(--f14); font-weight: 600; }
+.buy-tick { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; border: 2px solid var(--mut); color: transparent; } .buy-tick svg { width: 15px; height: 15px; }
+.got .buy-tick { background: var(--ok); border-color: var(--ok); color: #fff; } .got .buy :is(b, .buy-much) { text-decoration: line-through; color: var(--mut); } .got .buy small { display: none; }
+.add-own { display: flex; gap: 8px; align-items: center; margin-top: 8px; } .add-own input { flex: 1 1 0; min-width: 0; }
+@media (min-width: 1000px) { .shops { columns: 2; display: block; column-gap: 16px; } .shops > .card { break-inside: avoid; margin-bottom: 16px; } .shop-top { grid-template-columns: minmax(0, 1.2fr) auto auto; align-items: center; gap: 14px 28px; } .shop-top .row { gap: 14px; } .shop-top small { grid-row: 2; } }
+/* Weekly report */
+.report-box { display: grid; gap: 14px; max-width: 520px; width: 100%; margin-inline: auto; } .report { display: block; width: 100%; height: auto; border-radius: 28px; box-shadow: var(--sh2); }
+/* My strength */
+.card.strong-top { flex-direction: row; align-items: center; gap: 14px; } .strong-top small { display: block; margin-top: 2px; }
+.then-now { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; text-align: center; } .then-now > div { display: grid; gap: 3px; padding: 12px 8px; border-radius: 20px; background: var(--soft); } .then-now b { font: var(--f20); } .then-now .up { background: var(--ok-soft); } .then-now .up :is(b, small) { color: var(--ok-ink); }
+.strong-list { display: grid; gap: 10px; } .card.strong { flex-direction: row; align-items: center; gap: 12px; width: 100%; padding: 10px 14px 10px 10px; text-align: left; } .strong > .grow { min-width: 0; } .strong > .grow > b { display: block; font: var(--f15); }
+.strong small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; margin-top: 2px; } .strong small b { font-weight: 600; color: var(--ok-ink); } .strong small .icon svg { width: 13px; height: 13px; }

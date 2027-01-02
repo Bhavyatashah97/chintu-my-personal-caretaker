@@ -13,6 +13,7 @@ import { ENOUGH, askNow, canUse, openDinnerLeft, openLeft } from './leftover.js'
 import { canMove, openMove, skipMeal } from './skipmeal.js';
 import { cheatRow, openCheat } from './cheat.js';
 import { previewTab } from './planner.js';
+import { shoppingPage } from './shopping.js';
 import { making } from './making.js';
 import { NAME } from './helper.js';
 import { DAYS } from './exercises.js';
@@ -311,7 +312,7 @@ function dayTab() {
           return { top: DAYS[i], main: done ? icon('check') : String(Number(date.slice(8))), dot: d.rows.length > 0 && !done, on: date === day, now: date === today, label: `${dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })}${done ? ', all eaten' : d.rows.length ? ', planned' : ''}`, onclick: () => { T.ui.day = date; T.ui.draw(); askNow(date, 700); } };
         }))),
       h('div', { class: 'stack' }, daySum(food, T.plan(), day), !isPast && makeButton(day))),
-    tools(['🗓️', 'My week plan', 'c-lav', () => open('week')], ['🧑\u200d🍳', 'Cooking recipes', 'c-yel', () => open('recipes')], food.rows.length > 0 && ['📋', 'Copy to other days', 'c-sky', () => openRepeat(day)], ['🚫', 'Food I do not want', 'c-pnk', () => openAvoid()]),
+    tools(['🗓️', 'My week plan', 'c-lav', () => open('week')], ['🛒', 'Shopping list', 'c-mint', () => open('shop')], ['🧑\u200d🍳', 'Cooking recipes', 'c-yel', () => open('recipes')], food.rows.length > 0 && ['📋', 'Copy to other days', 'c-sky', () => openRepeat(day)], ['🚫', 'Food I do not want', 'c-pnk', () => openAvoid()]),
     !isPast && cheatRow(),
     T.twoSides() && segment(sides().map(([id, label, sign]) => [id, id === 'veg' ? 'Only veg food' : 'Non-veg too', sign]), T.dietPlan().side, (id) => T.saveSide(id), 'Which food'),
     repeats && h('div', { class: 'note' }, h('span', { class: 'grow' }, `This food comes every ${longDay(day)}`), button('Stop it', () => T.stopRepeat(T.weekday(day)), { icon: 'x', kind: 'small' })),
@@ -337,5 +338,5 @@ function recipesTab() {
 }
 
 export function foodPage() {
-  return { week: () => previewTab(() => open(null), (from) => makeButton(from)), recipes: recipesTab }[T.ui.foodTab]?.() || dayTab();
+  return { week: () => previewTab(() => open(null), (from) => makeButton(from)), shop: () => shoppingPage(() => open(null), (from) => makeButton(from)), recipes: recipesTab }[T.ui.foodTab]?.() || dayTab();
 }

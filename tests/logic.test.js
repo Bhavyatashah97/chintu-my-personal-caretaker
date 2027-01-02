@@ -297,7 +297,8 @@ test('a part of a workout takes its time, uses the picked equipment and respects
     const time = items.reduce((n, i) => n + minutesFor(i), 0);
     assert.ok(Math.abs(time - minutes) <= 3, `${part} ${gear} ${minutes}: ${time}`);
     assert.equal(new Set(ids).size, ids.length);
-    for (const id of ids) assert.ok(gear.includes(EXERCISE[id].equip) && id !== 'pushup' && id !== 'dbrow' && (part === 'hiit' || EXERCISE[id].parts.includes(part)), id);
+    for (const id of ids) assert.ok((gear.includes(EXERCISE[id].equip) || EXERCISE[id].equip === 'none') && // too few easy ones: some without equipment
+      id !== 'pushup' && id !== 'dbrow' && (part === 'hiit' || EXERCISE[id].parts.includes(part)), id);
   }
   for (const part of Object.keys(PARTS)) for (const id of suggestFor(part, ['none', 'dumbbell'], 30, { level: 3 }, ['pregnant', 'joints'])) assert.ok(canDo(EXERCISE[id], ['pregnant', 'joints']), id);
 });
@@ -502,7 +503,7 @@ test('the helper makes safe workouts of the asked length', () => {
       for (const i of list) {
         const e = EXERCISE[i.id] || CARDIO_BY_ID[i.id];
         assert.ok(canDo(e, conditions) && !move.skip.includes(i.id) && e.place !== 'machine');
-        if (EXERCISE[i.id]) assert.ok(gear.includes(e.equip) || CALM[i.part]); // yoga and stretching need nothing
+        if (EXERCISE[i.id]) assert.ok(gear.includes(e.equip) || e.equip === 'none' || CALM[i.part]); // a few without equipment when there are too few easy ones; yoga and stretching need nothing
       }
     }
     const muscles = plans.map((list) => list.find((i) => PARTS[i.part])?.part).filter(Boolean);

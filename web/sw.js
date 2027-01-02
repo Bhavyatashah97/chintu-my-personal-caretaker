@@ -1,12 +1,12 @@
 // Keeps a copy of the app so it opens without internet. Data is kept by the app itself, not here.
 // Everything comes from the copy first, so the app opens at once and icons and pictures are loaded only one time.
 // A new version of the app has a new number here. The browser finds it by itself, loads all of it, and the app shows it.
-const CACHE = 'inshapedaily-1.90.0';
+const CACHE = 'inshapedaily-2.0.0';
 const PICTURES = 'inshapedaily-pictures-1'; // a new number when a picture itself changes
 const FILES = ['./',
   'css/adventure.css', 'css/commando.css',
   'css/compact.css', 'css/cloudgame.css', 'css/appsetup.css',
-  'css/helper.css',
+  'css/helper.css', 'css/two.css',
   'css/style.css',
   'fonts/poppins-400.woff2',
   'fonts/poppins-500.woff2',
@@ -66,7 +66,7 @@ const FILES = ['./',
   'js/didit.js',
   'js/chat.js',
   'js/talks.js',
-  'js/recall.js',
+  'js/recall.js', 'js/listen.js', 'js/shoplist.js', 'js/shopping.js', 'js/report.js', 'js/strength.js',
   'js/cheat.js',
   'js/chintu.js',
   'js/cloud.js',

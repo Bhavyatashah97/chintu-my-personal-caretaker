@@ -8,15 +8,16 @@ import { fullMenu, tabsOf, menuFor, isSnack, recipesFor, CHEAT_TABS } from '../w
 const person = (more = {}) => ({ diet: 'veg', likes: ['roti', 'dal', 'paneer'], allergies: [], conditions: [], dislikes: [], ...more });
 const MEALS = /^(roti|rice|khichdi|poha|upma|idli|dosa|paratha|dal|sabzi|curry|soup|chilla|sandwich|cutlet)$|(roti|khichdi|upma|idli|dosa|paratha|curry|soup|chilla|sandwich|cutlet|pulao|biryani|juice|shake|tea|chai)$/;
 
-test('the snack menu has five tabs, protein first, and no dish of another meal', () => {
+test('the snack menu has five tabs with simple food, protein first, and no dish of another meal', () => {
   for (const diet of ['veg', 'egg', 'nonveg', 'vegan', 'jain']) {
     const list = fullMenu(person({ diet }), FOOD, 'snack');
     const tabs = tabsOf(list, 'snack');
     assert.deepEqual(tabs.map(([name]) => name), ['Protein snacks', 'Fruits', 'Healthy laddus', 'Roasted snacks', 'Seeds and nuts'], diet);
     assert.deepEqual(list.filter((f) => f.treat || MEALS.test(f.id) || CHEAT_TABS.includes(f.group)).map((f) => f.id).filter((id) => !['sattudrink', 'chikki'].includes(id)), [], diet);
     assert.ok(list.every((f) => tabs.some(([, some]) => some.includes(f))), diet);
-    const protein = tabs[0][1].map((f) => f.protein);
-    assert.deepEqual(protein, [...protein].sort((a, b) => b - a));
+    assert.equal(tabs[0][1][0].id, 'roastedchana');
+    assert.ok(tabs[0][1].every((f) => f.protein >= 5 && (f.mins || 0) <= 30), diet);
+    assert.ok(tabs.filter(([name]) => !['Fruits', 'Healthy laddus'].includes(name)).every(([, some]) => some.length <= 19), diet);
   }
   assert.ok(!fullMenu(person(), FOOD, 'snack').some((f) => f.type !== 'v'));
   assert.ok(fullMenu(person(), FOOD, 'lunch').some((f) => f.id === 'toordal'));
@@ -31,9 +32,11 @@ test('what the app plans for a snack is a real snack too', () => {
 test('the snacks dietitians suggest have a recipe, a picture and a small size', () => {
   for (const id of 'roastedkabuli cholechaat lobiachaat rajmachaat roastedmoong roastedbhatt makhanapeanuts trailmix curdfruit fruitseedbowl vegcurddip applepb datespb paneerfruit paneertomato'.split(' ')) {
     const f = FOOD[id];
-    assert.ok(isSnack(f) && f.steps.length === 3 && f.kcal >= 100 && f.kcal <= 210 && f.protein >= 3, `${id} ${f.kcal} ${f.protein}`);
+    assert.ok(f.steps.length === 3 && f.kcal >= 100 && f.kcal <= 210 && f.protein >= 3, `${id} ${f.kcal} ${f.protein}`);
     assert.ok(existsSync(new URL(`../web/img/food/${id}.webp`, import.meta.url)), id);
   }
+  // Hard to find or long to make: they stay in the other meals
+  for (const id of ['edamame', 'hummus', 'hempseeds', 'roastedbhatt', 'matarchaat']) assert.ok(!isSnack(FOOD[id]) && fullMenu(person(), FOOD, 'lunch').some((f) => f.id === id), id);
   assert.ok(!fullMenu(person({ allergies: ['nuts'] }), FOOD, 'snack').some((f) => ['trailmix', 'applepb', 'datespb', 'makhanapeanuts', 'peanuts'].includes(f.id)));
 });
 

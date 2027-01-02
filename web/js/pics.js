@@ -88,7 +88,7 @@ const EMOJI = new Set(`
   1f98b 1f990 1f998 1f999 1f9b4 1f9b5 1f9b6 1f9c0 1f9c3 1f9c6 1f9c8 1f9ca 1f9ce-200d-2640-fe0f 1f9d1-200d-1f373 1f9d8 1f9d8-200d-2640-fe0f 1f9e1 1f9e3
   1f9f0 1f9f4 1f9fa 1fa78 1fa7a 1fa91 1fa9c 1faa2 1faab 1fab6 1fad1 1fad3 1fad8 1fadb 1fae7 1faf6 2600-fe0f 2615 2696-fe0f 26a1 26aa 270f-fe0f 2728
   2764-fe0f 2b50 1f380 1f451 1f452 1f45c 1f484 1f485 1f490 1f576-fe0f 1f9f8 1faa5 1f50a 1f514 23f0
-  1f3e5 1f3e6 1f4ca 1f69c 1f6e1-fe0f
+  1f3e5 1f3e6 1f4ca 1f69c 1f6e1-fe0f 1f6d2 1f4dd 1f9c2
   1f32d 1f32e 1f32f 1f34d 1f351 1f352 1f353 1f35d 1f366 1f370 1f951 1f9c1 1f9cb 1fad0
 `.trim().split(/\s+/));
 

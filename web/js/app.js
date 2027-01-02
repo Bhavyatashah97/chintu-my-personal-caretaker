@@ -40,6 +40,7 @@ function go(page, detail) {
   T.ui.day = S.today();
   T.ui.foodTab = null;
   T.ui.moveTab = null;
+  T.ui.progressTab = null;
   T.ui.moveDay = null;
   T.ui.moveWeek = 0;
   T.ui.care = null;

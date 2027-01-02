@@ -152,6 +152,8 @@ export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const REST = 45; // seconds between sets
 const LEVEL_SETS = { 1: 2, 2: 3, 3: 4 };
+// The sets of one exercise in a made workout, by how strong the person is: the least and the most.
+export const SETS_BY_LEVEL = { 1: [2, 3], 2: [3, 4], 3: [4, 5] };
 // Seconds of rest: the usual ones, the least and the most, and the most sets of one exercise.
 const RESTS = { usual: [45, 30, 75, 6], short: [40, 30, 60, 6], long: [70, 60, 90, 6], hiit: [25, 15, 40, 8], calm: [10, 5, 20, 8] };
 // Muscles that should grow need more rest. For losing weight and for stamina the rest is short.
@@ -224,9 +226,12 @@ export function suggestFor(part, gear, minutes, prefs, conditions = [], used = [
   const level = part === 'hiit' ? Math.max(2, prefs.level) : prefs.level;
   const all = choicesFor(part, gear, conditions).filter((e) => !used.includes(e.id) && !(prefs.skip || []).includes(e.id));
   const easy = all.filter((e) => e.level <= level);
-  const set = part === 'hiit' ? 55 : 87; // seconds of one set with its rest
-  const want = Math.min(8, Math.max(2, Math.round((minutes * 60) / set / 4)));
-  const pool = easy.length >= Math.min(want, 3) ? easy : all;
+  const set = part === 'hiit' ? 55 : 45 + (prefs.rests ? rests(prefs.rests)[0] : 42); // seconds of one set with its rest
+  const many = part === 'hiit' ? 4 : (SETS_BY_LEVEL[level][0] + SETS_BY_LEVEL[level][1]) / 2; // fewer sets, so more exercises for the same time
+  const want = Math.min(part === 'hiit' ? 8 : 9, Math.max(2, Math.round((minutes * 60) / set / many)));
+  // Too few easy ones with this equipment: easy ones without equipment come in too, instead of six sets of the same exercise.
+  const plain = part === 'hiit' || easy.length >= want || gear.includes('none') ? [] : choicesFor(part, ['none'], conditions).filter((e) => e.level <= level && isMain(part)(e) && !used.includes(e.id) && !(prefs.skip || []).includes(e.id));
+  const pool = easy.length + plain.length >= Math.min(want, 3) ? [...easy, ...plain] : all;
   const main = isMain(part);
   const list = [];
   const left = shuffled(pool, random).sort((a, b) => main(b) - main(a));
@@ -275,9 +280,14 @@ export function withAround(list, { conditions = [], move = {} } = {}, kinds = Ob
 const workOf = (id) => secondsOf(EXERCISE[id], EXERCISE[id].amount);
 
 // Gives the picked exercises sets and rests so that together they take the time of the part.
-export function fillPart(ids, minutes, kind) {
+// With a `level` strength exercises stay within the sets of that level, and the rests take the time that is left. HIIT and yoga go by the time.
+export function fillPart(ids, minutes, kind, level) {
   if (!ids.length) return [];
-  const [rest, least, most, many] = rests(kind);
+  const [rest, least, most, all] = rests(kind);
+  const byLevel = level && !['hiit', 'calm'].includes(kind) && kind !== true;
+  const round = ids.reduce((sum, id) => sum + workOf(id) + most, 0); // one set of each with the longest rest
+  const top = byLevel && SETS_BY_LEVEL[level][1];
+  const many = !byLevel ? all : top * round > minutes * 60 - 240 ? top : Math.min(all, Math.ceil((minutes * 60) / round)); // more only when a big gap would stay
   const items = ids.map((id) => ({ id, sets: 1, amount: EXERCISE[id].amount, rest }));
   const time = () => items.reduce((sum, i) => sum + i.sets * (workOf(i.id) + rest), 0);
   for (;;) {
